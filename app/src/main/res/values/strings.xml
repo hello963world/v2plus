@@ -29,6 +29,11 @@
     <string name="subscription">Subscription</string>
     <string name="traffic">Traffic : -</string>
 
+    <!-- VPN foreground-service notification -->
+    <string name="notification_channel_name">VPN connection</string>
+    <string name="notification_disconnect">Disconnect</string>
+    <string name="notification_stop">Stop</string>
+
     <!-- In-app software update (GitHub Releases) -->
     <string name="app_update_menu">Software update</string>
     <string name="app_update_checking">Checking for updates…</string>

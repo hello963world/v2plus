@@ -691,6 +691,13 @@ class VPNService : VpnService(), PlatformInterface {
 
         const val ACTION_SERVICE_CLOSE = "io.nekohasekai.sfa.SERVICE_CLOSE"
         const val ACTION_SERVICE_RELOAD = "io.nekohasekai.sfa.SERVICE_RELOAD"
+
+        // Foreground-notification actions (PendingIntent broadcasts
+        // handled by CoreDispatcher's receiver). Disconnect is the
+        // graceful user disconnect; Stop additionally removes the
+        // notification and stops the service immediately.
+        const val ACTION_NOTIFICATION_DISCONNECT = "com.hamkar.v2plus.NOTIFICATION_DISCONNECT"
+        const val ACTION_NOTIFICATION_STOP = "com.hamkar.v2plus.NOTIFICATION_STOP"
         const val ACTION_CONNECTION_INFO = "V2PLUS_CONNECTION_INFO_MAIN"
 
         const val STATE_CONNECTED = "V2RAY_CONNECTED"

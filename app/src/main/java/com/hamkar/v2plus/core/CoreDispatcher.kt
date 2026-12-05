@@ -1,25 +1,39 @@
 package com.hamkar.v2plus.core
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.net.TrafficStats
 import android.os.Build
 import android.os.PowerManager
+import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.hamkar.v2plus.R
 import com.hamkar.v2plus.bg.VPNService
 import com.hamkar.v2plus.core.log.AppLog
+import io.nekohasekai.libbox.CommandClient
+import io.nekohasekai.libbox.CommandClientHandler
+import io.nekohasekai.libbox.CommandClientOptions
 import io.nekohasekai.libbox.CommandServer
 import io.nekohasekai.libbox.CommandServerHandler
+import io.nekohasekai.libbox.ConnectionEvents
 import io.nekohasekai.libbox.Libbox
+import io.nekohasekai.libbox.LogIterator
+import io.nekohasekai.libbox.OutboundGroupItemIterator
+import io.nekohasekai.libbox.OutboundGroupIterator
+import io.nekohasekai.libbox.StatusMessage
+import io.nekohasekai.libbox.StringIterator
 import io.nekohasekai.libbox.OverrideOptions
 import io.nekohasekai.libbox.PlatformInterface
 import io.nekohasekai.libbox.SetupOptions
@@ -113,6 +127,42 @@ class CoreDispatcher(
     @Volatile
     private var suppressDropCallback = false
 
+    // -- Foreground notification state -------------------------------------
+    // Presentation state + latest traffic sample; text composition is
+    // pure logic in VpnNotification. The ticker refreshes the
+    // notification at most once per second and only when the text
+    // actually changed.
+    @Volatile
+    private var notificationState = VpnNotification.State.Connecting
+
+    @Volatile
+    private var notificationTraffic = VpnNotification.Traffic()
+
+    @Volatile
+    private var lastNotificationText: String? = null
+
+    private var notificationTickerJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * sing-box status stream (uplink/downlink rates + session
+     * totals) via CommandClient. Best-effort: any failure leaves the
+     * TrafficStats per-uid fallback in charge. Never throws into the
+     * connect path.
+     */
+    @Volatile
+    private var commandClient: CommandClient? = null
+
+    @Volatile
+    private var coreStatusAtMs = 0L
+
+    // TrafficStats fallback baselines (own uid; the core's protected
+    // sockets carry the tunnel wire traffic). Rx = download, Tx = upload.
+    private var uidRxBaseline = -1L
+    private var uidTxBaseline = -1L
+    private var uidRxPrevious = -1L
+    private var uidTxPrevious = -1L
+    private var uidSampleAtMs = 0L
+
     /**
      * Go foreground NOW (see [start]). Safe to call repeatedly;
      * failures are logged, never thrown into onStartCommand.
@@ -149,6 +199,16 @@ class CoreDispatcher(
             when (intent.action) {
                 VPNService.ACTION_SERVICE_CLOSE -> close()
                 VPNService.ACTION_SERVICE_RELOAD -> serviceReload()
+                VPNService.ACTION_NOTIFICATION_DISCONNECT -> {
+                    AppLog.i("Notification", "Disconnect tapped (status=$status)")
+                    // Explicit user intent: same graceful path as the
+                    // FAB, so the kill switch never resurrects.
+                    close()
+                }
+                VPNService.ACTION_NOTIFICATION_STOP -> {
+                    AppLog.i("Notification", "Stop tapped (status=$status)")
+                    stopFromNotification()
+                }
                 PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                         val pm = service.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -176,6 +236,8 @@ class CoreDispatcher(
         // Core bootstrap + startOrReloadService run async and can
         // take longer (or fail), so go foreground synchronously here,
         // before any async work or early return.
+        notificationState = VpnNotification.State.Connecting
+        notificationTraffic = VpnNotification.Traffic()
         ensureForeground()
         if (!AppState.coreAvailable) {
             // Guarded startup: the UI already refuses to connect in
@@ -254,6 +316,20 @@ class CoreDispatcher(
     }
 
     /**
+     * Notification "Stop": explicit user intent like [close] (kill
+     * switch block released, no resurrection), plus the foreground
+     * notification is removed and the service stopped immediately
+     * instead of waiting for the async teardown coroutine. The
+     * teardown still runs to close the core/TUN cleanly.
+     */
+    private fun stopFromNotification() {
+        close()
+        stopNotificationUpdates()
+        stopForegroundNotification()
+        service.stopSelf()
+    }
+
+    /**
      * A start/reload/reconnect finished after the user disconnected:
      * close whatever it brought up. Caller must have checked that no
      * newer connect owns the lifecycle (userIntentConnected false).
@@ -261,6 +337,7 @@ class CoreDispatcher(
     private fun abandonStartedTunnel() {
         AppState.isConnected = false
         AppState.isKillSwitchBlocking = false
+        stopNotificationUpdates()
         stopUpstreamPoints()
         closeServiceGuarded()
         service.closeTunFd()
@@ -285,6 +362,7 @@ class CoreDispatcher(
     private fun teardown() {
         AppState.isConnected = false
         AppState.isKillSwitchBlocking = false
+        stopNotificationUpdates()
         stopUpstreamPoints()
         CoreBridge.broadcastConnectionState(service, VPNService.STATE_DISCONNECTED)
         if (status == Status.Stopped) {
@@ -369,6 +447,7 @@ class CoreDispatcher(
             teardown()
             return
         }
+        stopNotificationUpdates()
         ensureForeground(blocked = true)
         AppLog.w(
             "KillSwitch",
@@ -534,6 +613,7 @@ class CoreDispatcher(
         generation++
         reconnectJob?.cancel()
         reconnectJob = null
+        stopNotificationUpdates()
         AppState.isKillSwitchBlocking = false
         serviceStub.kill()
         try {
@@ -707,7 +787,10 @@ class CoreDispatcher(
         AppLog.i("Core", "tunnel started: profile=$profileName coreType=$coreType")
         status = Status.Started
         AppState.isConnected = true
+        notificationState = VpnNotification.State.Connected
+        notificationTraffic = VpnNotification.Traffic()
         ensureForeground()
+        startNotificationUpdates()
     }
 
     /** Own package plus per-app tunneling exclusions (mode 0 = bypass). */
@@ -734,6 +817,7 @@ class CoreDispatcher(
             userIntentConnected && status != Status.Blocked
         if (!willBlockAndRetry) {
             toastConnectError(e.message ?: "unknown core error")
+            postErrorNotification(e.message)
         }
         // A failed start/reload while the user wants the tunnel is
         // a drop: block + bounded reconnect if the kill switch is
@@ -792,6 +876,8 @@ class CoreDispatcher(
         val filter = IntentFilter().apply {
             addAction(VPNService.ACTION_SERVICE_CLOSE)
             addAction(VPNService.ACTION_SERVICE_RELOAD)
+            addAction(VPNService.ACTION_NOTIFICATION_DISCONNECT)
+            addAction(VPNService.ACTION_NOTIFICATION_STOP)
             addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -812,30 +898,107 @@ class CoreDispatcher(
         }
     }
 
-    private fun startForegroundNotification(blocked: Boolean = false) {
-        val manager = service.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    // -- Foreground notification -------------------------------------------
+    //
+    // Title is the selected config name; content shows live
+    // upload/download speeds + session totals while connected,
+    // progress while connecting, and the kill-switch warning while
+    // blocked. Actions: Disconnect (graceful user disconnect) and
+    // Stop (disconnect + immediate notification/service stop); both
+    // are explicit user intent, so the kill switch never resurrects
+    // the tunnel. Traffic comes from the sing-box CommandClient
+    // status stream, with per-uid TrafficStats as fallback.
+
+    private fun notificationManager(): NotificationManager =
+        service.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+    private fun ensureNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(
-                NotificationChannel(
-                    NOTIFICATION_CHANNEL_ID,
-                    NOTIFICATION_CHANNEL_NAME,
-                    NotificationManager.IMPORTANCE_LOW,
-                )
-            )
+            val channel = NotificationChannel(
+                NOTIFICATION_CHANNEL_ID,
+                service.getString(R.string.notification_channel_name),
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                setShowBadge(false)
+                enableVibration(false)
+                setSound(null, null)
+            }
+            notificationManager().createNotificationChannel(channel)
         }
-        val title = profileName.ifEmpty { "V2PLUS" }
-        val notification = NotificationCompat.Builder(service, NOTIFICATION_CHANNEL_ID)
-            .setContentTitle(title)
-            .setContentText(
-                if (blocked) {
-                    "Kill switch: tunnel dropped, traffic blocked"
-                } else {
-                    "V2PLUS"
-                }
+    }
+
+    private fun openAppPendingIntent(): PendingIntent {
+        // Class name instead of a ui import: core must not depend on ui.
+        val intent = Intent()
+            .setClassName(service.packageName, "com.hamkar.v2plus.ui.MainActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        return PendingIntent.getActivity(
+            service, 0, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun actionPendingIntent(action: String, requestCode: Int): PendingIntent {
+        val intent = Intent(action).setPackage(service.packageName)
+        return PendingIntent.getBroadcast(
+            service, requestCode, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun buildNotification(
+        state: VpnNotification.State,
+        traffic: VpnNotification.Traffic,
+    ): Notification {
+        val text = VpnNotification.contentText(state, traffic)
+        val builder = NotificationCompat.Builder(service, NOTIFICATION_CHANNEL_ID)
+            .setContentTitle(VpnNotification.title(profileName))
+            .setContentText(text)
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .bigText(VpnNotification.bigText(state, traffic))
             )
-            .setSmallIcon(R.drawable.ic_stat_name)
+            // Lucide shield-check, monochrome (system tints the mask).
+            .setSmallIcon(R.drawable.ic_killswitch_white)
+            .setColor(NOTIFICATION_COLOR)
             .setOngoing(true)
-            .build()
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setShowWhen(false)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(openAppPendingIntent())
+            .addAction(
+                R.drawable.ic_power,
+                service.getString(R.string.notification_disconnect),
+                actionPendingIntent(VPNService.ACTION_NOTIFICATION_DISCONNECT, 1),
+            )
+            .addAction(
+                R.drawable.ic_exit,
+                service.getString(R.string.notification_stop),
+                actionPendingIntent(VPNService.ACTION_NOTIFICATION_STOP, 2),
+            )
+        if (state == VpnNotification.State.Connecting) {
+            builder.setProgress(0, 0, true)
+        }
+        lastNotificationText = text
+        return builder.build()
+    }
+
+    private fun startForegroundNotification(blocked: Boolean = false) {
+        ensureNotificationChannel()
+        registerReceiverOnce()
+        if (blocked) notificationState = VpnNotification.State.Blocked
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(service, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            // MainActivity requests the permission; without it the
+            // FGS still runs and Android shows it in the foreground
+            // -service task manager, just not in the shade.
+            AppLog.w("Notification", "POST_NOTIFICATIONS not granted; FGS continues")
+        }
+        val notification = buildNotification(notificationState, notificationTraffic)
         // targetSdk 34+: pass the FGS type explicitly (also declared
         // as specialUse in the manifest) to avoid
         // MissingForegroundServiceTypeException on Android 14+.
@@ -850,7 +1013,55 @@ class CoreDispatcher(
         }
     }
 
+    /** Refresh the ongoing notification in place (no re-alert). */
+    private fun refreshNotification() {
+        try {
+            val text = VpnNotification.contentText(notificationState, notificationTraffic)
+            if (text == lastNotificationText) return
+            notificationManager().notify(
+                NOTIFICATION_ID,
+                buildNotification(notificationState, notificationTraffic),
+            )
+        } catch (e: Exception) {
+            // Notification refresh must never affect the tunnel.
+            Log.w(TAG, "notification refresh failed", e)
+        }
+    }
+
+    /**
+     * Final connect failure: a separate dismissible error
+     * notification (the FGS notification is being torn down).
+     * Silently dropped by Android if POST_NOTIFICATIONS is denied.
+     */
+    private fun postErrorNotification(message: String?) {
+        try {
+            ensureNotificationChannel()
+            val notification = NotificationCompat.Builder(service, NOTIFICATION_CHANNEL_ID)
+                .setContentTitle(VpnNotification.title(profileName))
+                .setContentText(
+                    VpnNotification.contentText(
+                        VpnNotification.State.Error,
+                        VpnNotification.Traffic(),
+                        message,
+                    )
+                )
+                .setSmallIcon(R.drawable.ic_killswitch_white)
+                .setColor(NOTIFICATION_COLOR)
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setCategory(NotificationCompat.CATEGORY_ERROR)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setContentIntent(openAppPendingIntent())
+                .build()
+            notificationManager().notify(ERROR_NOTIFICATION_ID, notification)
+        } catch (e: Exception) {
+            Log.w(TAG, "error notification failed", e)
+        }
+    }
+
     private fun stopForegroundNotification() {
+        lastNotificationText = null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             service.stopForeground(Service.STOP_FOREGROUND_REMOVE)
         } else {
@@ -859,13 +1070,145 @@ class CoreDispatcher(
         }
     }
 
+    // -- Traffic stats ------------------------------------------------------
+
+    /**
+     * Start the 1s notification ticker + core status stream. Called
+     * on every successful start (connect/reload/reconnect); previous
+     * ticker/client are replaced. All failures are contained: the
+     * notification degrades to TrafficStats or plain "Connected".
+     */
+    private fun startNotificationUpdates() {
+        stopNotificationUpdates()
+        uidRxBaseline = TrafficStats.getUidRxBytes(Process.myUid())
+        uidTxBaseline = TrafficStats.getUidTxBytes(Process.myUid())
+        uidRxPrevious = uidRxBaseline
+        uidTxPrevious = uidTxBaseline
+        uidSampleAtMs = SystemClock.elapsedRealtime()
+        coreStatusAtMs = 0L
+        connectCommandClient()
+        notificationTickerJob = scope.launch {
+            while (status == Status.Started) {
+                delay(NOTIFICATION_UPDATE_MS)
+                if (status != Status.Started) break
+                // Core status stream is authoritative while fresh;
+                // otherwise derive rates/totals from uid counters.
+                if (SystemClock.elapsedRealtime() - coreStatusAtMs > CORE_STATUS_STALE_MS) {
+                    sampleUidTraffic()
+                }
+                refreshNotification()
+            }
+        }
+    }
+
+    private fun stopNotificationUpdates() {
+        notificationTickerJob?.cancel()
+        notificationTickerJob = null
+        val client = commandClient
+        commandClient = null
+        coreStatusAtMs = 0L
+        if (client != null) {
+            scope.launch {
+                try {
+                    client.disconnect()
+                } catch (e: Exception) {
+                    // Already disconnected.
+                }
+            }
+        }
+    }
+
+    private fun sampleUidTraffic() {
+        val uid = Process.myUid()
+        val rx = TrafficStats.getUidRxBytes(uid)
+        val tx = TrafficStats.getUidTxBytes(uid)
+        if (rx == TrafficStats.UNSUPPORTED.toLong() ||
+            tx == TrafficStats.UNSUPPORTED.toLong() ||
+            uidRxBaseline < 0 || uidTxBaseline < 0
+        ) {
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        val elapsed = now - uidSampleAtMs
+        notificationTraffic = VpnNotification.Traffic(
+            uplinkRate = VpnNotification.rateBetween(uidTxPrevious, tx, elapsed),
+            downlinkRate = VpnNotification.rateBetween(uidRxPrevious, rx, elapsed),
+            uplinkTotal = (tx - uidTxBaseline).coerceAtLeast(0),
+            downlinkTotal = (rx - uidRxBaseline).coerceAtLeast(0),
+            available = true,
+        )
+        uidRxPrevious = rx
+        uidTxPrevious = tx
+        uidSampleAtMs = now
+    }
+
+    private val commandClientHandler = object : CommandClientHandler {
+        // No error returns on the Go side: never throw from here.
+        override fun writeStatus(message: StatusMessage?) {
+            try {
+                if (message == null || !message.trafficAvailable) return
+                notificationTraffic = VpnNotification.Traffic(
+                    uplinkRate = message.uplink.coerceAtLeast(0),
+                    downlinkRate = message.downlink.coerceAtLeast(0),
+                    uplinkTotal = message.uplinkTotal.coerceAtLeast(0),
+                    downlinkTotal = message.downlinkTotal.coerceAtLeast(0),
+                    available = true,
+                )
+                coreStatusAtMs = SystemClock.elapsedRealtime()
+            } catch (ignored: Exception) {
+                // Stats must never kill the core.
+            }
+        }
+
+        override fun connected() {
+            AppLog.i("Notification", "core status stream connected")
+        }
+
+        override fun disconnected(message: String?) {
+            coreStatusAtMs = 0L
+            AppLog.w("Notification", "core status stream disconnected: $message")
+        }
+
+        override fun clearLogs() {}
+        override fun initializeClashMode(modeList: StringIterator?, currentMode: String?) {}
+        override fun setDefaultLogLevel(level: Int) {}
+        override fun updateClashMode(mode: String?) {}
+        override fun writeConnectionEvents(events: ConnectionEvents?) {}
+        override fun writeGroups(groups: OutboundGroupIterator?) {}
+        override fun writeLogs(logs: LogIterator?) {}
+        override fun writeOutbounds(outbounds: OutboundGroupItemIterator?) {}
+    }
+
+    private fun connectCommandClient() {
+        scope.launch {
+            try {
+                val options = CommandClientOptions().apply {
+                    addCommand(Libbox.CommandStatus)
+                    // StatusInterval is a Go duration (nanoseconds).
+                    statusInterval = 1_000_000_000L
+                }
+                val client = CommandClient(commandClientHandler, options)
+                client.connect()
+                commandClient = client
+            } catch (e: Exception) {
+                // Best-effort: TrafficStats fallback stays in charge.
+                AppLog.w("Notification", "core status stream unavailable: ${e.message}")
+                commandClient = null
+            }
+        }
+    }
+
     companion object {
         private const val TAG = "CoreDispatcher"
         private const val COMMAND_SERVER_MAX_LINES = 300L
         private const val RELOAD_DELAY_MS = 1000L
         private const val NOTIFICATION_ID = 44
+        private const val ERROR_NOTIFICATION_ID = 45
         private const val NOTIFICATION_CHANNEL_ID = "v2plus-service"
-        private const val NOTIFICATION_CHANNEL_NAME = "v2plus service"
+        // Telegram blue accent.
+        private const val NOTIFICATION_COLOR = 0xFF2481CC.toInt()
+        private const val NOTIFICATION_UPDATE_MS = 1000L
+        private const val CORE_STATUS_STALE_MS = 3000L
 
         /** Libbox.setup is process-wide and must run exactly once. */
         private val setupDone = AtomicBoolean(false)

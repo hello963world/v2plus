@@ -100,6 +100,7 @@ def stage_unit():
         os.path.join(main, "bg/QSTilePolicy.kt"),
         os.path.join(main, "core/PingGate.kt"),
         os.path.join(main, "core/ConnectMode.kt"),
+        os.path.join(main, "core/VpnNotification.kt"),
         os.path.join(main, "core/AppState.kt"),
         os.path.join(main, "core/CrashLog.kt"),
         os.path.join(main, "data/SettingsStore.kt"),
@@ -120,6 +121,7 @@ def stage_unit():
         os.path.join(test, "bg/QSTilePolicyTest.kt"),
         os.path.join(test, "core/PingGateTest.kt"),
         os.path.join(test, "core/ConnectModeTest.kt"),
+        os.path.join(test, "core/VpnNotificationTest.kt"),
         os.path.join(test, "core/log/AppLogLogicTest.kt"),
         os.path.join(test, "core/SpeedFormatTest.kt"),
     ]
@@ -160,6 +162,7 @@ def stage_unit():
         "com.hamkar.v2plus.bg.QSTilePolicyTest",
         "com.hamkar.v2plus.core.PingGateTest",
         "com.hamkar.v2plus.core.ConnectModeTest",
+        "com.hamkar.v2plus.core.VpnNotificationTest",
         "com.hamkar.v2plus.core.log.AppLogLogicTest",
         "com.hamkar.v2plus.core.SpeedFormatTest",
     ]
