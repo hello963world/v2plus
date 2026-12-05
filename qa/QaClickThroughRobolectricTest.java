@@ -23,6 +23,7 @@ import com.hamkar.v2plus.types.Country;
 import com.hamkar.v2plus.types.ServerConfig;
 import com.hamkar.v2plus.ui.ConfigAdapter;
 import com.hamkar.v2plus.ui.MainActivity;
+import com.hamkar.v2plus.ui.SubscriptionFlows;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.concurrent.TimeUnit;
@@ -35,6 +36,7 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.shadows.ShadowLooper;
+import org.robolectric.shadows.ShadowToast;
 
 /**
  * Click-through QA: launches the real MainActivity and clicks every
@@ -158,6 +160,10 @@ public class QaClickThroughRobolectricTest {
 
     @Test
     public void homeClickables_switchPanelsAndStartActivities() {
+        // Logs entry points are gated behind Developer Mode (1.2.9):
+        // enable it so the bottom-nav Logs item exercised below is
+        // visible, exactly as a user with the mode on would see it.
+        SettingsStore.INSTANCE.setDeveloperMode(true);
         MainActivity a = launchMain();
         View home = a.findViewById(R.id.home_panel);
         View locations = a.findViewById(R.id.locations_panel);
@@ -225,6 +231,41 @@ public class QaClickThroughRobolectricTest {
         System.out.println("QA click-through home OK");
     }
 
+    // ---- Auto Connect gate (1.2.9) --------------------------------------
+
+    @Test
+    public void autoConnectGate_switchOff_refusesScan() {
+        // The fastest-server scan is gated on the Settings switch
+        // (SettingsStore.autoConnectEnabled, default off). With the
+        // "Auto Connect" entry selected and the switch off,
+        // connectSelected must refuse the scan: no connecting state,
+        // guidance toast, and the activity left untouched. (The
+        // switch-on path runs the native-core scan and is not
+        // Robolectric-safe; it is the unchanged 1.2.8 code path.)
+        SettingsStore.INSTANCE.setAutoConnectEnabled(false);
+        MainActivity a = launchMain();
+        ArrayList<ServerConfig> configs = new ArrayList<>();
+        configs.add(new ServerConfig("Auto Connect", "[]"));
+        configs.add(server("🇩🇪 Frankfurt", 40));
+        AppState.INSTANCE.setConfigs(configs);
+        AppState.INSTANCE.setSelectedPos(0);
+        AppState.INSTANCE.setSelectedConfig(configs.get(0));
+        AppState.INSTANCE.setSubToken("0123456789abcdef0123456789abcdef");
+
+        SubscriptionFlows.INSTANCE.connectSelected(false);
+        idle();
+
+        assertFalse("gate off: not auto-connecting", AppState.INSTANCE.isAutoConnecting());
+        assertFalse("gate off: not connecting", AppState.INSTANCE.isConnecting());
+        assertFalse("gate off: not connected", AppState.INSTANCE.isConnected());
+        String toast = ShadowToast.getTextOfLatestToast();
+        assertNotNull("gate off: guidance toast shown", toast);
+        assertTrue("gate off: toast explains the switch: " + toast,
+                toast.contains("Auto Connect is off"));
+        assertFalse("activity alive after gated connect", a.isFinishing());
+        System.out.println("QA click-through auto-connect gate OK");
+    }
+
     // ---- Toolbar --------------------------------------------------------
 
     @Test
@@ -269,6 +310,9 @@ public class QaClickThroughRobolectricTest {
 
     @Test
     public void drawerItems_startActivities() {
+        // Drawer Logs item is gated behind Developer Mode (1.2.9);
+        // see homeClickables_switchPanelsAndStartActivities.
+        SettingsStore.INSTANCE.setDeveloperMode(true);
         MainActivity a = launchMain();
         DrawerLayout drawer = a.findViewById(R.id.drawer_layout);
         NavigationView navView = a.findViewById(R.id.nav_view);

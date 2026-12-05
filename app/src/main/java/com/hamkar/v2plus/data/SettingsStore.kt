@@ -118,8 +118,14 @@ object SettingsStore {
 
     /**
      * Auto Connect preference (settings switch key "autoConnect").
-     * Persisted here; the startup/tile auto-connect flow gates on
-     * it. Default off.
+     * Persisted here; [com.hamkar.v2plus.ui.SubscriptionFlows]
+     * gates the fastest-server scan (the "Auto Connect" list entry,
+     * reached from the power button and the QS tile) on it.
+     * Default off — behaviour decision (1.2.9 integration): 1.2.8
+     * never auto-connected at startup; the scan was always an
+     * explicit user action, so default-off removes no automatic
+     * behaviour and makes this switch the feature's control. The
+     * VPNService session restore is not gated by this flag.
      */
     var autoConnectEnabled: Boolean
         get() = getBool(KEY_AUTO_CONNECT, false)

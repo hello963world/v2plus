@@ -15,6 +15,7 @@ import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.navigation.NavigationView;
 import com.hamkar.v2plus.R;
 import com.hamkar.v2plus.core.AppState;
+import com.hamkar.v2plus.data.SettingsStore;
 import com.hamkar.v2plus.types.ServerConfig;
 import java.util.ArrayList;
 import java.util.concurrent.TimeUnit;
@@ -152,6 +153,10 @@ public class QaClickCrashRobolectricTest {
     @Test
     public void bottomNavigation_allFiveItems() {
         seedConfigs(true);
+        // Logs entry points are gated behind Developer Mode (1.2.9):
+        // enable it so the bottom_logs item exercised below is
+        // visible, exactly as a user with the mode on would see it.
+        SettingsStore.INSTANCE.setDeveloperMode(true);
         launch();
         BottomNavigationView nav = (BottomNavigationView) view("bottom_nav");
         assertNotNull(nav);
@@ -198,6 +203,9 @@ public class QaClickCrashRobolectricTest {
     @Test
     public void drawerItems_all() {
         seedConfigs(true);
+        // Drawer Logs item is gated behind Developer Mode (1.2.9);
+        // see bottomNavigation_allFiveItems.
+        SettingsStore.INSTANCE.setDeveloperMode(true);
         launch();
         NavigationView nav = (NavigationView) view("nav_view");
         assertNotNull(nav);

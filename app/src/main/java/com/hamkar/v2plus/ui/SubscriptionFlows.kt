@@ -577,7 +577,32 @@ object SubscriptionFlows {
         }
         AppLog.i("Connect", "connectSelected: server=${selected.name} proto=${selected.proto} fromTile=$fromTile")
         if (selected.name == MainApplication.AUTO_CONNECT_NAME) {
-            autoConnect(fromTile)
+            // The Auto Connect scan is gated on the Settings switch
+            // (SettingsStore.autoConnectEnabled, default off). In
+            // 1.2.8 the scan was the only auto-connect behaviour and
+            // it was always user-initiated (power button / QS tile
+            // with the "Auto Connect" entry selected); the app never
+            // connected on its own at startup, so default-off removes
+            // no automatic behaviour — the switch is now simply the
+            // control for the feature. VPNService session restore is
+            // deliberately NOT gated: it restores a session the user
+            // explicitly started (kill-switch semantics), it is not
+            // auto-connect.
+            if (SettingsStore.autoConnectEnabled) {
+                autoConnect(fromTile)
+            } else {
+                AppLog.i(
+                    "Connect",
+                    "auto connect skipped: disabled in Settings (fromTile=$fromTile)"
+                )
+                AppState.isConnecting = false
+                AppState.isAutoConnecting = false
+                toast("Auto Connect is off. Enable it in Settings or select a server.")
+                // Broadcast the disconnected state so the home screen
+                // leaves its CONNECTING visuals (same reset path as a
+                // failed connect); preserves a kill-switch block.
+                stopVpnUnlessKillSwitchBlocking()
+            }
             return
         }
         Thread {
