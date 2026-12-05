@@ -371,7 +371,6 @@ object SubscriptionFlows {
         )
         AppState.isPinging = true
         runOnUi {
-            host.onPingRunningChanged(true, null)
             host.lockOrientation()
             host.showProgressOverlay(true, autoConnectStyle = true)
             host.setListClickable(false)
