@@ -8,10 +8,12 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Uri
 import android.os.Bundle
-import android.provider.MediaStore
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.Toast
@@ -24,7 +26,10 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.LuminanceSource
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.NotFoundException
 import com.google.zxing.PlanarYUVLuminanceSource
@@ -49,6 +54,27 @@ class QrCodeActivity : AppCompatActivity() {
 
     @Volatile
     private var importInFlight = false
+
+    /**
+     * Last rejected scan text. The camera analyzer sees the same code
+     * every frame; without this latch an invalid/offline code would
+     * spam a toast per frame. One toast per distinct text.
+     */
+    @Volatile
+    private var lastRejectedText: String? = null
+
+    /**
+     * Reused reader (a fresh one per frame is wasteful). TRY_HARDER +
+     * QR-only hints materially help rotated / low-light codes.
+     */
+    private val reader = MultiFormatReader().apply {
+        setHints(
+            mapOf(
+                DecodeHintType.TRY_HARDER to true,
+                DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
+            )
+        )
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val dark = AppState.isDarkMode
@@ -91,7 +117,7 @@ class QrCodeActivity : AppCompatActivity() {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 startCamera()
             } else {
-                toast("Camera Permission Denied")
+                toast("Camera permission denied — use the gallery icon to import a QR image")
             }
         }
     }
@@ -127,15 +153,73 @@ class QrCodeActivity : AppCompatActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_GALLERY && resultCode == Activity.RESULT_OK) {
             val uri = data?.data ?: return
-            try {
-                val bitmap = MediaStore.Images.Media.getBitmap(contentResolver, uri)
-                    ?: BitmapFactory.decodeStream(contentResolver.openInputStream(uri))
+            // Decoding a full-size photo on the main thread janks (and
+            // can OOM); sample + decode on a worker instead.
+            Thread {
+                val bitmap = loadBitmapSampled(uri)
+                if (bitmap == null) {
+                    runOnUiThread { toast("Could not read image") }
+                    return@Thread
+                }
                 val text = decodeBitmap(bitmap)
-                if (text != null) handleScannedText(text)
-            } catch (e: Exception) {
-                toast("Invalid image")
-            }
+                if (text != null) {
+                    handleScannedText(text)
+                } else {
+                    // Previously this failure was completely silent.
+                    runOnUiThread { toast("No QR code found in image") }
+                }
+            }.start()
         }
+    }
+
+    override fun onDestroy() {
+        cameraExecutor.shutdown()
+        super.onDestroy()
+    }
+
+    /**
+     * Loads a gallery image downsampled to at most ~2048 px on the
+     * long edge (plenty for QR decode) with EXIF orientation applied,
+     * so rotated phone photos decode upright.
+     */
+    private fun loadBitmapSampled(uri: Uri): Bitmap? {
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, bounds)
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 1024) {
+                sample *= 2
+            }
+            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+            val bitmap = contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, options)
+            } ?: return null
+            val rotation = try {
+                contentResolver.openInputStream(uri)?.use { stream ->
+                    when (ExifInterface(stream).getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL
+                    )) {
+                        ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                        ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                        ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                        else -> 0f
+                    }
+                } ?: 0f
+            } catch (e: Exception) {
+                0f
+            }
+            if (rotation == 0f) bitmap else rotateBitmap(bitmap, rotation)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun rotateBitmap(bitmap: Bitmap, degrees: Float): Bitmap {
+        val matrix = Matrix().apply { postRotate(degrees) }
+        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
     }
 
     private fun startCamera() {
@@ -162,21 +246,10 @@ class QrCodeActivity : AppCompatActivity() {
     private fun analyzeImage(image: ImageProxy) {
         try {
             if (!importInFlight) {
-                val plane = image.planes.firstOrNull()
-                if (plane != null) {
-                    val buffer = plane.buffer
-                    val bytes = ByteArray(buffer.remaining())
-                    buffer.get(bytes)
-                    val source = PlanarYUVLuminanceSource(
-                        bytes, image.width, image.height, 0, 0, image.width, image.height, false
-                    )
-                    val bitmap = BinaryBitmap(HybridBinarizer(source))
-                    try {
-                        val result = MultiFormatReader().decode(bitmap)
-                        handleScannedText(result.text)
-                    } catch (e: NotFoundException) {
-                        // No code in this frame.
-                    }
+                val source = luminanceFromFrame(image)
+                if (source != null) {
+                    val text = decodeSource(source)
+                    if (text != null) handleScannedText(text)
                 }
             }
         } catch (e: Exception) {
@@ -186,47 +259,146 @@ class QrCodeActivity : AppCompatActivity() {
         }
     }
 
-    private fun decodeBitmap(bitmap: Bitmap?): String? {
-        if (bitmap == null) return null
-        val width = bitmap.width
-        val height = bitmap.height
-        val pixels = IntArray(width * height)
-        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-        val source = RGBLuminanceSource(width, height, pixels)
-        val binary = BinaryBitmap(HybridBinarizer(source))
-        return try {
-            MultiFormatReader().decode(binary).text
-        } catch (e: Exception) {
-            null
+    /**
+     * Builds an upright luminance source from a YUV_420_888 frame.
+     * The old code fed the raw plane buffer to ZXing as if rows were
+     * tightly packed and the frame upright: on devices where
+     * rowStride > width the image was garbled, and the sensor's
+     * landscape frame was never rotated for the portrait screen —
+     * both make real codes undecodable.
+     */
+    private fun luminanceFromFrame(image: ImageProxy): LuminanceSource? {
+        val plane = image.planes.firstOrNull() ?: return null
+        val width = image.width
+        val height = image.height
+        val rowStride = plane.rowStride
+        val pixelStride = plane.pixelStride
+        val buffer = plane.buffer
+        val bytes = ByteArray(width * height)
+        if (pixelStride == 1 && rowStride == width) {
+            buffer.get(bytes, 0, minOf(bytes.size, buffer.remaining()))
+        } else {
+            val row = ByteArray(rowStride)
+            for (y in 0 until height) {
+                val offset = y * rowStride
+                if (offset >= buffer.capacity()) break
+                buffer.position(offset)
+                buffer.get(row, 0, minOf(rowStride, buffer.remaining()))
+                if (pixelStride == 1) {
+                    System.arraycopy(row, 0, bytes, y * width, width)
+                } else {
+                    for (x in 0 until width) {
+                        bytes[y * width + x] = row[x * pixelStride]
+                    }
+                }
+            }
         }
+        val rotated = rotateLuminance(bytes, width, height, image.imageInfo.rotationDegrees)
+        val sourceWidth = if (image.imageInfo.rotationDegrees % 180 == 0) width else height
+        val sourceHeight = if (image.imageInfo.rotationDegrees % 180 == 0) height else width
+        return PlanarYUVLuminanceSource(
+            rotated, sourceWidth, sourceHeight, 0, 0, sourceWidth, sourceHeight, false
+        )
+    }
+
+    /** Rotates packed luminance bytes by 0/90/180/270 degrees. */
+    private fun rotateLuminance(
+        bytes: ByteArray,
+        width: Int,
+        height: Int,
+        rotationDegrees: Int,
+    ): ByteArray {
+        return when ((rotationDegrees % 360 + 360) % 360) {
+            90 -> ByteArray(bytes.size).also { out ->
+                for (y in 0 until height) for (x in 0 until width) {
+                    out[x * height + (height - 1 - y)] = bytes[y * width + x]
+                }
+            }
+            180 -> ByteArray(bytes.size).also { out ->
+                for (i in bytes.indices) out[bytes.size - 1 - i] = bytes[i]
+            }
+            270 -> ByteArray(bytes.size).also { out ->
+                for (y in 0 until height) for (x in 0 until width) {
+                    out[(width - 1 - x) * height + y] = bytes[y * width + x]
+                }
+            }
+            else -> bytes
+        }
+    }
+
+    /** Decodes one source, retrying inverted (light-on-dark codes). */
+    private fun decodeSource(source: LuminanceSource): String? {
+        // MultiFormatReader is not thread-safe; camera and gallery
+        // decode on different threads.
+        synchronized(reader) {
+            try {
+                return reader.decode(BinaryBitmap(HybridBinarizer(source))).text
+            } catch (e: NotFoundException) {
+                // Fall through to inverted.
+            } catch (e: Exception) {
+                return null
+            } finally {
+                reader.reset()
+            }
+            return try {
+                reader.decode(BinaryBitmap(HybridBinarizer(source.invert()))).text
+            } catch (e: Exception) {
+                null
+            } finally {
+                reader.reset()
+            }
+        }
+    }
+
+    private fun decodeBitmap(bitmap: Bitmap): String? {
+        // EXIF orientation is already applied at load; still try the
+        // quarter turns for screenshots/photos without EXIF data.
+        var current = bitmap
+        repeat(4) {
+            val width = current.width
+            val height = current.height
+            val pixels = IntArray(width * height)
+            current.getPixels(pixels, 0, width, 0, 0, width, height)
+            val text = decodeSource(RGBLuminanceSource(width, height, pixels))
+            if (text != null) return text
+            current = rotateBitmap(current, 90f)
+        }
+        return null
     }
 
     /** Shared handler for camera and gallery results (the original d/u0 case 22). */
     private fun handleScannedText(text: String) {
         if (importInFlight) return
+        // Same rejected code still in view: don't re-toast/re-validate.
+        if (text == lastRejectedText) return
+        // QR content may be the bare token, a v2plus://import/<token>
+        // link, or surrounding text — TokenParser handles all three.
         val token = TokenParser.extract(text)
         if (token.isEmpty()) {
-            runOnUiThread { toast("Invalid token") }
+            rejectOnce(text, "QR code does not contain a subscription token")
             return
         }
         if (!isOnline()) {
-            runOnUiThread { toast("Please check your internet connection") }
+            rejectOnce(text, "Please check your internet connection")
             return
         }
+        lastRejectedText = null
         importInFlight = true
         Thread {
             runOnUiThread { toast("Checking subscription...") }
             when (CoreBridge.validateToken(token)) {
                 CoreBridge.INVALID -> runOnUiThread {
                     importInFlight = false
+                    lastRejectedText = text
                     toast("Invalid subscription")
                 }
                 CoreBridge.SERVER_ERROR -> runOnUiThread {
                     importInFlight = false
+                    lastRejectedText = text
                     toast("Server connection error")
                 }
                 else -> {
-                    if (token == AppState.subToken) {
+                    if (token.equals(AppState.subToken, ignoreCase = true)) {
                         runOnUiThread {
                             toast("This subscription is already saved")
                             finish()
@@ -235,7 +407,8 @@ class QrCodeActivity : AppCompatActivity() {
                         AppState.subToken = token
                         SettingsStore.subToken = token
                         runOnUiThread {
-                            toast("Subscription saved, please update")
+                            // MainActivity wipes + auto-updates on RESULT_OK.
+                            toast("Subscription saved")
                             setResult(Activity.RESULT_OK, Intent())
                             finish()
                         }
@@ -243,6 +416,13 @@ class QrCodeActivity : AppCompatActivity() {
                 }
             }
         }.start()
+    }
+
+    /** Toasts a rejection once per distinct scanned text (no per-frame spam). */
+    private fun rejectOnce(text: String, message: String) {
+        if (lastRejectedText == text) return
+        lastRejectedText = text
+        runOnUiThread { toast(message) }
     }
 
     private fun isOnline(): Boolean {

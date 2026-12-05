@@ -22,6 +22,10 @@ class EditTokenActivity : AppCompatActivity() {
 
     private lateinit var tokenEdit: EditText
 
+    /** Guards against double-tapping Save (parallel validations). */
+    @Volatile
+    private var saveInFlight = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val dark = AppState.isDarkMode
         setTheme(
@@ -41,6 +45,14 @@ class EditTokenActivity : AppCompatActivity() {
 
         tokenEdit = findViewById(R.id.subedit_token)
         tokenEdit.setText(AppState.subToken.trim())
+        tokenEdit.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                saveToken()
+                true
+            } else {
+                false
+            }
+        }
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -66,22 +78,32 @@ class EditTokenActivity : AppCompatActivity() {
     }
 
     private fun saveToken() {
+        if (saveInFlight) return
+        // Accepts the bare token or a paste with surrounding text /
+        // a v2plus://import/<token> link (see TokenParser).
         val token = TokenParser.extract(tokenEdit.text?.toString())
         if (token.isEmpty()) {
-            toast("Invalid token")
+            toast("Enter a valid 32-character subscription token")
             return
         }
         if (!isOnline()) {
             toast("Please check your internet connection")
             return
         }
+        saveInFlight = true
         toast("Checking subscription...")
         Thread {
             when (CoreBridge.validateToken(token)) {
-                CoreBridge.INVALID -> runOnUiThread { toast("Invalid subscription") }
-                CoreBridge.SERVER_ERROR -> runOnUiThread { toast("Server connection error") }
+                CoreBridge.INVALID -> runOnUiThread {
+                    saveInFlight = false
+                    toast("Invalid subscription")
+                }
+                CoreBridge.SERVER_ERROR -> runOnUiThread {
+                    saveInFlight = false
+                    toast("Server connection error")
+                }
                 else -> {
-                    if (token == AppState.subToken) {
+                    if (token.equals(AppState.subToken, ignoreCase = true)) {
                         runOnUiThread {
                             toast("This subscription is already saved")
                             finish()
@@ -90,7 +112,8 @@ class EditTokenActivity : AppCompatActivity() {
                         AppState.subToken = token
                         SettingsStore.subToken = token
                         runOnUiThread {
-                            toast("Subscription saved, please update")
+                            // MainActivity wipes + auto-updates on RESULT_OK.
+                            toast("Subscription saved")
                             setResult(Activity.RESULT_OK, Intent())
                             finish()
                         }

@@ -183,11 +183,7 @@ class MainActivity : AppCompatActivity(),
 
         DefaultNetworkMonitor.start(this)
 
-        // Deep link: v2plus://import/<token> — handled in onCreate only, as in the original.
-        val data = intent?.data
-        if (data != null && data.host == "import") {
-            SubscriptionFlows.importToken(data.toString(), fromClipboard = false)
-        }
+        handleDeepLink(intent)
 
         if (AppState.subToken.isNotEmpty() && isOnline() && !AppState.didStartupHashCheck) {
             AppState.didStartupHashCheck = true
@@ -195,7 +191,46 @@ class MainActivity : AppCompatActivity(),
         }
     }
 
+    /**
+     * MainActivity is singleTop: when the app is already running, a
+     * tapped v2plus://import/<token> link arrives here instead of
+     * onCreate. The original only handled onCreate, so the link was
+     * silently ignored while the app was open.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleDeepLink(intent)
+    }
+
+    /**
+     * Deep link: v2plus://import/<token> (a bare v2plus://<token>
+     * host is accepted too). Token extraction/validation/feedback all
+     * live in SubscriptionFlows.importToken.
+     */
+    private fun handleDeepLink(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme != "v2plus") return
+        val host = data.host.orEmpty()
+        if (host.equals("import", ignoreCase = true) ||
+            com.hamkar.v2plus.core.TokenParser.extract(host).isNotEmpty()
+        ) {
+            SubscriptionFlows.importToken(data.toString(), fromClipboard = false)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        com.hamkar.v2plus.core.JankMonitor.start()
+    }
+
+    override fun onPause() {
+        com.hamkar.v2plus.core.JankMonitor.stop()
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        pingFlushHandler.removeCallbacks(pingFlushRunnable)
         if (::recyclerView.isInitialized) recyclerView.itemAnimator?.endAnimations()
         AppState.fab?.let { with(Motion) { it.cancelMotion() } }
         AppState.fabProgressCircle?.hideProgress()
@@ -405,7 +440,14 @@ class MainActivity : AppCompatActivity(),
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_EDIT_TOKEN && resultCode == Activity.RESULT_OK) {
+            // Token was saved by EditToken/QR import: clear the old
+            // list and fetch the new subscription automatically.
             wipeSubscription()
+            if (isOnline()) {
+                SubscriptionFlows.updateSubscription()
+            } else {
+                toastLong("Please check your internet connection")
+            }
         }
     }
 

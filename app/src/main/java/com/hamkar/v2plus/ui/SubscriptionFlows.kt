@@ -89,33 +89,69 @@ object SubscriptionFlows {
 
     // -- token import (ui.d modes 0 and 1) ------------------------------------
 
+    /** One import validation at a time (double clipboard taps, link races). */
+    private val importInFlight = AtomicBoolean(false)
+
     /**
-     * Deep-link (fromClipboard=false) and clipboard (fromClipboard=true) import.
-     * On a fresh valid token the deep-link path wipes the old subscription,
-     * the clipboard path saves and immediately updates.
+     * Deep-link (fromClipboard=false) and clipboard (fromClipboard=true)
+     * import. A fresh valid token is saved, the old server list is
+     * wiped (disconnecting first), and the subscription updates
+     * automatically — no manual "please update" step. Re-importing the
+     * already-saved token never wipes or disconnects; it only updates
+     * when no servers are loaded yet.
      */
     fun importToken(rawText: String, fromClipboard: Boolean) {
+        val source = if (fromClipboard) "clipboard" else "deep link"
         val token = TokenParser.extract(rawText)
+        if (token.isEmpty()) {
+            AppLog.w("Subscription", "import from $source: no token found")
+            toast(
+                if (fromClipboard) "No token found in clipboard"
+                else "No subscription token found in link"
+            )
+            return
+        }
+        if (host?.isOnline() == false) {
+            toast("Please check your internet connection")
+            return
+        }
+        if (!importInFlight.compareAndSet(false, true)) {
+            AppLog.d("Subscription", "import from $source ignored: already in flight")
+            return
+        }
         Thread {
-            toast("Checking subscription...")
-            when (CoreBridge.validateToken(token)) {
-                CoreBridge.INVALID -> toast("Invalid subscription")
-                CoreBridge.SERVER_ERROR -> toast("Server connection error")
-                else -> {
-                    if (token == AppState.subToken) {
-                        toast("This subscription is already saved")
-                        if (!fromClipboard) runOnUi { host?.wipeSubscription() }
-                        return@Thread
+            try {
+                toast("Checking subscription...")
+                when (CoreBridge.validateToken(token)) {
+                    CoreBridge.INVALID -> {
+                        AppLog.w("Subscription", "import from $source: invalid token")
+                        toast("Invalid subscription")
                     }
-                    AppState.subToken = token
-                    SettingsStore.subToken = token
-                    if (fromClipboard) {
+                    CoreBridge.SERVER_ERROR -> {
+                        AppLog.w("Subscription", "import from $source: server error")
+                        toast("Server connection error")
+                    }
+                    else -> {
+                        if (token.equals(AppState.subToken, ignoreCase = true)) {
+                            AppLog.i("Subscription", "import from $source: already saved")
+                            toast("This subscription is already saved")
+                            // Nothing loaded yet (fresh install / wiped
+                            // list): fetch the servers right away.
+                            if (AppState.configs.size <= 1) updateSubscription()
+                            return@Thread
+                        }
+                        AppState.subToken = token
+                        SettingsStore.subToken = token
+                        AppLog.i("Subscription", "import from $source: saved, updating")
                         toast("Subscription saved")
-                        updateSubscription()
-                    } else {
-                        runOnUi { host?.wipeSubscription() }
+                        runOnUi {
+                            host?.wipeSubscription()
+                            updateSubscription()
+                        }
                     }
                 }
+            } finally {
+                importInFlight.set(false)
             }
         }.start()
     }
