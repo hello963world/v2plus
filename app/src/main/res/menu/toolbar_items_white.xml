@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu
+  xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:icon="@drawable/ic_ping_black" android:id="@id/top_ping" android:title="Ping all" app:showAsAction="always" />
+    <item android:icon="@drawable/ic_update_black" android:id="@id/top_update" android:nextFocusRight="@id/layout_test" android:title="Update sub" app:showAsAction="always" />
+    <item android:id="@id/top_clipboard" android:title="Import token from clipboard" app:showAsAction="never" />
+    <item android:id="@id/top_qrcode" android:title="Import token from QRCode" app:showAsAction="never" />
+    <item android:id="@id/top_editsub" android:title="Edit token" app:showAsAction="never" />
+</menu>
