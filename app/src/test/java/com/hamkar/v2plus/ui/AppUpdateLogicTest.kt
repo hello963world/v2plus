@@ -203,6 +203,26 @@ class AppUpdateLogicTest {
     }
 
     @Test
+    fun parseLatestRelease_neverPicksStrayApkAsset() {
+        // A stray larger APK on the release must not win the
+        // fallback; with no canonical asset there is no update.
+        val strayOnly = """
+            {
+              "tag_name": "v1.3.0",
+              "assets": [{
+                "name": "debug.apk",
+                "size": 99999999,
+                "browser_download_url":
+                  "https://github.com/hello963world/v2plus/releases/download/v1.3.0/debug.apk"
+              }]
+            }
+        """.trimIndent()
+        assertNull(
+            AppUpdateLogic.parseLatestRelease(strayOnly, listOf("arm64-v8a")),
+        )
+    }
+
+    @Test
     fun checkErrorForHttpStatus_mapsRateLimitAndFriends() {
         assertNull(AppUpdateLogic.checkErrorForHttpStatus(200, "59"))
         assertEquals(

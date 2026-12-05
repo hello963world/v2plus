@@ -141,15 +141,24 @@ internal object AppUpdateLogic {
         } ?: byName("V2PLUS-$versionName.apk")
             ?: candidates
                 .filter { candidate ->
-                    // Never fall back to a split built for an ABI this
-                    // device does not support; it cannot install.
-                    SPLIT_ABIS.none { abi ->
-                        abi !in supportedSplits &&
-                            candidate.name.equals(
-                                "V2PLUS-$versionName-$abi.apk",
-                                ignoreCase = true,
-                            )
-                    }
+                    // Only canonical V2PLUS-<version>* assets may be
+                    // offered; a stray APK attached to the release
+                    // (debug build, mapping bundle, ...) must never
+                    // be picked just because it is the largest.
+                    candidate.name.startsWith(
+                        "V2PLUS-$versionName",
+                        ignoreCase = true,
+                    ) &&
+                        // Never fall back to a split built for an ABI
+                        // this device does not support; it cannot
+                        // install.
+                        SPLIT_ABIS.none { abi ->
+                            abi !in supportedSplits &&
+                                candidate.name.equals(
+                                    "V2PLUS-$versionName-$abi.apk",
+                                    ignoreCase = true,
+                                )
+                        }
                 }
                 .maxByOrNull { it.size }
             ?: return null
@@ -363,11 +372,101 @@ internal object AppUpdateLogic {
         return match.groupValues[1].takeIf { it.isNotEmpty() }
     }
 
+    /**
+     * Whether a per-ABI split asset can install on a device with
+     * [supportedAbis]. Universal (and other canonical) assets are
+     * compatible; a split for an unsupported ABI is not. Used when
+     * rediscovering a downloaded APK, whose file name is the only
+     * record of which ABI it was built for.
+     */
+    fun isAssetCompatibleWithAbis(
+        assetName: String,
+        supportedAbis: List<String>,
+    ): Boolean {
+        val supported = supportedAbis.map { it.lowercase(Locale.US) }
+        return SPLIT_ABIS.none { abi ->
+            abi !in supported &&
+                assetName.endsWith("-$abi.apk", ignoreCase = true)
+        }
+    }
+
+    /** What to do with an already-downloaded APK after a check. */
+    enum class RediscoveryAction {
+        /** Downloaded version is still the latest: offer install. */
+        KEEP_AND_OFFER,
+
+        /**
+         * Downloaded version is superseded by a newer release, or
+         * its release was pulled/pruned: delete it so a stale (or
+         * known-bad) build can never be installed from disk.
+         */
+        DISCARD,
+
+        /**
+         * The check itself failed (offline, rate-limited): the
+         * downloaded APK is the only update path, offer it.
+         */
+        OFFER_AS_FALLBACK,
+    }
+
+    /**
+     * Decide the fate of a rediscovered downloaded APK.
+     *
+     * The network check is the source of truth whenever it
+     * succeeds: with only the two newest GitHub releases kept, a
+     * downloaded APK whose version is not the latest has either
+     * been superseded (e.g. a hotfix replaced a crashing release)
+     * or pulled, and must not be offered. Only a failed check
+     * falls back to the on-disk copy.
+     */
+    fun rediscoveryAction(
+        rediscoveredVersion: String?,
+        latestVersion: String?,
+        checkFailed: Boolean,
+    ): RediscoveryAction = when {
+        rediscoveredVersion.isNullOrBlank() -> RediscoveryAction.DISCARD
+        checkFailed -> RediscoveryAction.OFFER_AS_FALLBACK
+        latestVersion != null &&
+            compareVersions(rediscoveredVersion, latestVersion) == 0 ->
+            RediscoveryAction.KEEP_AND_OFFER
+        else -> RediscoveryAction.DISCARD
+    }
+
+    /**
+     * HTTP statuses meaning the release asset is gone (release
+     * pruned under the two-release policy, or replaced). Retrying
+     * the same URL can never succeed; the updater must re-check
+     * for the current latest release instead.
+     */
+    fun isStaleReleaseHttpStatus(statusCode: Int): Boolean =
+        statusCode == 404 || statusCode == 410
+
+    /**
+     * Validate a 206 Content-Range header against the resume point
+     * and the expected asset size. The total matters: if the asset
+     * was replaced under the same name (size changed), appending
+     * to the old .part would splice two different files.
+     */
+    fun isContentRangeValid(
+        contentRange: String?,
+        resumeFrom: Long,
+        totalBytes: Long,
+    ): Boolean {
+        val match = Regex("""bytes (\d+)-(\d+)/(\d+|\*)""")
+            .matchEntire(contentRange?.trim().orEmpty()) ?: return false
+        val start = match.groupValues[1].toLongOrNull() ?: return false
+        val end = match.groupValues[2].toLongOrNull() ?: return false
+        val total = match.groupValues[3].toLongOrNull()
+        return start == resumeFrom && end in start until totalBytes &&
+            (total == null || total == totalBytes)
+    }
+
     /** Outcome of verifying a downloaded APK before offering install. */
     enum class ApkVerification {
         OK,
         UNREADABLE,
         WRONG_PACKAGE,
+        VERSION_MISMATCH,
         NOT_NEWER,
         SIGNATURE_MISMATCH,
     }
@@ -385,12 +484,28 @@ internal object AppUpdateLogic {
         expectedPackageName: String,
         installedVersionName: String,
         signatureMatchesInstalled: Boolean?,
+        expectedVersionName: String? = null,
+        archiveVersionCode: Long? = null,
+        installedVersionCode: Long? = null,
     ): ApkVerification = when {
         archivePackageName.isNullOrBlank() || archiveVersionName.isNullOrBlank() ->
             ApkVerification.UNREADABLE
         archivePackageName != expectedPackageName ->
             ApkVerification.WRONG_PACKAGE
+        // The file on disk must be the release that was checked /
+        // downloaded, not merely newer than the installed build:
+        // a superseded download (e.g. a crashing release replaced
+        // by a hotfix) is newer than installed yet must not install.
+        !expectedVersionName.isNullOrBlank() &&
+            compareVersions(archiveVersionName, expectedVersionName) != 0 ->
+            ApkVerification.VERSION_MISMATCH
         !isNewerVersion(archiveVersionName, installedVersionName) ->
+            ApkVerification.NOT_NEWER
+        // Android refuses versionCode downgrades/equal codes even
+        // when versionName looks newer; catch a mis-tagged release
+        // here instead of stranding the user in the installer.
+        archiveVersionCode != null && installedVersionCode != null &&
+            archiveVersionCode <= installedVersionCode ->
             ApkVerification.NOT_NEWER
         signatureMatchesInstalled == false ->
             ApkVerification.SIGNATURE_MISMATCH

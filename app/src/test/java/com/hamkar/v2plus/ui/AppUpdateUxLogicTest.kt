@@ -127,4 +127,133 @@ class AppUpdateUxLogicTest {
             verify(signature = false),
         )
     }
+
+    @Test
+    fun rediscoveryAction_networkCheckWins() {
+        fun action(
+            rediscovered: String?,
+            latest: String?,
+            failed: Boolean = false,
+        ) = AppUpdateLogic.rediscoveryAction(rediscovered, latest, failed)
+        // Downloaded build still latest: offer from disk.
+        assertEquals(
+            AppUpdateLogic.RediscoveryAction.KEEP_AND_OFFER,
+            action("1.2.6", "1.2.6"),
+        )
+        // Hotfix superseded the downloaded (crashing) build:
+        // it must be discarded, never offered to a 1.2.4 user.
+        assertEquals(
+            AppUpdateLogic.RediscoveryAction.DISCARD,
+            action("1.2.5", "1.2.6"),
+        )
+        // Release pulled/pruned: latest is older than the
+        // downloaded build, or no usable release exists.
+        assertEquals(
+            AppUpdateLogic.RediscoveryAction.DISCARD,
+            action("1.2.5", "1.2.4"),
+        )
+        assertEquals(
+            AppUpdateLogic.RediscoveryAction.DISCARD,
+            action("1.2.5", null),
+        )
+        // Check failed (offline/rate-limited): disk copy is the
+        // only update path.
+        assertEquals(
+            AppUpdateLogic.RediscoveryAction.OFFER_AS_FALLBACK,
+            action("1.2.6", null, failed = true),
+        )
+        assertEquals(
+            AppUpdateLogic.RediscoveryAction.DISCARD,
+            action(null, "1.2.6"),
+        )
+    }
+
+    @Test
+    fun verifyDownloadedApk_expectedVersionAndCode() {
+        fun verify(
+            version: String = "1.2.6",
+            expected: String? = "1.2.6",
+            archiveCode: Long? = 9L,
+            installedCode: Long? = 7L,
+        ) = AppUpdateLogic.verifyDownloadedApk(
+            archivePackageName = "com.hamkar.v2plus",
+            archiveVersionName = version,
+            expectedPackageName = "com.hamkar.v2plus",
+            installedVersionName = "1.2.4",
+            signatureMatchesInstalled = true,
+            expectedVersionName = expected,
+            archiveVersionCode = archiveCode,
+            installedVersionCode = installedCode,
+        )
+        assertEquals(AppUpdateLogic.ApkVerification.OK, verify())
+        // Superseded download: newer than installed, not the
+        // checked release.
+        assertEquals(
+            AppUpdateLogic.ApkVerification.VERSION_MISMATCH,
+            verify(version = "1.2.5"),
+        )
+        // Mis-tagged release: versionName newer, versionCode not.
+        assertEquals(
+            AppUpdateLogic.ApkVerification.NOT_NEWER,
+            verify(archiveCode = 7L),
+        )
+        assertEquals(
+            AppUpdateLogic.ApkVerification.OK,
+            verify(expected = null, archiveCode = null, installedCode = null),
+        )
+    }
+
+    @Test
+    fun assetAbiCompatibilityAndStaleStatus() {
+        val arm64 = listOf("arm64-v8a", "armeabi-v7a")
+        assertTrue(
+            AppUpdateLogic.isAssetCompatibleWithAbis(
+                "V2PLUS-1.2.6.apk", arm64,
+            ),
+        )
+        assertTrue(
+            AppUpdateLogic.isAssetCompatibleWithAbis(
+                "V2PLUS-1.2.6-arm64-v8a.apk", arm64,
+            ),
+        )
+        assertEquals(
+            false,
+            AppUpdateLogic.isAssetCompatibleWithAbis(
+                "V2PLUS-1.2.6-arm64-v8a.apk", listOf("armeabi-v7a"),
+            ),
+        )
+        assertTrue(AppUpdateLogic.isStaleReleaseHttpStatus(404))
+        assertTrue(AppUpdateLogic.isStaleReleaseHttpStatus(410))
+        assertEquals(false, AppUpdateLogic.isStaleReleaseHttpStatus(403))
+        assertEquals(false, AppUpdateLogic.isStaleReleaseHttpStatus(200))
+    }
+
+    @Test
+    fun contentRangeValidation() {
+        assertTrue(
+            AppUpdateLogic.isContentRangeValid(
+                "bytes 100-999/1000", resumeFrom = 100L, totalBytes = 1000L,
+            ),
+        )
+        // Wrong resume point, replaced asset (total changed),
+        // and malformed headers are all rejected.
+        assertEquals(
+            false,
+            AppUpdateLogic.isContentRangeValid(
+                "bytes 0-999/1000", resumeFrom = 100L, totalBytes = 1000L,
+            ),
+        )
+        assertEquals(
+            false,
+            AppUpdateLogic.isContentRangeValid(
+                "bytes 100-1999/2000", resumeFrom = 100L, totalBytes = 1000L,
+            ),
+        )
+        assertEquals(
+            false,
+            AppUpdateLogic.isContentRangeValid(
+                null, resumeFrom = 100L, totalBytes = 1000L,
+            ),
+        )
+    }
 }

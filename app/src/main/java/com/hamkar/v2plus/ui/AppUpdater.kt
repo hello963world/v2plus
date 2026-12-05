@@ -51,9 +51,13 @@ import java.util.concurrent.atomic.AtomicInteger
  * Robustness details:
  * - State lives in this object, so rotation mid-download keeps the
  *   transfer and re-attaches the sheet on resume.
- * - A downloaded APK is rediscovered from disk on the next check, so
- *   process death (e.g. while granting install permission) never
- *   forces a re-download or a network check to install it.
+ * - A downloaded APK is rediscovered from disk, so process death
+ *   (e.g. while granting install permission) never forces a
+ *   re-download. The network check still runs first and wins: a
+ *   downloaded build that a newer release superseded — or whose
+ *   release was pulled/pruned (only the two newest releases are
+ *   kept) — is deleted instead of offered; the on-disk copy is
+ *   offered only when it is still the latest or the check fails.
  * - The APK is verified before install (package, newer version,
  *   signing certificate); a corrupt file routes to re-download
  *   instead of looping in the system installer.
@@ -82,6 +86,16 @@ object AppUpdater {
 
     @Volatile
     private var installedVersion: String = "0"
+
+    /**
+     * Downloaded APK found on disk, held while the network check
+     * decides whether it is still the latest release (see
+     * [AppUpdateLogic.rediscoveryAction]).
+     */
+    @Volatile
+    private var pendingRediscovered: AppRelease? = null
+
+    @Volatile
 
     /** Incremented to invalidate stale check/download callbacks. */
     private val generation = AtomicInteger(0)
@@ -161,15 +175,12 @@ object AppUpdater {
         when (val current = state) {
             AppUpdateState.Idle, is AppUpdateState.UpToDate,
             is AppUpdateState.Failed -> {
-                // An already-downloaded newer APK installs without
-                // any network check (offline / rate-limit proof).
-                val rediscovered = rediscoverDownloadedUpdate(activity)
-                if (rediscovered != null) {
-                    transitionTo(AppUpdateState.Ready(rediscovered), "rediscovered")
-                    showSheet(activity)
-                } else {
-                    startCheck(activity)
-                }
+                // Network first: a downloaded APK is offered only
+                // if the check confirms it is still the latest
+                // release (or the check fails). Offering it blind
+                // would install a build a hotfix already replaced.
+                pendingRediscovered = rediscoverDownloadedUpdate(activity)
+                startCheck(activity)
             }
             else -> showSheet(activity)
         }
@@ -222,6 +233,52 @@ object AppUpdater {
                 }
                 result.fold(
                     onSuccess = { latest ->
+                        val rediscovered = pendingRediscovered
+                        pendingRediscovered = null
+                        when (
+                            AppUpdateLogic.rediscoveryAction(
+                                rediscovered?.versionName,
+                                latest?.versionName,
+                                checkFailed = false,
+                            )
+                        ) {
+                            AppUpdateLogic.RediscoveryAction.DISCARD -> {
+                                if (rediscovered != null) {
+                                    AppLog.w(
+                                        "Updater",
+                                        "discarding downloaded " +
+                                            "${rediscovered.versionName}: superseded " +
+                                            "or pulled (latest=" +
+                                            "${latest?.versionName})",
+                                    )
+                                    finalFile(appContext, rediscovered).delete()
+                                    partFile(appContext, rediscovered).delete()
+                                }
+                            }
+                            AppUpdateLogic.RediscoveryAction.KEEP_AND_OFFER -> {
+                                // Still the latest: install from disk,
+                                // enriched with the release metadata.
+                                val ready = rediscovered!!.copy(
+                                    tagName = latest!!.tagName,
+                                    releaseName = latest.releaseName,
+                                    notesExcerpt = latest.notesExcerpt,
+                                    publishedAt = latest.publishedAt,
+                                )
+                                AppLog.i(
+                                    "Updater",
+                                    "downloaded ${ready.versionName} is " +
+                                        "still latest; ready to install",
+                                )
+                                transitionTo(
+                                    AppUpdateState.Ready(ready),
+                                    "rediscovered still latest",
+                                )
+                                showSheet(activity)
+                                return@post
+                            }
+                            AppUpdateLogic.RediscoveryAction.OFFER_AS_FALLBACK ->
+                                Unit // unreachable: check succeeded
+                        }
                         when {
                             latest == null -> {
                                 AppLog.w(
@@ -415,6 +472,21 @@ object AppUpdater {
                         transition(AppUpdateEvent.DownloadPaused)
                     }
                 }
+            } catch (e: DownloadStaleException) {
+                // Release pruned/replaced mid-download (two-release
+                // policy): drop the partial file and re-check for
+                // the current latest instead of retrying a dead URL.
+                part.delete()
+                finalFile(appContext, release).delete()
+                mainHandler.post {
+                    if (gen != generation.get()) return@post
+                    AppLog.w(
+                        "Updater",
+                        "release ${release.versionName} gone; re-checking",
+                    )
+                    transitionTo(AppUpdateState.Idle, "stale release")
+                    liveActivity()?.let { startCheck(it) }
+                }
             } catch (e: Exception) {
                 val wasCancelled = cancelRequested.get()
                 mainHandler.post {
@@ -441,6 +513,10 @@ object AppUpdater {
     }
 
     private class DownloadCancelledException : IOException("Download cancelled")
+
+    /** Release asset gone (pruned/replaced): re-check, never retry. */
+    private class DownloadStaleException(status: Int) :
+        IOException("Release asset gone (HTTP $status)")
 
     /**
      * Download with resume + bounded retry. A network drop keeps the
@@ -471,6 +547,8 @@ object AppUpdater {
                 )
             } catch (e: DownloadCancelledException) {
                 throw e
+            } catch (e: DownloadStaleException) {
+                throw e // pruned asset: retrying the URL cannot work
             } catch (e: IOException) {
                 lastError = e
                 AppLog.w(
@@ -512,12 +590,13 @@ object AppUpdater {
             val append = when {
                 status == HttpURLConnection.HTTP_PARTIAL && resumeFrom > 0L -> {
                     val contentRange = connection.getHeaderField("Content-Range")
-                    val rangeStart = contentRange
-                        ?.substringAfter("bytes ", "")
-                        ?.substringBefore('-')
-                        ?.trim()
-                        ?.toLongOrNull()
-                    if (rangeStart != resumeFrom) {
+                    if (!AppUpdateLogic.isContentRangeValid(
+                            contentRange, resumeFrom, latest.sizeBytes,
+                        )
+                    ) {
+                        // Asset replaced under the same name, or a
+                        // bogus range: never splice two files.
+                        partFile.delete()
                         throw IOException("Unexpected Content-Range: $contentRange")
                     }
                     true
@@ -527,6 +606,8 @@ object AppUpdater {
                     partFile.delete()
                     throw IOException("Range not satisfiable, restarting")
                 }
+                AppUpdateLogic.isStaleReleaseHttpStatus(status) ->
+                    throw DownloadStaleException(status)
                 else -> throw IOException("HTTP $status")
             }
             val expectedLength = if (append) {
@@ -685,7 +766,7 @@ object AppUpdater {
      */
     private fun verifyAndPromptInstall(activity: Activity, release: AppRelease) {
         val file = finalFile(activity, release)
-        val verification = verifyApk(activity, file)
+        val verification = verifyApk(activity, file, release.versionName)
         AppLog.i("Updater", "APK verification: $verification (${release.assetName})")
         if (verification != AppUpdateLogic.ApkVerification.OK) {
             file.delete()
@@ -703,6 +784,7 @@ object AppUpdater {
     private fun verifyApk(
         activity: Activity,
         file: File,
+        expectedVersionName: String?,
     ): AppUpdateLogic.ApkVerification {
         if (!file.isFile || file.length() <= 0L) {
             return AppUpdateLogic.ApkVerification.UNREADABLE
@@ -733,12 +815,31 @@ object AppUpdater {
                 archiveDigests.intersect(installedDigests).isNotEmpty()
             }
         }
+        @Suppress("DEPRECATION")
+        fun versionCodeOf(info: android.content.pm.PackageInfo?): Long? =
+            info?.let {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    it.longVersionCode
+                } else {
+                    it.versionCode.toLong()
+                }
+            }
+        val installedCode = try {
+            versionCodeOf(
+                activity.packageManager.getPackageInfo(activity.packageName, 0),
+            )
+        } catch (e: Exception) {
+            null
+        }
         return AppUpdateLogic.verifyDownloadedApk(
             archivePackageName = archive?.packageName,
             archiveVersionName = archive?.versionName,
             expectedPackageName = activity.packageName,
             installedVersionName = installedVersion,
             signatureMatchesInstalled = signatureMatches,
+            expectedVersionName = expectedVersionName,
+            archiveVersionCode = versionCodeOf(archive),
+            installedVersionCode = installedCode,
         )
     }
 
@@ -824,6 +925,23 @@ object AppUpdater {
 
     private fun launchInstaller(activity: Activity, release: AppRelease) {
         val file = finalFile(activity, release)
+        // Re-verify at the last moment: the file may have been
+        // replaced since the Ready sheet was shown.
+        if (file.isFile && file.length() == release.sizeBytes &&
+            verifyApk(activity, file, release.versionName) !=
+            AppUpdateLogic.ApkVerification.OK
+        ) {
+            AppLog.w("Updater", "installer launch aborted: verification failed")
+            file.delete()
+            transitionTo(
+                AppUpdateState.Failed(
+                    AppUpdateState.Stage.VERIFY, release = release,
+                ),
+                "verification failed at install",
+            )
+            showSheet(activity)
+            return
+        }
         if (!file.isFile || file.length() != release.sizeBytes) {
             AppLog.w("Updater", "installer launch aborted: file missing/size mismatch")
             transitionTo(
@@ -876,44 +994,76 @@ object AppUpdater {
     /**
      * Find a previously downloaded newer APK on disk (process death,
      * installer cancelled, permission granted in another session).
-     * Stale or invalid files are removed so they cannot loop.
+     * The highest version wins; stale, wrong-ABI or invalid files
+     * are removed so they cannot loop. The caller still runs the
+     * network check before offering it (see [check]).
      */
     private fun rediscoverDownloadedUpdate(activity: Activity): AppRelease? {
         val dir = updateDirectory(activity)
-        val candidates = dir.listFiles()
-            ?.filter { it.isFile && it.name.endsWith(".apk", ignoreCase = true) }
-            .orEmpty()
-        for (file in candidates.sortedByDescending { it.lastModified() }) {
-            val version = AppUpdateLogic.versionFromAssetFileName(file.name)
-            if (version == null ||
-                !AppUpdateLogic.isNewerVersion(version, installedVersion)
+        val files = dir.listFiles()?.filter { it.isFile }.orEmpty()
+        // Partial downloads of versions no longer newer than the
+        // installed build can never resume usefully.
+        files.filter { it.name.endsWith(".apk.part", ignoreCase = true) }
+            .forEach { part ->
+                val version = AppUpdateLogic.versionFromAssetFileName(
+                    part.name.removeSuffix(".part"),
+                )
+                if (version == null ||
+                    !AppUpdateLogic.isNewerVersion(version, installedVersion)
+                ) {
+                    AppLog.i("Updater", "removing stale partial ${part.name}")
+                    part.delete()
+                }
+            }
+        val candidates = files
+            .filter { it.name.endsWith(".apk", ignoreCase = true) }
+            .mapNotNull { file ->
+                AppUpdateLogic.versionFromAssetFileName(file.name)
+                    ?.let { version -> file to version }
+            }
+            .sortedWith { a, b ->
+                AppUpdateLogic.compareVersions(b.second, a.second)
+            }
+        // Non-canonical APKs in the update dir are never offered.
+        files.filter {
+            it.name.endsWith(".apk", ignoreCase = true) &&
+                AppUpdateLogic.versionFromAssetFileName(it.name) == null
+        }.forEach { it.delete() }
+        var chosen: AppRelease? = null
+        for ((file, version) in candidates) {
+            if (!AppUpdateLogic.isNewerVersion(version, installedVersion) ||
+                !AppUpdateLogic.isAssetCompatibleWithAbis(
+                    file.name, Build.SUPPORTED_ABIS.toList(),
+                ) ||
+                chosen != null
             ) {
                 AppLog.i("Updater", "removing stale downloaded APK ${file.name}")
                 file.delete()
                 continue
             }
-            val release = AppRelease(
-                tagName = "v$version",
-                versionName = version,
-                assetName = file.name,
-                downloadUrl = "",
-                sizeBytes = file.length(),
-            )
-            val verification = verifyApk(activity, file)
+            val verification = verifyApk(activity, file, version)
             if (verification == AppUpdateLogic.ApkVerification.OK) {
                 AppLog.i(
                     "Updater",
                     "rediscovered downloaded update $version (${file.name})",
                 )
-                return release
+                chosen = AppRelease(
+                    tagName = "v$version",
+                    versionName = version,
+                    assetName = file.name,
+                    downloadUrl = "",
+                    sizeBytes = file.length(),
+                )
+            } else {
+                AppLog.w(
+                    "Updater",
+                    "removing unverifiable downloaded APK " +
+                        "${file.name}: $verification",
+                )
+                file.delete()
             }
-            AppLog.w(
-                "Updater",
-                "removing unverifiable downloaded APK ${file.name}: $verification",
-            )
-            file.delete()
         }
-        return null
+        return chosen
     }
 
     // -- update sheet ------------------------------------------------------------------
