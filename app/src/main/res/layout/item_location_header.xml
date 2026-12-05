@@ -23,6 +23,7 @@
         android:importantForAccessibility="no" />
     <TextView
         android:id="@+id/location_header_title"
+        android:accessibilityHeading="true"
         android:layout_width="0dp"
         android:layout_weight="1"
         android:layout_height="wrap_content"

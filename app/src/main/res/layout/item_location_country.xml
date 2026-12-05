@@ -4,6 +4,7 @@
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/location_country_body"
+    android:focusable="true"
     android:orientation="horizontal"
     android:gravity="center_vertical"
     android:layout_width="match_parent"

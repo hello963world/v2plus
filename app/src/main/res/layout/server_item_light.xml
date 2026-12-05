@@ -7,7 +7,6 @@
 <com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:nextFocusRight="@+id/layout_test"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     app:cardCornerRadius="@dimen/corner_none"
@@ -20,6 +19,7 @@
         android:layout_height="wrap_content">
         <LinearLayout
             android:id="@+id/config_body"
+            android:focusable="true"
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:background="?attr/selectableItemBackground"

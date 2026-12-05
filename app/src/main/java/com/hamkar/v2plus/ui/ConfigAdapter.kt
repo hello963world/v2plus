@@ -616,6 +616,8 @@ class ConfigAdapter(
             if (holder.groupView.text.isNotEmpty()) append(", ").append(holder.groupView.text)
             if (config.proto.isNotEmpty()) append(", ").append(config.proto)
             append(", ").append(ping)
+            val quality = holder.qualityView.text
+            if (quality.isNotEmpty()) append(", connection quality ").append(quality)
             if (selected) append(", selected")
         }
         if (holder.bodyLayout.contentDescription != description) {

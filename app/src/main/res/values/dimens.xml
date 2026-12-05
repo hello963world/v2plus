@@ -90,8 +90,8 @@
     <dimen name="server_row_padding_v">8dp</dimen>
 
     <!-- VPN Locations (ExpressVPN reference geometry) -->
-    <dimen name="locations_search_height">44dp</dimen>
-    <dimen name="locations_segment_height">44dp</dimen>
+    <dimen name="locations_search_height">48dp</dimen>
+    <dimen name="locations_segment_height">56dp</dimen>
     <dimen name="locations_segment_padding">4dp</dimen>
     <dimen name="locations_section_icon">18dp</dimen>
     <dimen name="locations_signal_size">16dp</dimen>
