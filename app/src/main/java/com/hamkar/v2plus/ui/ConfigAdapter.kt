@@ -48,17 +48,15 @@ class ConfigAdapter(
         val config = configs[position]
         val dark = AppState.isDarkMode
 
-        // Name + flag: a leading flag-emoji surrogate pair selects the icon.
-        var displayName = config.name
-        var flagRes = R.drawable.unknown_country
-        val name = config.name
-        if (name.length >= 2 && Character.isHighSurrogate(name[0])) {
-            val emoji = name.substring(0, 2)
-            AppState.countries[emoji]?.let { flagRes = it.resource }
-            displayName = name.substring(2).trim()
-        }
-        holder.flagView.setImageResource(flagRes)
-        holder.nameView.text = displayName
+        // Name + flag: a complete flag emoji is two regional-indicator
+        // code points (four UTF-16 chars), not one surrogate pair.
+        // FlagResolver also handles flags after prefixes/whitespace and
+        // falls back to a country name/code in the server name.
+        val resolvedFlag = FlagResolver.resolve(config.name, AppState.countries)
+        holder.flagView.setImageResource(
+            resolvedFlag.country?.resource ?: R.drawable.unknown_country
+        )
+        holder.nameView.text = resolvedFlag.displayName
 
         holder.protoView.text = if (config.proto.isNotEmpty()) "🔐 " + config.proto else ""
 

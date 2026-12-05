@@ -169,7 +169,7 @@ internal object AppUpdateLogic {
         return host == "github.com" || host.endsWith(".githubusercontent.com")
     }
 
-    /** Human-readable size for the Persian update dialogs. */
+    /** Human-readable size for the software-update dialogs. */
     fun formatBytes(bytes: Long): String {
         if (bytes < 1024L) return "$bytes B"
         val units = arrayOf("KB", "MB", "GB")

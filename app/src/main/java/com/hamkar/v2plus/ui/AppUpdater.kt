@@ -531,18 +531,18 @@ object AppUpdater {
         val badgeIcon = view.findViewById<ImageView>(R.id.update_badge_icon)
         badgeAnimators = listOf(
             // Gentle pulse on the badge…
-            ObjectAnimator.ofFloat(badge, View.SCALE_X, 1f, 1.07f).apply {
+            ObjectAnimator.ofFloat(badge, View.SCALE_X, 1f, 1.04f).apply {
                 duration = 650L
                 repeatMode = ValueAnimator.REVERSE
                 repeatCount = ValueAnimator.INFINITE
             },
-            ObjectAnimator.ofFloat(badge, View.SCALE_Y, 1f, 1.07f).apply {
+            ObjectAnimator.ofFloat(badge, View.SCALE_Y, 1f, 1.04f).apply {
                 duration = 650L
                 repeatMode = ValueAnimator.REVERSE
                 repeatCount = ValueAnimator.INFINITE
             },
             // …with the download arrow bobbing inside it.
-            ObjectAnimator.ofFloat(badgeIcon, View.TRANSLATION_Y, -5f, 5f).apply {
+            ObjectAnimator.ofFloat(badgeIcon, View.TRANSLATION_Y, -3f, 3f).apply {
                 duration = 550L
                 repeatMode = ValueAnimator.REVERSE
                 repeatCount = ValueAnimator.INFINITE
@@ -592,7 +592,7 @@ object AppUpdater {
         // though network progress arrives in chunks.
         circular.setProgressCompat(progress, true)
         linear.setProgressCompat(progress, true)
-        percentText?.text = "${(fraction * 100).toInt()}٪"
+        percentText?.text = "${(fraction * 100).toInt()}%"
         statusText?.setText(R.string.app_update_downloading)
         sizeText?.text = sizeText?.context?.getString(
             R.string.app_update_download_size,
