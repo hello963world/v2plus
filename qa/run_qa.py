@@ -204,7 +204,8 @@ def stage_robo():
         + robo_jars + app_jars() + [ANDROID_JAR])
     rc = run([JAVAC, "-cp", ANDROID_JAR + os.pathsep + cp, "-d", classes_out,
               os.path.join(REPO, "qa/QaRobolectricTest.java"),
-              os.path.join(REPO, "qa/QaRound2RobolectricTest.java")])
+              os.path.join(REPO, "qa/QaRound2RobolectricTest.java"),
+              os.path.join(REPO, "qa/QaRound3RobolectricTest.java")])
     if rc != 0:
         print("ROBO COMPILE FAILED")
         return rc
@@ -221,7 +222,7 @@ def stage_robo():
         f"-Drobolectric.dependency.dir={os.path.join(ROBO, 'lib')}",
         "-cp", cp,
         "org.junit.runner.JUnitCore", "QaRobolectricTest",
-        "QaRound2RobolectricTest",
+        "QaRound2RobolectricTest", "QaRound3RobolectricTest",
     ]
     return run(cmd)
 
