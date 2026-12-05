@@ -13,6 +13,14 @@ import java.io.ObjectOutputStream
  */
 object BlobCodec {
 
+    /**
+     * Upper bound on an encoded blob. Real config/app lists are far
+     * below this; anything larger is corrupt or hostile and decoding
+     * it (Java deserialization of an unbounded graph) risks OOM in
+     * Application.onCreate, i.e. a launch crash loop.
+     */
+    const val MAX_ENCODED_CHARS = 8 * 1024 * 1024
+
     fun serialize(value: Any): String {
         val buffer = ByteArrayOutputStream()
         ObjectOutputStream(buffer).use { it.writeObject(value) }
@@ -28,7 +36,9 @@ object BlobCodec {
 
     @Suppress("UNCHECKED_CAST")
     fun <T> deserialize(encoded: String?): T? {
-        if (encoded.isNullOrEmpty() || encoded.length % 2 != 0) return null
+        if (encoded.isNullOrEmpty() || encoded.length % 2 != 0 ||
+            encoded.length > MAX_ENCODED_CHARS
+        ) return null
         return try {
             val bytes = ByteArray(encoded.length / 2)
             for (i in bytes.indices) {
@@ -38,7 +48,9 @@ object BlobCodec {
                 bytes[i] = ((hi shl 4) or lo).toByte()
             }
             ObjectInputStream(ByteArrayInputStream(bytes)).use { it.readObject() as T }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // Includes Errors from a corrupt stream (bad class,
+            // huge graph): a stored blob must never crash startup.
             null
         }
     }

@@ -149,6 +149,11 @@ class AppListAdapter : RecyclerView.Adapter<AppListAdapter.Holder>() {
             }
         }
         private val iconExecutor = Executors.newFixedThreadPool(4)
+
+        /** Drop decoded icons under memory pressure (onTrimMemory). */
+        fun clearIconCache() {
+            iconCache.evictAll()
+        }
         private val iconInFlight: MutableSet<String> =
             java.util.Collections.newSetFromMap(
                 java.util.concurrent.ConcurrentHashMap<String, Boolean>()

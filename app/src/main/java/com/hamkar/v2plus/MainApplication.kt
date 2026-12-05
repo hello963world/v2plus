@@ -14,6 +14,7 @@ import com.hamkar.v2plus.types.Country
 import com.hamkar.v2plus.types.InstalledAppSerialized
 import com.hamkar.v2plus.types.ServerConfig
 import com.hamkar.v2plus.types.WarpConfig
+import com.hamkar.v2plus.ui.AppListAdapter
 import io.nekohasekai.libv2ray.Libv2ray
 import java.io.File
 import java.nio.charset.StandardCharsets
@@ -210,6 +211,23 @@ class MainApplication : Application() {
             "startup timing: total=${android.os.SystemClock.elapsedRealtime() - startupStart}ms " +
                 timings.entries.joinToString(" ") { "${it.key}=${it.value}ms" }
         )
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // The Go core + TUN are the resident cost we cannot shed;
+        // decoded per-app icons are. Breadcrumb so a low-memory
+        // kill after this point is visible in the diagnostic log.
+        if (level >= TRIM_MEMORY_RUNNING_LOW) {
+            AppLog.w("App", "onTrimMemory level=$level; clearing icon cache")
+            AppListAdapter.clearIconCache()
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        AppLog.w("App", "onLowMemory; clearing icon cache")
+        AppListAdapter.clearIconCache()
     }
 
     private fun resolveAssetsDir(): String {

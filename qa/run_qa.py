@@ -106,6 +106,7 @@ def stage_unit():
         os.path.join(main, "core/TokenParser.kt"),
         os.path.join(main, "core/SettingsValidation.kt"),
         os.path.join(main, "core/HashCheckGate.kt"),
+        os.path.join(main, "core/SessionRestorePolicy.kt"),
         os.path.join(main, "core/AppState.kt"),
         os.path.join(main, "core/CrashLog.kt"),
         os.path.join(main, "data/SettingsStore.kt"),
@@ -135,6 +136,8 @@ def stage_unit():
         os.path.join(test, "core/TokenParserTest.kt"),
         os.path.join(test, "core/SettingsValidationTest.kt"),
         os.path.join(test, "core/HashCheckGateTest.kt"),
+        os.path.join(test, "core/SessionRestorePolicyTest.kt"),
+        os.path.join(test, "data/BlobCodecTest.kt"),
     ]
     sources += [
         os.path.join(REPO, "app/src/main/java/com/github/jorgecastilloprz/FABProgressCircle.kt"),
@@ -182,6 +185,8 @@ def stage_unit():
         "com.hamkar.v2plus.core.TokenParserTest",
         "com.hamkar.v2plus.core.SettingsValidationTest",
         "com.hamkar.v2plus.core.HashCheckGateTest",
+        "com.hamkar.v2plus.core.SessionRestorePolicyTest",
+        "com.hamkar.v2plus.data.BlobCodecTest",
     ]
     return run([JAVA, f"-Djava.io.tmpdir={TMP}", "-cp", run_cp,
                 "org.junit.runner.JUnitCore"] + classes)

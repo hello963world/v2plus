@@ -194,6 +194,34 @@ object SettingsStore {
         get() = BlobCodec.deserialize(getString(KEY_WARP_CONFIG))
         set(value) = putString(KEY_WARP_CONFIG, value?.let { BlobCodec.serialize(it) })
 
+    // -- persisted VPN session (process-death restore) ----------------------
+    // Written by CoreDispatcher on explicit connect, cleared on
+    // explicit disconnect/revoke. Lets a sticky/always-on restart
+    // with a null intent restore the tunnel instead of dropping it.
+
+    var vpnUserIntent: Boolean
+        get() = getBool(KEY_VPN_USER_INTENT, false)
+        set(value) = putBool(KEY_VPN_USER_INTENT, value)
+
+    var vpnSessionName: String
+        get() = getString(KEY_VPN_SESSION_NAME) ?: ""
+        set(value) = putString(KEY_VPN_SESSION_NAME, value)
+
+    var vpnSessionOutbound: String
+        get() = getString(KEY_VPN_SESSION_OUTBOUND) ?: ""
+        set(value) = putString(KEY_VPN_SESSION_OUTBOUND, value)
+
+    var vpnSessionCoreType: String
+        get() = getString(KEY_VPN_SESSION_CORE) ?: ""
+        set(value) = putString(KEY_VPN_SESSION_CORE, value)
+
+    fun clearVpnSession() {
+        vpnUserIntent = false
+        vpnSessionName = ""
+        vpnSessionOutbound = ""
+        vpnSessionCoreType = ""
+    }
+
     fun remove(key: String) {
         val store = kv
         if (store != null) store.removeValueForKey(key) else memory.remove(key)
@@ -217,6 +245,10 @@ object SettingsStore {
     const val KEY_KILL_SWITCH = "IsKillSwitchEnabled"
     const val KEY_LAST_HASH_CHECK = "LastHashCheckMs"
     const val KEY_DNS_MODE = "DnsMode"
+    const val KEY_VPN_USER_INTENT = "VpnUserIntent"
+    const val KEY_VPN_SESSION_NAME = "VpnSessionName"
+    const val KEY_VPN_SESSION_OUTBOUND = "VpnSessionOutbound"
+    const val KEY_VPN_SESSION_CORE = "VpnSessionCoreType"
 
     const val DEFAULT_PROXY_ADDR = "0.0.0.0:20800"
 }

@@ -1,10 +1,15 @@
 package com.hamkar.v2plus.ui
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
+import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreference
@@ -137,6 +142,7 @@ class SettingsActivity : AppCompatActivity() {
             }
 
             addDnsModePreference()
+            addBatteryOptimizationPreference()
         }
 
         private fun disableFrameworkPersistence(
@@ -200,6 +206,87 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
             category.addPreference(dns)
+        }
+
+        /**
+         * Battery-optimization exemption guidance. The permission
+         * was declared but never requested or explained; aggressive
+         * OEM battery managers (Xiaomi/HyperOS especially) kill the
+         * foreground VPN service in the background, which looks
+         * like random disconnects. This row shows the current state
+         * and opens the system exemption dialog; it never forces it.
+         */
+        private fun addBatteryOptimizationPreference() {
+            val screen = preferenceScreen ?: return
+            val category = (0 until screen.preferenceCount)
+                .map { screen.getPreference(it) }
+                .filterIsInstance<PreferenceCategory>()
+                .firstOrNull() ?: return
+            fun exempt(): Boolean = try {
+                val pm = requireContext()
+                    .getSystemService(PowerManager::class.java)
+                pm?.isIgnoringBatteryOptimizations(requireContext().packageName) == true
+            } catch (e: Exception) {
+                false
+            }
+            val pref = Preference(requireContext()).apply {
+                isPersistent = false
+                key = "batteryOptimization"
+                title = "Battery optimization"
+                setIcon(R.drawable.ic_power)
+                summary = if (exempt()) {
+                    "Unrestricted: the VPN will not be killed in the background"
+                } else {
+                    "Restricted: Android may kill the VPN in the background. Tap to allow unrestricted use"
+                }
+                setOnPreferenceClickListener {
+                    AppLog.i("Settings", "battery optimization row tapped exempt=${exempt()}")
+                    try {
+                        startActivity(
+                            Intent(
+                                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                Uri.parse("package:" + requireContext().packageName),
+                            ),
+                        )
+                    } catch (e: Exception) {
+                        // Some OEM builds lack the direct dialog;
+                        // fall back to the system list.
+                        try {
+                            startActivity(
+                                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                            )
+                        } catch (e2: Exception) {
+                            Toast.makeText(
+                                requireContext(),
+                                "Open system Settings > Apps > V2PLUS > Battery and choose Unrestricted",
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    }
+                    true
+                }
+            }
+            category.addPreference(pref)
+        }
+
+        override fun onResume() {
+            super.onResume()
+            // Refresh after returning from the system dialog.
+            findPreference<Preference>("batteryOptimization")?.let { pref ->
+                val pm = try {
+                    requireContext().getSystemService(PowerManager::class.java)
+                } catch (e: Exception) {
+                    null
+                }
+                val exempt = pm?.isIgnoringBatteryOptimizations(
+                    requireContext().packageName,
+                ) == true
+                pref.summary = if (exempt) {
+                    "Unrestricted: the VPN will not be killed in the background"
+                } else {
+                    "Restricted: Android may kill the VPN in the background. Tap to allow unrestricted use"
+                }
+            }
         }
 
         /**

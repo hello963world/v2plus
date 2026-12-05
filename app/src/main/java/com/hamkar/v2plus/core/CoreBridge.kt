@@ -7,6 +7,7 @@ import com.hamkar.v2plus.bg.VPNService
 import io.nekohasekai.libv2ray.Bka
 import io.nekohasekai.libv2ray.ConnectionOutbound
 import io.nekohasekai.libv2ray.Gsi
+import com.hamkar.v2plus.core.log.AppLog
 import io.nekohasekai.libv2ray.Libv2ray
 
 /**
@@ -25,7 +26,11 @@ object CoreBridge {
         if (token.isNullOrEmpty()) return INVALID
         val info: Bka = try {
             Libv2ray.bla(token)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // Includes UnsatisfiedLinkError/NoClassDefFoundError when
+            // the native core failed to load: callers handle failure
+            // values, an Error would kill the calling thread and
+            // leave isConnecting stuck.
             return SERVER_ERROR
         } ?: return INVALID
         val endDate = info.a?.trim()
@@ -43,14 +48,22 @@ object CoreBridge {
     /** Traffic/expiry info for the current token (bla). */
     fun trafficInfo(token: String): Bka? = try {
         Libv2ray.bla(token)
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
+            // Includes UnsatisfiedLinkError/NoClassDefFoundError when
+            // the native core failed to load: callers handle failure
+            // values, an Error would kill the calling thread and
+            // leave isConnecting stuck.
         null
     }
 
     /** Full subscription payload: server list JSON + WARP flags (bja). */
     fun fetchSubscription(token: String): Gsi? = try {
         Libv2ray.bja(token)
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
+            // Includes UnsatisfiedLinkError/NoClassDefFoundError when
+            // the native core failed to load: callers handle failure
+            // values, an Error would kill the calling thread and
+            // leave isConnecting stuck.
         null
     }
 
@@ -59,17 +72,34 @@ object CoreBridge {
         // Trim so a hash with stray whitespace never compares unequal to
         // itself and re-triggers an update on every startup.
         Libv2ray.gsh(token)?.trim()?.ifEmpty { null }
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
+            // Includes UnsatisfiedLinkError/NoClassDefFoundError when
+            // the native core failed to load: callers handle failure
+            // values, an Error would kill the calling thread and
+            // leave isConnecting stuck.
         null
     }
 
     /** Latency/protocol analysis of one outbound JSON (sco). Throws on failure. */
-    fun analyze(outboundJson: String): ConnectionOutbound = Libv2ray.sco(outboundJson)
+    fun analyze(outboundJson: String): ConnectionOutbound = try {
+        Libv2ray.sco(outboundJson)
+    } catch (e: Exception) {
+        throw e
+    } catch (t: Throwable) {
+        // Native link errors are Errors, not Exceptions; connect
+        // threads only catch Exception, so convert or the thread
+        // dies with isConnecting stuck true.
+        throw IllegalStateException("core unavailable: ${t.message}", t)
+    }
 
     /** HTTPS connection test through the local proxy (dcs): ms, or -1 on failure. */
     fun connectionTest(proxyAddr: String): Long = try {
         Libv2ray.dcs(proxyAddr)
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
+            // Includes UnsatisfiedLinkError/NoClassDefFoundError when
+            // the native core failed to load: callers handle failure
+            // values, an Error would kill the calling thread and
+            // leave isConnecting stuck.
         -1L
     }
 
@@ -79,7 +109,18 @@ object CoreBridge {
             putExtra(VPNService.EXTRA_OUTBOUND, outbound)
             putExtra(VPNService.EXTRA_CORE_TYPE, coreType)
         }
-        ContextCompat.startForegroundService(context, intent)
+        try {
+            ContextCompat.startForegroundService(context, intent)
+        } catch (e: RuntimeException) {
+            // Android 12+ ForegroundServiceStartNotAllowedException
+            // when the QS-tile/background exemption window expired
+            // during probing. Rethrow as a plain failure the connect
+            // threads already toast/reset on, with a breadcrumb.
+            AppLog.e("Connect", "startForegroundService refused (background start?)", e)
+            throw IllegalStateException(
+                "could not start VPN service from background; open the app and retry", e,
+            )
+        }
     }
 
     /** Asks the running VPNService to close (it also broadcasts DISCONNECTED itself). */
@@ -120,7 +161,11 @@ object CoreBridge {
                     com.hamkar.v2plus.bg.QSTileService::class.java,
                 ),
             )
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // Includes UnsatisfiedLinkError/NoClassDefFoundError when
+            // the native core failed to load: callers handle failure
+            // values, an Error would kill the calling thread and
+            // leave isConnecting stuck.
             // Tile not added / OEM quirk; the broadcast already went out.
         }
     }

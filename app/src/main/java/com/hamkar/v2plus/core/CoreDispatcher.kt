@@ -22,6 +22,7 @@ import androidx.core.content.ContextCompat
 import com.hamkar.v2plus.R
 import com.hamkar.v2plus.bg.VPNService
 import com.hamkar.v2plus.core.log.AppLog
+import com.hamkar.v2plus.data.SettingsStore
 import io.nekohasekai.libbox.CommandClient
 import io.nekohasekai.libbox.CommandClientHandler
 import io.nekohasekai.libbox.CommandClientOptions
@@ -245,6 +246,7 @@ class CoreDispatcher(
             Log.w(TAG, "start refused: Go core unavailable")
             writeLog("core unavailable")
             userIntentConnected = false
+            SettingsStore.clearVpnSession()
             AppState.isKillSwitchBlocking = false
             service.closeBlockingTun()
             CoreBridge.broadcastConnectionState(service, VPNService.STATE_DISCONNECTED)
@@ -252,6 +254,12 @@ class CoreDispatcher(
             return
         }
         userIntentConnected = true
+        // Persist for process-death/always-on restart restore;
+        // cleared on explicit disconnect/revoke (see close()).
+        SettingsStore.vpnSessionName = profileName
+        SettingsStore.vpnSessionOutbound = outboundJson
+        SettingsStore.vpnSessionCoreType = coreType
+        SettingsStore.vpnUserIntent = true
         AppLog.i("Core", "connect requested: profile=$profileName coreType=$coreType status=$status")
         val gen = ++generation
         reconnectJob?.cancel()
@@ -309,6 +317,7 @@ class CoreDispatcher(
             "user disconnect (status=$status blocking=${AppState.isKillSwitchBlocking})",
         )
         userIntentConnected = false
+        SettingsStore.clearVpnSession()
         generation++
         reconnectJob?.cancel()
         reconnectJob = null
@@ -352,6 +361,7 @@ class CoreDispatcher(
         Log.w(TAG, "VPN permission revoked; tearing down (cannot block)")
         CrashLog.record("VPN permission revoked (onRevoke)", IllegalStateException("onRevoke"))
         userIntentConnected = false
+        SettingsStore.clearVpnSession()
         generation++
         reconnectJob?.cancel()
         reconnectJob = null
@@ -414,6 +424,7 @@ class CoreDispatcher(
         )
         if (!decision.blockTraffic) {
             userIntentConnected = false
+            SettingsStore.clearVpnSession()
             teardown()
             return
         }
@@ -444,6 +455,7 @@ class CoreDispatcher(
             Log.e(TAG, "kill switch could not establish blocking TUN; tearing down")
             CrashLog.record("Kill switch blocking TUN failed; unprotected teardown", IllegalStateException("establishBlockingTun returned false"))
             userIntentConnected = false
+            SettingsStore.clearVpnSession()
             teardown()
             return
         }

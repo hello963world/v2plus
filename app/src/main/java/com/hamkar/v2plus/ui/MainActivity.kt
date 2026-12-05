@@ -189,7 +189,10 @@ class MainActivity : AppCompatActivity(),
 
         val filter = IntentFilter(VPNService.ACTION_CONNECTION_INFO)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(connectionReceiver, filter, Context.RECEIVER_EXPORTED)
+            // Internal state broadcasts only (senders setPackage to
+            // us): NOT_EXPORTED so other apps cannot spoof
+            // connected/disconnected UI state.
+            registerReceiver(connectionReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
             @Suppress("UnspecifiedRegisterReceiverFlag")
             registerReceiver(connectionReceiver, filter)
@@ -254,6 +257,14 @@ class MainActivity : AppCompatActivity(),
         if (::progressOverlay.isInitialized) progressOverlay.animate().cancel()
         hideSkeleton()
         if (SubscriptionFlows.host === this) SubscriptionFlows.host = null
+        // Static view refs would leak this activity across rotation
+        // and let background callbacks touch a dead window.
+        if (AppState.fab?.context === this) {
+            AppState.fab = null
+            AppState.fabProgressCircle = null
+            AppState.layoutTest = null
+            AppState.tvTestState = null
+        }
         try {
             unregisterReceiver(connectionReceiver)
         } catch (e: Exception) {

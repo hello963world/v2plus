@@ -20,6 +20,8 @@ import com.hamkar.v2plus.core.CoreDispatcher
 import com.hamkar.v2plus.core.DefaultNetworkMonitor
 import com.hamkar.v2plus.core.NetworkInterfaceArrayIterator
 import com.hamkar.v2plus.core.PlatformDnsTransport
+import com.hamkar.v2plus.core.SessionRestorePolicy
+import com.hamkar.v2plus.data.SettingsStore
 import com.hamkar.v2plus.core.StringArrayIterator
 import io.nekohasekai.libbox.BridgeOptions
 import io.nekohasekai.libbox.BridgeSession
@@ -83,26 +85,54 @@ class VPNService : VpnService(), PlatformInterface {
         val name = intent?.getStringExtra(EXTRA_NAME)
         val outbound = intent?.getStringExtra(EXTRA_OUTBOUND)
         val coreType = intent?.getStringExtra(EXTRA_CORE_TYPE)
-        if (outbound.isNullOrEmpty()) {
+        val decision = SessionRestorePolicy.decide(
+            intentOutbound = outbound,
+            persistedUserIntent = SettingsStore.vpnUserIntent,
+            persistedOutbound = SettingsStore.vpnSessionOutbound,
+        )
+        if (decision == SessionRestorePolicy.Decision.Stop) {
             // Started via startForegroundService(): Android kills the
             // process with ForegroundServiceDidNotStartInTimeException
             // unless startForeground() is called promptly, even on
             // this reject path. Never call onDestroy() directly.
-            Log.w("V2PLUS-Connect", "onStartCommand: empty outbound, stopping")
+            Log.w("V2PLUS-Connect", "onStartCommand: empty outbound, no session, stopping")
             dispatcher.ensureForeground()
             stopSelf()
             return START_NOT_STICKY
         }
+        if (decision == SessionRestorePolicy.Decision.RestorePersisted) {
+            // Process death / always-on restart with a null intent
+            // while the user had a live session: restore it instead
+            // of silently dropping the tunnel (and kill-switch
+            // block) with traffic leaking.
+            AppLog.w(
+                "VPN",
+                "onStartCommand: restoring persisted session " +
+                    "profile=${SettingsStore.vpnSessionName} after process death",
+            )
+            dispatcher.profileName = SettingsStore.vpnSessionName
+            dispatcher.outboundJson = SettingsStore.vpnSessionOutbound
+            dispatcher.coreType = SettingsStore.vpnSessionCoreType
+            dispatcher.start()
+            return START_STICKY
+        }
+        // StartNew guarantees a non-empty outbound (see policy).
+        val newOutbound = outbound.orEmpty()
         dispatcher.profileName = name ?: ""
-        dispatcher.outboundJson = outbound
+        dispatcher.outboundJson = newOutbound
         dispatcher.coreType = coreType ?: ""
-        AppLog.i("VPN", "onStartCommand: profile=$name coreType=$coreType outboundBytes=${outbound.length}")
+        AppLog.i("VPN", "onStartCommand: profile=$name coreType=$coreType outboundBytes=${newOutbound.length}")
 
         // start() also handles switching servers while connected and
         // connecting out of the kill-switch blocked state; it is an
         // explicit user connect, so it sets user intent.
         dispatcher.start()
-        return START_NOT_STICKY
+        // Sticky: if the process is killed while connected, Android
+        // restarts the service with a null intent and the persisted
+        // session above restores the tunnel. Explicit disconnect
+        // stopSelf()s in teardown, so sticky never resurrects a
+        // tunnel the user turned off.
+        return START_STICKY
     }
 
     override fun onBind(intent: Intent): IBinder? =
