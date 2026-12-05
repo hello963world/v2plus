@@ -4,15 +4,16 @@ import android.net.DnsResolver
 import android.os.Build
 import android.os.CancellationSignal
 import io.nekohasekai.libbox.ExchangeContext
+import io.nekohasekai.libbox.Func
 import io.nekohasekai.libbox.LocalDNSTransport
-import io.nekohasekai.libbox.LookupContext
 import java.net.InetAddress
 import java.util.concurrent.Executors
 
 /**
  * Local DNS transport handed to libbox: raw DNS via DnsResolver on API 29+,
  * plain lookups through the default network otherwise (same split as the
- * original v4/v + v4/t + v4/u implementation).
+ * original v4/v + v4/t + v4/u implementation). Both exchange() and lookup()
+ * report through the same ExchangeContext in this libbox version.
  */
 object PlatformDnsTransport : LocalDNSTransport {
 
@@ -32,12 +33,12 @@ object PlatformDnsTransport : LocalDNSTransport {
             return
         }
         val signal = CancellationSignal()
-        ctx.onCancel(signal::cancel)
+        ctx.onCancel(Func { signal.cancel() })
         DnsResolver.getInstance().rawQuery(
             network, message, DnsResolver.FLAG_NO_RETRY, executor, signal,
             object : DnsResolver.Callback<ByteArray> {
                 override fun onAnswer(answer: ByteArray, rcode: Int) {
-                    ctx.rawSuccess(answer, rcode)
+                    ctx.rawSuccess(answer)
                 }
 
                 override fun onError(error: DnsResolver.DnsException) {
@@ -51,7 +52,7 @@ object PlatformDnsTransport : LocalDNSTransport {
         )
     }
 
-    override fun lookup(ctx: LookupContext, network: String, domain: String) {
+    override fun lookup(ctx: ExchangeContext, network: String, domain: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             lookupModern(ctx, network, domain)
         } else {
@@ -59,7 +60,7 @@ object PlatformDnsTransport : LocalDNSTransport {
         }
     }
 
-    private fun lookupModern(ctx: LookupContext, network: String, domain: String) {
+    private fun lookupModern(ctx: ExchangeContext, network: String, domain: String) {
         val net = try {
             DefaultNetworkMonitor.requireNetwork()
         } catch (e: Exception) {
@@ -67,7 +68,7 @@ object PlatformDnsTransport : LocalDNSTransport {
             return
         }
         val signal = CancellationSignal()
-        ctx.onCancel(signal::cancel)
+        ctx.onCancel(Func { signal.cancel() })
         val resolver = DnsResolver.getInstance()
         val callback = object : DnsResolver.Callback<Collection<InetAddress>> {
             override fun onAnswer(answer: Collection<InetAddress>, rcode: Int) {
@@ -84,15 +85,15 @@ object PlatformDnsTransport : LocalDNSTransport {
         }
         when {
             network.contains("4") ->
-                resolver.query(net, domain, DnsResolver.TYPE_A, 1, 1, executor, signal, callback)
+                resolver.query(net, domain, DnsResolver.TYPE_A, 1, executor, signal, callback)
             network.endsWith("6") ->
-                resolver.query(net, domain, DnsResolver.TYPE_AAAA, 1, 1, executor, signal, callback)
+                resolver.query(net, domain, DnsResolver.TYPE_AAAA, 1, executor, signal, callback)
             else ->
                 resolver.query(net, domain, 1, executor, signal, callback)
         }
     }
 
-    private fun lookupLegacy(ctx: LookupContext, domain: String) {
+    private fun lookupLegacy(ctx: ExchangeContext, domain: String) {
         executor.execute {
             try {
                 val net = DefaultNetworkMonitor.requireNetwork()

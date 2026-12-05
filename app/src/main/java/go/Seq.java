@@ -1,7 +1,6 @@
 package go;
 
 import android.content.Context;
-import androidx.activity.h;
 import java.lang.ref.PhantomReference;
 import java.lang.ref.ReferenceQueue;
 import java.util.Arrays;
@@ -29,7 +28,7 @@ public class Seq {
         public GoRef(int i6, GoObject goObject, GoRefQueue goRefQueue) {
             super(goObject, goRefQueue);
             if (i6 > 0) {
-                throw new RuntimeException(h.r("GoRef instantiated with a Java refnum ", i6));
+                throw new RuntimeException(("GoRef instantiated with a Java refnum " + i6));
             }
             this.refnum = i6;
         }
@@ -73,7 +72,7 @@ public class Seq {
 
         public Ref(int i6, Object obj) {
             if (i6 < 0) {
-                throw new RuntimeException(h.r("Ref instantiated with a Go refnum ", i6));
+                throw new RuntimeException(("Ref instantiated with a Go refnum " + i6));
             }
             this.refnum = i6;
             this.refcnt = 0;
@@ -325,7 +324,7 @@ public class Seq {
 
     public static void trackGoRef(int i6, GoObject goObject) {
         if (i6 > 0) {
-            throw new RuntimeException(h.r("trackGoRef called with Java refnum ", i6));
+            throw new RuntimeException(("trackGoRef called with Java refnum " + i6));
         }
         goRefQueue.track(i6, goObject);
     }

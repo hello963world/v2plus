@@ -66,7 +66,7 @@ class QrCodeActivity : AppCompatActivity() {
         setSupportActionBar(toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
-        previewView = findViewById(R.id.activity_main_preview)
+        previewView = findViewById(R.id.activity_main_previewView)
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
             == PackageManager.PERMISSION_GRANTED
@@ -142,7 +142,7 @@ class QrCodeActivity : AppCompatActivity() {
             try {
                 val provider = providerFuture.get()
                 val preview = Preview.Builder().build()
-                preview.setSurfaceProvider(previewView.surfaceProvider)
+                preview.setSurfaceProvider(previewView.createSurfaceProvider())
                 val analysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()

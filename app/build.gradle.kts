@@ -61,6 +61,7 @@ dependencies {
     implementation("androidx.preference:preference-ktx:1.2.1")
     implementation("androidx.cardview:cardview:1.0.0")
     implementation("androidx.drawerlayout:drawerlayout:1.1.1")
+    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
     implementation("androidx.viewpager2:viewpager2:1.1.0-beta02")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.1")
     implementation("androidx.camera:camera-core:1.0.0-beta07")
@@ -74,5 +75,6 @@ dependencies {
     implementation("com.tencent:mmkv:1.3.7")
     implementation("com.google.zxing:core:3.5.3")
 
-    implementation("com.github.jorgecastilloprz:FABProgressCircle:1.01")
+    // FABProgressCircle is vendored in-source (com.github.jorgecastilloprz):
+    // the JitPack artifact is no longer published. See REBUILD_NOTES.md.
 }

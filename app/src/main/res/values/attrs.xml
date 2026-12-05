@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Styleable for the vendored FABProgressCircle (originally from the library AAR). -->
+    <declare-styleable name="FABProgressCircle">
+        <attr name="reusable" format="boolean" />
+    </declare-styleable>
+</resources>

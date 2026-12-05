@@ -151,12 +151,12 @@ class VPNService : VpnService(), PlatformInterface {
             val inet4Exclude = options.getInet4RouteExcludeAddress()
             while (inet4Exclude.hasNext()) {
                 val prefix = inet4Exclude.next()
-                builder.excludeRoute(IpPrefix(prefix.string()))
+                builder.excludeRoute(IpPrefix(InetAddress.getByName(prefix.address()), prefix.prefix()))
             }
             val inet6Exclude = options.getInet6RouteExcludeAddress()
             while (inet6Exclude.hasNext()) {
                 val prefix = inet6Exclude.next()
-                builder.excludeRoute(IpPrefix(prefix.string()))
+                builder.excludeRoute(IpPrefix(InetAddress.getByName(prefix.address()), prefix.prefix()))
             }
         }
 
@@ -266,6 +266,9 @@ class VPNService : VpnService(), PlatformInterface {
     } catch (e: PackageManager.NameNotFoundException) {
         -1
     }
+
+    override fun packageNameByUid(uid: Int): String =
+        packageManager.getPackagesForUid(uid)?.firstOrNull() ?: ""
 
     override fun useProcFS(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
 
