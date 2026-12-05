@@ -17,7 +17,12 @@
     <color name="cardStrokeDark">#ff24382c</color>
     <color name="connected_color_dark">#ff2fbf9b</color>
     <color name="connected_color_light">#ff0f866c</color>
-    <color name="disconnected_color_dark">#ff44584c</color>
+    <!-- Dark-theme disconnected must stay visible on dark surfaces:
+         the old #44584C was darker than the dark surface itself
+         (~2.1:1 on #16241C, ~1.2:1 over the grey off-hero), so the
+         disconnected ring vanished in dark mode. Light sage reads on
+         both the dark background and the grey hero bands. -->
+    <color name="disconnected_color_dark">#ffa8bba9</color>
     <color name="disconnected_color_light">#ff5f6f66</color>
     <color name="purple_200">#ff8cc902</color>
     <color name="purple_500">#ff0f866c</color>
@@ -38,7 +43,9 @@
     <color name="tg_surface_variant_light">#ffeceade</color>
     <color name="tg_text_primary_light">#ff14201a</color>
     <color name="tg_text_secondary_light">#ff5f6f66</color>
-    <color name="tg_text_hint_light">#ff8a968e</color>
+    <!-- Hint on cream #F4F3EC: #8A968E was 2.76:1; #67766C is 4.31:1
+         (4.79:1 on white). -->
+    <color name="tg_text_hint_light">#ff67766c</color>
     <color name="tg_divider_light">#ffe3e5da</color>
     <color name="tg_accent_light">#ff0f866c</color>
     <color name="tg_accent_secondary_light">#ff54b50e</color>

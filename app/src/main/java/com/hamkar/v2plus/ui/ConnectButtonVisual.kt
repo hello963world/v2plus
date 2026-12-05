@@ -15,7 +15,6 @@ import android.view.animation.PathInterpolator
 import com.github.jorgecastilloprz.ConnectButtonState
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.hamkar.v2plus.R
-import com.hamkar.v2plus.core.AppState
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
@@ -37,15 +36,14 @@ object ConnectButtonVisual {
     private val pressAnimatorKey = R.id.motion_connect_press_animator
 
     private fun FloatingActionButton.iconColorFor(state: ConnectButtonState): Int = when (state) {
-        ConnectButtonState.DISCONNECTED -> context.getColor(
-            if (AppState.isDarkMode) R.color.disconnected_color_dark
-            else R.color.disconnected_color_light
-        )
+        // The glyph always sits on the white power disc — FABProgressCircle
+        // paints the disc white in BOTH themes — so it must use the
+        // on-white (light) state colours in both themes. The dark variants
+        // are tuned for dark surfaces: connected_color_dark #54C24A on the
+        // white disc is only ~2.3:1 and washes out in dark mode.
+        ConnectButtonState.DISCONNECTED -> context.getColor(R.color.disconnected_color_light)
         ConnectButtonState.CONNECTING,
-        ConnectButtonState.CONNECTED -> context.getColor(
-            if (AppState.isDarkMode) R.color.connected_color_dark
-            else R.color.connected_color_light
-        )
+        ConnectButtonState.CONNECTED -> context.getColor(R.color.connected_color_light)
         ConnectButtonState.BLOCKED -> 0xFFD97706.toInt()
     }
 
