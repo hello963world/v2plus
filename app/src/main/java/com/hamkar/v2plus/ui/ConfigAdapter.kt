@@ -332,7 +332,7 @@ class ConfigAdapter(
     override fun onBindViewHolder(holder: Holder, position: Int) {
         when (val row = rows[position]) {
             is LocationsLogic.Row.Server ->
-                bindServer(holder as ServerHolder, row.index)
+                bindServer(holder as ServerHolder, row.index, row.section)
             is LocationsLogic.Row.Header -> {
                 val header = holder as HeaderHolder
                 header.titleView.text = row.title
@@ -367,7 +367,7 @@ class ConfigAdapter(
         val dark = AppState.isDarkMode
         if (PAYLOAD_PING in payloads) {
             holder.protoView.text = if (config.proto.isNotEmpty()) "· " + config.proto else ""
-            bindPing(holder, config, row.index, dark, animate = true)
+            bindPing(holder, config, row.index, dark, animate = true, section = row.section)
             bindAccessibility(holder, config, row.index, dark)
         }
         if (PAYLOAD_SELECTION in payloads || PAYLOAD_STATE in payloads) {
@@ -377,7 +377,7 @@ class ConfigAdapter(
         }
     }
 
-    private fun bindServer(holder: ServerHolder, configIndex: Int) {
+    private fun bindServer(holder: ServerHolder, configIndex: Int, section: String) {
         val config = configs[configIndex]
         val dark = AppState.isDarkMode
 
@@ -398,7 +398,7 @@ class ConfigAdapter(
 
         holder.protoView.text = if (config.proto.isNotEmpty()) "· " + config.proto else ""
         bindBrand(holder, config)
-        bindPing(holder, config, configIndex, dark, animate = false)
+        bindPing(holder, config, configIndex, dark, animate = false, section = section)
         bindSelection(holder, configIndex, dark, animate = false)
         bindAccessibility(holder, config, configIndex, dark)
         bindClickable(holder)
@@ -509,7 +509,44 @@ class ConfigAdapter(
         configIndex: Int,
         dark: Boolean,
         animate: Boolean,
+        section: String = SECTION_FLAT,
     ) {
+        // ExpressVPN locations grammar (spec D16): the quality label
+        // and signal bars appear only in the Fastest Servers section;
+        // every other section shows a plain grey ms value on the ping
+        // line and no quality row.
+        val showQuality = section == LocationsLogic.SECTION_FASTEST
+        holder.qualityView.visibility = if (showQuality) View.VISIBLE else View.GONE
+        holder.signalView.visibility = if (showQuality) View.VISIBLE else View.GONE
+        if (!showQuality) {
+            val grey = when {
+                dark && configIndex == AppState.selectedPos ->
+                    token(R.color.row_secondary_selected_dark)
+                dark -> token(R.color.row_secondary_dark)
+                configIndex == AppState.selectedPos ->
+                    token(R.color.row_secondary_selected_light)
+                else -> token(R.color.row_secondary_light)
+            }
+            holder.pingView.setTextColor(grey)
+            if (holder.pingView.tag != 0) {
+                holder.pingView.tag = 0
+                holder.pingView.backgroundTintList = tintList(android.graphics.Color.TRANSPARENT)
+            }
+            val greyText = when {
+                config.pingVal > 0 ->
+                    if (config.pingVal > 999) "999+ ms" else "${config.pingVal} ms"
+                config.pingVal < 0 -> "failed"
+                else -> "—"
+            }
+            if (animate) {
+                with(Motion) { holder.pingView.setTextAnimated(greyText) }
+            } else {
+                holder.pingView.animate().cancel()
+                holder.pingView.alpha = 1f
+                holder.pingView.text = greyText
+            }
+            return
+        }
         // Three distinct states: measured (>0), not measured yet (0 —
         // e.g. a config that just arrived via subscription update), and
         // probe failed (<0). The original rendered 0 and -1 identically

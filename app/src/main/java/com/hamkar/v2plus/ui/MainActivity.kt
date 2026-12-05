@@ -821,6 +821,8 @@ class MainActivity : AppCompatActivity(),
         homePanel = findViewById(R.id.home_panel)
         locationsPanel = findViewById(R.id.locations_panel)
         bottomNav = findViewById(R.id.bottom_nav)
+        // Home is the initial panel: no app bar over the hero (D20).
+        findViewById<View>(R.id.main_appbar)?.visibility = View.GONE
         if (AppState.isConnected && sessionStartedAtMs == 0L) {
             // Restored session: timer counts from screen entry
             // (exact tunnel start is not persisted).
@@ -866,6 +868,12 @@ class MainActivity : AppCompatActivity(),
     private fun showPanel(locations: Boolean) {
         homePanel?.visibility = if (locations) View.GONE else View.VISIBLE
         locationsPanel?.visibility = if (locations) View.VISIBLE else View.GONE
+        // ExpressVPN home has no app bar (spec D20): the hero sits
+        // directly under the status bar. The toolbar — drawer toggle
+        // and subscription/ping actions — returns on Locations, and
+        // the drawer stays reachable from Home by edge swipe.
+        findViewById<View>(R.id.main_appbar)?.visibility =
+            if (locations) View.VISIBLE else View.GONE
         val target = if (locations) R.id.bottom_locations else R.id.bottom_vpn
         if (bottomNav?.selectedItemId != target) {
             panelSwitching = true
@@ -939,6 +947,14 @@ class MainActivity : AppCompatActivity(),
      * layouts without the header keep working.
      */
     private fun setupLocationsHeader() {
+        // Header chrome (spec D13): back chevron returns to Home;
+        // the circled help icon opens Logs (the app's help surface).
+        findViewById<View>(R.id.locations_back)?.setOnClickListener {
+            showPanel(locations = false)
+        }
+        findViewById<View>(R.id.locations_help)?.setOnClickListener {
+            with(Motion) { startActivitySmooth(Intent(this@MainActivity, LogActivity::class.java)) }
+        }
         findViewById<MaterialButtonToggleGroup>(R.id.locations_tabs)
             ?.addOnButtonCheckedListener { _, checkedId, isChecked ->
                 if (!isChecked) return@addOnButtonCheckedListener

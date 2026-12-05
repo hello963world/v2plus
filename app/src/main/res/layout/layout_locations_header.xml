@@ -9,23 +9,46 @@
     android:orientation="vertical"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?attr/colorSurface"
+    android:background="?android:attr/colorBackground"
     android:paddingStart="@dimen/screen_padding_h"
     android:paddingEnd="@dimen/screen_padding_h">
-    <TextView
-        android:id="@+id/locations_title"
-        android:accessibilityHeading="true"
+    <!-- Header row (spec D13): back chevron at start, centred title,
+         circled help icon at end, all on the cream page background. -->
+    <LinearLayout
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingTop="@dimen/space_16"
-        android:paddingBottom="@dimen/space_12"
-        android:gravity="center"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:text="@string/locations_title"
-        android:textAppearance="@style/TextAppearance.V2PLUS.Title"
-        android:textSize="17sp"
-        android:textColor="?attr/colorOnSurface" />
+        android:paddingTop="@dimen/space_4"
+        android:paddingBottom="0dp">
+        <ImageButton
+            android:id="@+id/locations_back"
+            android:layout_width="@dimen/touch_target"
+            android:layout_height="@dimen/touch_target"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_chevron_left"
+            android:contentDescription="@string/locations_back" />
+        <TextView
+            android:id="@+id/locations_title"
+            android:accessibilityHeading="true"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="@string/locations_title"
+            android:textAppearance="@style/TextAppearance.V2PLUS.Title"
+            android:textSize="17sp"
+            android:textColor="?attr/colorOnSurface" />
+        <ImageButton
+            android:id="@+id/locations_help"
+            android:layout_width="@dimen/touch_target"
+            android:layout_height="@dimen/touch_target"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_help_circle"
+            android:contentDescription="@string/locations_help" />
+    </LinearLayout>
     <com.google.android.material.textfield.TextInputLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
