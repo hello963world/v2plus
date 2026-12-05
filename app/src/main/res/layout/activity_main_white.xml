@@ -58,6 +58,21 @@
                         android:layout_width="match_parent"
                         android:layout_height="@dimen/home_hero_height"
                         android:background="@drawable/bg_home_hero">
+                        <!-- Hamburger: the app bar is hidden on Home, so
+                             the drawer opens from this floating disc on
+                             the hero (wired in MainActivity). On other
+                             panels the toolbar toggle takes this role. -->
+                        <ImageButton
+                            android:id="@+id/home_menu_button"
+                            android:layout_width="@dimen/touch_target"
+                            android:layout_height="@dimen/touch_target"
+                            android:layout_gravity="top|start"
+                            android:layout_marginStart="@dimen/space_12"
+                            android:layout_marginTop="@dimen/space_12"
+                            android:background="@drawable/bg_home_menu_button"
+                            android:src="@drawable/ic_menu"
+                            android:elevation="@dimen/home_card_elevation"
+                            android:contentDescription="@string/navigation_drawer_open" />
                     </FrameLayout>
                     <!-- Big white power button overlapping the hero. -->
                     <com.github.jorgecastilloprz.FABProgressCircle

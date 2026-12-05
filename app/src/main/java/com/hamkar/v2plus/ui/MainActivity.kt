@@ -161,6 +161,14 @@ class MainActivity : AppCompatActivity(),
         // with the home-as-up arrow.
         toggle.syncState()
 
+        // Home hides the app bar (showPanel), so its hero carries a
+        // floating hamburger disc as the drawer affordance there; on
+        // the Locations panel the toolbar toggle above covers it.
+        findViewById<View>(R.id.home_menu_button)?.setOnClickListener {
+            Breadcrumbs.record("homeMenu")
+            drawerLayout.openDrawer(GravityCompat.START)
+        }
+
         navigationView = findViewById(R.id.nav_view)
         navigationView.setNavigationItemSelectedListener(this)
         setupThemeSwitch(dark)

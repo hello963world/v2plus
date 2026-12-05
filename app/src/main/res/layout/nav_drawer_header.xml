@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- ExpressVPN drawer header: white rounded card on cream drawer,
-     avatar disc + name/version column. Ids: textView3, app_version. -->
+     app-mark disc (shield-check, same mark as the launcher icon) +
+     name/version column beside it. Ids: textView3, app_version. -->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/linearLayout"
@@ -26,15 +27,12 @@
             android:layout_width="@dimen/drawer_avatar_size"
             android:layout_height="@dimen/drawer_avatar_size"
             android:background="@drawable/bg_avatar_mark">
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:gravity="center"
-                android:text="V"
-                android:importantForAccessibility="no"
-                android:textSize="@dimen/text_avatar"
-                android:fontFamily="sans-serif-medium"
-                android:textColor="@color/white" />
+            <ImageView
+                android:layout_width="@dimen/space_32"
+                android:layout_height="@dimen/space_32"
+                android:layout_gravity="center"
+                android:src="@drawable/ic_killswitch_white"
+                android:importantForAccessibility="no" />
         </FrameLayout>
         <LinearLayout
             android:orientation="vertical"
