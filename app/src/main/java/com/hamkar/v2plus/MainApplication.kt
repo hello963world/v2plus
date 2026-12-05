@@ -192,6 +192,7 @@ class MainApplication : Application() {
 
     private fun buildCountries(): HashMap<String, Country> {
         val map = HashMap<String, Country>()
+        map["🇮🇷"] = Country(R.drawable.region_icon_ir, "Iran")
         map["🇩🇪"] = Country(R.drawable.region_icon_de, "Germany")
         map["🇫🇷"] = Country(R.drawable.region_icon_fr, "France")
         map["🇬🇧"] = Country(R.drawable.region_icon_gb, "England")
