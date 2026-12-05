@@ -3,7 +3,10 @@
 # Release minification is still OFF (isMinifyEnabled = false): the dex is
 # 33 MB raw / 10.2 MB in the APK, mostly CameraX + Guava + media3 pulled in
 # transitively, so R8 is the biggest remaining size win after per-ABI
-# splits. These keep rules are prepared so enabling it is a one-line change
+# splits. Measured 2026-12-05 with these rules + manifest keeps + AAR
+# consumer rules on the real inputs: R8 output is a single 4,263,944-byte
+# dex (~1.79 MB compressed), saving ~8.45 MB in the APK. These keep rules
+# are prepared so enabling it is a one-line change
 # (isMinifyEnabled = true + isShrinkResources = true, and D8 -> R8 in the
 # manual sandbox pipeline), but it must only ship after an on-device test
 # of connect/subscription/QR/per-app flows, because several layers below
