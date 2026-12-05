@@ -1,7 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide "calendar" v1.88.0 (ISC, lucide.dev) — 24dp, 2dp round stroke. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp"
-    android:viewportWidth="24" android:viewportHeight="24"
-    android:tint="#FFFFFFFF">
-    <path android:fillColor="@android:color/white" android:pathData="M19,3h-1V1h-2v2H8V1H6v2H5c-1.11,0-1.99,0.9-1.99,2L3,19c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2V5c0,-1.1-0.9,-2-2,-2zm0,16H5V8h14v11zM7,10h5v5H7v-5z" />
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorOnSurfaceVariant">
+    <path
+        android:pathData="M8 2v3"
+        android:strokeColor="#FF1B1F23"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+    <path
+        android:pathData="M16 2v3"
+        android:strokeColor="#FF1B1F23"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+    <path
+        android:pathData="M5,3 h14 a2,2 0 0 1 2,2 v14 a2,2 0 0 1 -2,2 h-14 a2,2 0 0 1 -2,-2 v-14 a2,2 0 0 1 2,-2 Z"
+        android:strokeColor="#FF1B1F23"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+    <path
+        android:pathData="M3 9h18"
+        android:strokeColor="#FF1B1F23"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
 </vector>

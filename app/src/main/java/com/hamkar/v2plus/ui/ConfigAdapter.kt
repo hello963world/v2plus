@@ -1,6 +1,7 @@
 package com.hamkar.v2plus.ui
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.view.LayoutInflater
 import android.view.View
@@ -89,6 +90,7 @@ class ConfigAdapter(
     class Holder(view: View) : RecyclerView.ViewHolder(view) {
         val bodyLayout: LinearLayout = view.findViewById(R.id.config_body)
         val radioStripe: LinearLayout = view.findViewById(R.id.config_radio)
+        val checkView: ImageView = view.findViewById(R.id.config_check)
         val flagView: ImageView = view.findViewById(R.id.config_contry)
         val nameView: TextView = view.findViewById(R.id.config_name)
         val protoView: TextView = view.findViewById(R.id.config_proto)
@@ -117,7 +119,7 @@ class ConfigAdapter(
         )
         holder.nameView.text = resolvedFlag.displayName
 
-        holder.protoView.text = if (config.proto.isNotEmpty()) "🔐 " + config.proto else ""
+        holder.protoView.text = if (config.proto.isNotEmpty()) "· " + config.proto else ""
         bindPing(holder, config, dark, animate = false)
         bindSelection(holder, position, dark, animate = false)
         bindClickable(holder)
@@ -131,7 +133,7 @@ class ConfigAdapter(
         val config = configs[position]
         val dark = AppState.isDarkMode
         if (PAYLOAD_PING in payloads) {
-            holder.protoView.text = if (config.proto.isNotEmpty()) "🔐 " + config.proto else ""
+            holder.protoView.text = if (config.proto.isNotEmpty()) "· " + config.proto else ""
             bindPing(holder, config, dark, animate = true)
         }
         if (PAYLOAD_SELECTION in payloads || PAYLOAD_STATE in payloads) {
@@ -157,6 +159,9 @@ class ConfigAdapter(
                     "ping: —"
         }
         holder.pingView.setTextColor(color)
+        holder.pingView.backgroundTintList = ColorStateList.valueOf(
+            Color.argb(if (dark) 36 else 28, Color.red(color), Color.green(color), Color.blue(color))
+        )
         if (animate) {
             with(Motion) { holder.pingView.setTextAnimated(text) }
         } else {
@@ -174,14 +179,14 @@ class ConfigAdapter(
                     context, if (dark) R.color.selectedConfBgDark else R.color.selectedConfBgLight
                 )
             )
-            holder.radioStripe.setBackgroundColor(
-                ContextCompat.getColor(context, R.color.selectedConfRadio)
-            )
+            holder.radioStripe.setBackgroundResource(R.drawable.bg_radio_selected)
+            holder.checkView.visibility = View.VISIBLE
         } else {
             card?.setBackgroundColor(
                 ContextCompat.getColor(context, if (dark) R.color.ConfBgDark else R.color.ConfBgLight)
             )
-            holder.radioStripe.setBackgroundColor(Color.WHITE)
+            holder.radioStripe.setBackgroundResource(R.drawable.bg_radio_unselected)
+            holder.checkView.visibility = View.GONE
         }
         if (animate) {
             // Transform-only highlight transition; no layout work.

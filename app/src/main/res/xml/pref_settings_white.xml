@@ -4,6 +4,6 @@
     <PreferenceCategory android:title="General">
         <SwitchPreference android:icon="@drawable/ic_route_black" android:title="🇮🇷 Direct Traffic" android:key="isIrDirect" android:defaultValue="true" />
         <SwitchPreference android:icon="@drawable/ic_killswitch_black" android:title="Kill Switch" android:key="isKillSwitchEnabled" android:defaultValue="true" />
-        <EditTextPreference android:title="Edit proxy addr [socks5]" android:key="proxyAddr" android:dialogTitle="Edit address" />
+        <EditTextPreference android:icon="@drawable/ic_protocol" android:title="Edit proxy addr [socks5]" android:key="proxyAddr" android:dialogTitle="Edit address" />
     </PreferenceCategory>
 </PreferenceScreen>

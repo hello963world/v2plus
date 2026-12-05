@@ -1,7 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide "gauge" v1.88.0 (ISC, lucide.dev) — 24dp, 2dp round stroke. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp"
-    android:viewportWidth="24" android:viewportHeight="24"
-    android:tint="#FFFFFFFF">
-    <path android:fillColor="@android:color/white" android:pathData="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zm0,18c-4.41,0-8,-3.59-8,-8s3.59,-8 8,-8 8,3.59 8,8-3.59,8-8,8zm0,-14v6l4.24,2.54 0.76,-1.27 -3.5,-2.09V6H12z" />
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorOnSurfaceVariant">
+    <path
+        android:pathData="m12 14 4-4"
+        android:strokeColor="#FF1B1F23"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+    <path
+        android:pathData="M3.34 19a10 10 0 1 1 17.32 0"
+        android:strokeColor="#FF1B1F23"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
 </vector>

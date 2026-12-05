@@ -43,6 +43,7 @@
         <item name="shapeAppearanceSmallComponent">@style/Shape.V2PLUS.Small</item>
         <item name="shapeAppearanceMediumComponent">@style/Shape.V2PLUS.Medium</item>
         <item name="shapeAppearanceLargeComponent">@style/Shape.V2PLUS.Large</item>
+        <item name="actionOverflowButtonStyle">@style/Widget.V2PLUS.Overflow</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
         <item name="alertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
     </style>
@@ -84,6 +85,7 @@
         <item name="shapeAppearanceSmallComponent">@style/Shape.V2PLUS.Small</item>
         <item name="shapeAppearanceMediumComponent">@style/Shape.V2PLUS.Medium</item>
         <item name="shapeAppearanceLargeComponent">@style/Shape.V2PLUS.Large</item>
+        <item name="actionOverflowButtonStyle">@style/Widget.V2PLUS.Overflow</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
         <item name="alertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
     </style>
@@ -98,7 +100,7 @@
     </style>
     <style name="Shape.V2PLUS.Large" parent="ShapeAppearance.Material3.LargeComponent">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">24dp</item>
+        <item name="cornerSize">28dp</item>
     </style>
 
     <style name="ThemeOverlay.V2PLUS.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
@@ -118,9 +120,38 @@
     </style>
 
     <style name="TextAppearance.V2PLUS.ToolbarTitle" parent="TextAppearance.Material3.TitleLarge">
-        <item name="android:textSize">21sp</item>
-        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">22sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+
+    <!-- Chic type scale -->
+    <style name="TextAppearance.V2PLUS.Title" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textSize">22sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="TextAppearance.V2PLUS.ServerName" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="TextAppearance.V2PLUS.Body" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:textSize">15sp</item>
         <item name="android:letterSpacing">0.01</item>
+    </style>
+    <style name="TextAppearance.V2PLUS.Caption" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textSize">12.5sp</item>
+        <item name="android:letterSpacing">0.02</item>
+    </style>
+    <style name="TextAppearance.V2PLUS.Ping" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:textSize">12.5sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0.01</item>
+    </style>
+
+    <style name="Widget.V2PLUS.Overflow" parent="Widget.AppCompat.ActionButton.Overflow">
+        <item name="android:src">@drawable/ic_more_vertical</item>
     </style>
 
     <style name="Widget.V2PLUS.Fab" parent="Widget.Material3.FloatingActionButton.Primary">
@@ -131,7 +162,7 @@
     </style>
     <style name="Shape.V2PLUS.Fab" parent="">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">20dp</item>
+        <item name="cornerSize">24dp</item>
     </style>
 
     <style name="Widget.V2PLUS.NavView" parent="Widget.Material3.NavigationView">

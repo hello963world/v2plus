@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawer avatar-like V mark: flat Telegram blue disc. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <gradient android:startColor="#2AABEE" android:endColor="#2481CC"
+        android:angle="315" android:type="linear" />
+</shape>

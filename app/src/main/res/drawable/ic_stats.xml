@@ -1,2 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
-<x />
+<!-- Lucide "chart-column" v1.88.0 (ISC, lucide.dev) — 24dp, 2dp round stroke. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorOnSurfaceVariant">
+    <path
+        android:pathData="M3 3v16a2 2 0 0 0 2 2h16"
+        android:strokeColor="#FF1B1F23"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+    <path
+        android:pathData="M18 17V9"
+        android:strokeColor="#FF1B1F23"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+    <path
+        android:pathData="M13 17V5"
+        android:strokeColor="#FF1B1F23"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+    <path
+        android:pathData="M8 17v-3"
+        android:strokeColor="#FF1B1F23"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+</vector>

@@ -42,6 +42,9 @@
     <string name="app_update_cancelled">Download cancelled</string>
     <string name="app_update_failed">Update download failed. Please try again.</string>
     <string name="app_update_check_failed">Could not check for updates. Check your internet connection.</string>
+    <string name="app_update_rate_limited">GitHub rate limit reached. Please wait a few minutes and try again.</string>
+    <string name="app_update_check_not_found">No update release found on GitHub.</string>
+    <string name="app_update_check_server_error">GitHub is having problems right now. Please try again later.</string>
     <string name="app_update_ready_title">Download complete</string>
     <string name="app_update_ready_message">Version %1$s has been downloaded. Continue to install it?</string>
     <string name="app_update_install">Install</string>
