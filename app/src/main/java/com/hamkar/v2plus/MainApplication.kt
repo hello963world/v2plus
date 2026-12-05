@@ -7,6 +7,7 @@ import android.util.Base64
 import android.util.Log
 import com.hamkar.v2plus.core.AppState
 import com.hamkar.v2plus.core.CrashLog
+import com.hamkar.v2plus.core.SelectionRestore
 import com.hamkar.v2plus.data.SettingsStore
 import com.hamkar.v2plus.types.Country
 import com.hamkar.v2plus.types.InstalledAppSerialized
@@ -123,8 +124,10 @@ class MainApplication : Application() {
         if (AppState.configs.isEmpty()) {
             AppState.configs = arrayListOf(ServerConfig(AUTO_CONNECT_NAME, "[]"))
         }
-        AppState.selectedConfig =
-            AppState.configs.getOrNull(AppState.selectedPos) ?: AppState.configs.firstOrNull()
+        // Derive the selected config from the persisted position,
+        // clamping a stale index so the highlighted row and the
+        // connect target can never diverge on fresh open.
+        SelectionRestore.restoreSelection()
 
         // 9: country map.
         AppState.countries = buildCountries()

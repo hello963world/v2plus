@@ -4,6 +4,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.hamkar.v2plus.core.AppState
 import com.hamkar.v2plus.core.CoreBridge
+import com.hamkar.v2plus.core.SelectionRestore
 import com.hamkar.v2plus.ui.SubscriptionFlows
 
 /**
@@ -25,7 +26,9 @@ class QSTileService : TileService() {
             setTileState(Tile.STATE_INACTIVE)
             return
         }
-        val selected = AppState.selectedConfig
+        // Same restored selection as the UI, even if this process
+        // was started by the tile without the main screen.
+        val selected = SelectionRestore.restoreSelection()
         if (selected == null) {
             SubscriptionFlows.toast("لطفا از داخل برنامه یک کانفیگ انتخاب کنید")
             return

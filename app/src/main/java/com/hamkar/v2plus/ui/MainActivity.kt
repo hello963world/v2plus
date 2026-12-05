@@ -40,6 +40,7 @@ import com.hamkar.v2plus.bg.VPNService
 import com.hamkar.v2plus.core.AppState
 import com.hamkar.v2plus.core.CoreBridge
 import com.hamkar.v2plus.core.DefaultNetworkMonitor
+import com.hamkar.v2plus.core.SelectionRestore
 import com.hamkar.v2plus.data.SettingsStore
 import com.hamkar.v2plus.types.ServerConfig
 
@@ -199,7 +200,9 @@ class MainActivity : AppCompatActivity(),
             toastLong("هسته‌ی برنامه بارگذاری نشد")
             return
         }
-        val selected = AppState.selectedConfig
+        // Validate against the same restored selection the list
+        // highlights, not a possibly stale/null cached config.
+        val selected = SelectionRestore.restoreSelection()
         if (selected == null) {
             toastLong("سرور را انتخاب کنید")
             return
