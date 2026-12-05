@@ -1,0 +1,53 @@
+package com.se.v2plus.bg
+
+import android.service.quicksettings.Tile
+import android.service.quicksettings.TileService
+import com.se.v2plus.core.AppState
+import com.se.v2plus.core.CoreBridge
+import com.se.v2plus.ui.SubscriptionFlows
+
+/**
+ * Quick Settings tile: tap to connect/disconnect the selected config.
+ * Mirrors the original: unavailable without a token, active while
+ * connected or connecting.
+ */
+class QSTileService : TileService() {
+
+    override fun onStartListening() {
+        super.onStartListening()
+        updateTileState()
+    }
+
+    override fun onClick() {
+        super.onClick()
+        if (AppState.isConnected) {
+            CoreBridge.stopVpn(this)
+            setTileState(Tile.STATE_INACTIVE)
+            return
+        }
+        val selected = AppState.selectedConfig
+        if (selected == null) {
+            SubscriptionFlows.toast("لطفا از داخل برنامه یک کانفیگ انتخاب کنید")
+            return
+        }
+        AppState.isConnecting = true
+        setTileState(Tile.STATE_ACTIVE)
+        SubscriptionFlows.connectSelected(fromTile = true)
+    }
+
+    private fun updateTileState() {
+        val tile = qsTile ?: return
+        tile.state = when {
+            AppState.subToken.isEmpty() -> Tile.STATE_UNAVAILABLE
+            AppState.isConnected || AppState.isConnecting -> Tile.STATE_ACTIVE
+            else -> Tile.STATE_INACTIVE
+        }
+        tile.updateTile()
+    }
+
+    private fun setTileState(state: Int) {
+        val tile = qsTile ?: return
+        tile.state = state
+        tile.updateTile()
+    }
+}

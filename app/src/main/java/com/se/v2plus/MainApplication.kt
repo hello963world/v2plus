@@ -1,0 +1,220 @@
+package com.se.v2plus
+
+import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import android.util.Base64
+import com.se.v2plus.core.AppState
+import com.se.v2plus.data.SettingsStore
+import com.se.v2plus.types.Country
+import com.se.v2plus.types.InstalledAppSerialized
+import com.se.v2plus.types.ServerConfig
+import com.se.v2plus.types.WarpConfig
+import io.nekohasekai.libv2ray.Libv2ray
+import java.io.File
+import java.nio.charset.StandardCharsets
+
+/**
+ * Application entry point. onCreate performs the same eleven steps as the
+ * original, in the same order:
+ *  1. resolve the assets directory        7. hydrate state from MMKV
+ *  2. Libv2ray.initV2Env                   8. rebuild the launcher-app list
+ *  3. MMKV init                            9. country flag map
+ *  4. first-run preference seeds          10. copy the .srs rule-sets
+ *  5. create XrayPoint / WarpToSPoint     11. delete stale *.db files
+ *  6. load WarpConfig + setWarpSettings
+ */
+class MainApplication : Application() {
+
+    override fun onCreate() {
+        super.onCreate()
+        val appCtx = applicationContext
+        AppState.appCtx = appCtx
+
+        // 1 + 2: assets dir and the Go environment.
+        val assetsPath = resolveAssetsDir()
+        val key = Base64.encodeToString(
+            "android_id".toByteArray(StandardCharsets.UTF_8).copyOf(32),
+            Base64.URL_SAFE or Base64.NO_PADDING,
+        )
+        Libv2ray.initV2Env(assetsPath, key, assetsPath)
+
+        // 3: MMKV.
+        SettingsStore.initialize(appCtx)
+
+        // 4: first-run seeds.
+        if (!SettingsStore.isFirstTimeDone) {
+            SettingsStore.irDirectState = true
+            SettingsStore.darkModeState = false
+            SettingsStore.updateSubHash = ""
+            SettingsStore.updateInterval = 24
+            SettingsStore.proxyAddr = SettingsStore.DEFAULT_PROXY_ADDR
+            SettingsStore.vpnMode = "vpn"
+            SettingsStore.isFirstTimeDone = true
+        }
+
+        // 5: core points.
+        AppState.initCorePoints()
+
+        // 6: WARP config.
+        val warp = try {
+            SettingsStore.warpConfig
+        } catch (e: Exception) {
+            null
+        } ?: WarpConfig(false, false, false, false)
+        AppState.warpConfig = warp
+        Libv2ray.setWarpSettings(warp.ipv4, warp.ipv6, warp.ipScanEnabled)
+
+        // 7: hydrate state.
+        AppState.traffic = SettingsStore.traffic
+        AppState.endDate = SettingsStore.endDate
+        AppState.updateSubHash = SettingsStore.updateSubHash
+        SettingsStore.msgHash // read and discarded, as in the original
+        AppState.selectedPos = SettingsStore.selectedPos
+        AppState.irDirectState = SettingsStore.irDirectState
+        AppState.subToken = SettingsStore.subToken ?: ""
+        AppState.isDarkMode = SettingsStore.darkModeState
+        SettingsStore.vpnMode // read for parity; the value is unused
+        AppState.proxyAddr = SettingsStore.proxyAddr
+
+        // 8: launcher apps with their stored per-app modes.
+        rebuildInstalledApps()
+
+        // Configs + selection.
+        val storedConfigs = try {
+            SettingsStore.configs
+        } catch (e: Exception) {
+            null
+        }
+        AppState.configs = storedConfigs ?: arrayListOf(ServerConfig(AUTO_CONNECT_NAME, "[]"))
+        if (AppState.configs.isEmpty()) {
+            AppState.configs = arrayListOf(ServerConfig(AUTO_CONNECT_NAME, "[]"))
+        }
+        AppState.selectedConfig =
+            AppState.configs.getOrNull(AppState.selectedPos) ?: AppState.configs.firstOrNull()
+
+        // 9: country map.
+        AppState.countries = buildCountries()
+
+        // 10: copy the rule-set assets.
+        copyRuleSetAssets(assetsPath)
+
+        // 11: delete stale databases.
+        deleteStaleDatabases()
+    }
+
+    private fun resolveAssetsDir(): String {
+        val external = getExternalFilesDir("assets")
+        return if (external != null && external.exists()) {
+            external.absolutePath
+        } else {
+            getDir("assets", MODE_PRIVATE).absolutePath
+        }
+    }
+
+    private fun rebuildInstalledApps() {
+        val pm = packageManager
+        val intent = Intent(Intent.ACTION_MAIN, null as Uri?).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+        }
+        val launcherApps = pm.queryIntentActivities(intent, 0)
+        val stored = try {
+            SettingsStore.blockedApps
+        } catch (e: Exception) {
+            null
+        } ?: arrayListOf()
+        val storedByPackage = stored.associateBy { it.packageName }
+        val ownName = getString(R.string.app_name)
+        val rebuilt = ArrayList<InstalledAppSerialized>()
+        for (resolveInfo in launcherApps) {
+            val label = resolveInfo.activityInfo.applicationInfo.loadLabel(pm).toString()
+            val pkg = resolveInfo.activityInfo.packageName
+            if (label.contains(ownName)) continue
+            val mode = storedByPackage[pkg]?.mode ?: 1
+            rebuilt.add(InstalledAppSerialized(label, pkg, mode))
+        }
+        AppState.blockedApps = rebuilt
+        try {
+            SettingsStore.blockedApps = rebuilt
+        } catch (e: Exception) {
+            // Persistence is best-effort here, as in the original.
+        }
+    }
+
+    private fun buildCountries(): HashMap<String, Country> {
+        val map = HashMap<String, Country>()
+        map["🇩🇪"] = Country(R.drawable.region_icon_de, "Germany")
+        map["🇫🇷"] = Country(R.drawable.region_icon_fr, "France")
+        map["🇬🇧"] = Country(R.drawable.region_icon_gb, "England")
+        map["🇺🇸"] = Country(R.drawable.region_icon_us, "USA")
+        map["🇳🇱"] = Country(R.drawable.region_icon_nl, "Netherlands")
+        map["🇸🇪"] = Country(R.drawable.region_icon_se, "Sweden")
+        map["🇧🇪"] = Country(R.drawable.region_icon_be, "Belgium")
+        map["🇹🇷"] = Country(R.drawable.region_icon_tr, "Turkey")
+        map["🇺🇦"] = Country(R.drawable.region_icon_ua, "Ukraine")
+        map["🇰🇿"] = Country(R.drawable.region_icon_kz, "Kazakhstan")
+        map["🇦🇪"] = Country(R.drawable.region_icon_ae, "UAE")
+        map["🇫🇮"] = Country(R.drawable.region_icon_fi, "Finland")
+        map["🇪🇸"] = Country(R.drawable.region_icon_es, "Spain")
+        map["🇷🇺"] = Country(R.drawable.region_icon_ru, "Russia")
+        map["🇨🇦"] = Country(R.drawable.region_icon_ca, "Canada")
+        map["🇦🇺"] = Country(R.drawable.region_icon_au, "Australia")
+        map["🇦🇹"] = Country(R.drawable.region_icon_at, "Austria")
+        map["🇮🇹"] = Country(R.drawable.region_icon_it, "Italy")
+        map["🇵🇹"] = Country(R.drawable.region_icon_pt, "Portugal")
+        map["🇭🇰"] = Country(R.drawable.region_icon_hk, "Hong Kong")
+        map["🇱🇹"] = Country(R.drawable.region_icon_lt, "Lithuania")
+        map["🇨🇭"] = Country(R.drawable.region_icon_ch, "Switzerland")
+        map["🇪🇪"] = Country(R.drawable.region_icon_ee, "Estonia")
+        map["🇬🇷"] = Country(R.drawable.region_icon_gr, "Greece")
+        map["🇧🇷"] = Country(R.drawable.region_icon_br, "Brazil")
+        map["🇧🇬"] = Country(R.drawable.region_icon_bg, "Bulgaria")
+        map["🇨🇿"] = Country(R.drawable.region_icon_cz, "Czech Republic")
+        map["🇩🇰"] = Country(R.drawable.region_icon_dk, "Denmark")
+        map["🇭🇺"] = Country(R.drawable.region_icon_hu, "Hungary")
+        map["🇮🇪"] = Country(R.drawable.region_icon_ie, "Ireland")
+        map["🇯🇵"] = Country(R.drawable.region_icon_jp, "Japan")
+        map["🇳🇴"] = Country(R.drawable.region_icon_no, "Norway")
+        map["🇷🇴"] = Country(R.drawable.region_icon_ro, "Romania")
+        map["🇷🇸"] = Country(R.drawable.region_icon_rs, "Serbia")
+        map["🇸🇬"] = Country(R.drawable.region_icon_sg, "Singapore")
+        map["🇵🇱"] = Country(R.drawable.region_icon_pl, "Poland")
+        map["🇱🇻"] = Country(R.drawable.region_icon_lv, "Latvia")
+        return map
+    }
+
+    private fun copyRuleSetAssets(assetsPath: String) {
+        val targetDir = File(assetsPath)
+        for (name in RULE_SET_ASSETS.split(",")) {
+            try {
+                assets.open(name).use { input ->
+                    File(targetDir, name).outputStream().use { output ->
+                        val buffer = ByteArray(1024)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            output.write(buffer, 0, read)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                // A missing rule-set only disables the IR-direct rules.
+            }
+        }
+    }
+
+    private fun deleteStaleDatabases() {
+        val external = getExternalFilesDir(null) ?: return
+        external.listFiles()?.forEach { file ->
+            if (file.name.endsWith(".db")) file.delete()
+        }
+        File(external, "assets").listFiles()?.forEach { file ->
+            if (file.name.endsWith(".db")) file.delete()
+        }
+    }
+
+    companion object {
+        const val AUTO_CONNECT_NAME = "Auto Connect"
+        private const val RULE_SET_ASSETS = "geoip-ir.srs,geosite-category-ir.srs"
+    }
+}
