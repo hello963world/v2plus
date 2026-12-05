@@ -30,7 +30,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         app:boxBackgroundMode="filled"
-        app:boxBackgroundColor="?attr/colorSurfaceContainerLow"
+        app:boxBackgroundColor="?attr/colorSurface"
         app:boxStrokeWidth="0dp"
         app:boxStrokeWidthFocused="0dp"
         app:boxCornerRadiusTopStart="@dimen/corner_small"

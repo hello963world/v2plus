@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- V2PLUS design system: Material3 schemes derived from the
-         ExpressVPN reference palette: light cream #F4F3EC / white cards /
+         ExpressVPN reference palette: light cream #F8F8EE / white cards /
          hero bands #D7E021-#3FAE1E / Mint accent #0F866C,
          dark deep green-charcoal #0D1712/#16241C with green accent.
          Activities pick Light/Dark at runtime from the
@@ -11,11 +11,11 @@
     <style name="Theme.V2PLUS" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">#0F866C</item>
         <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorPrimaryContainer">#DDF2D2</item>
-        <item name="colorOnPrimaryContainer">#173D0E</item>
+        <item name="colorPrimaryContainer">#D6EFE2</item>
+        <item name="colorOnPrimaryContainer">#0C3D2C</item>
         <item name="colorSecondary">#54B50E</item>
         <item name="colorOnSecondary">#FFFFFF</item>
-        <item name="colorSecondaryContainer">#E2F3D8</item>
+        <item name="colorSecondaryContainer">#E4F2E4</item>
         <item name="colorOnSecondaryContainer">#2A4D10</item>
         <item name="colorTertiary">#0F866C</item>
         <item name="colorOnTertiary">#FFFFFF</item>
@@ -26,17 +26,17 @@
         <item name="colorErrorContainer">#FCE8E6</item>
         <item name="colorOnErrorContainer">#601410</item>
         <item name="colorSurface">#FFFFFF</item>
-        <item name="colorOnSurface">#14201A</item>
-        <item name="colorSurfaceVariant">#ECEADE</item>
-        <item name="colorOnSurfaceVariant">#5F6F66</item>
+        <item name="colorOnSurface">#12211A</item>
+        <item name="colorSurfaceVariant">#EFEFE4</item>
+        <item name="colorOnSurfaceVariant">#6B7A70</item>
         <item name="colorOutline">#A9B3A4</item>
-        <item name="colorOutlineVariant">#E3E5DA</item>
+        <item name="colorOutlineVariant">#E7E7DA</item>
         <item name="colorSurfaceContainerLowest">#FFFFFF</item>
-        <item name="colorSurfaceContainerLow">#FAF9F3</item>
-        <item name="colorSurfaceContainer">#F4F3EC</item>
-        <item name="colorSurfaceContainerHigh">#ECEADE</item>
-        <item name="colorSurfaceContainerHighest">#E3E5DA</item>
-        <item name="drawerBackground">#F7F6EF</item>
+        <item name="colorSurfaceContainerLow">#F9F8F2</item>
+        <item name="colorSurfaceContainer">#F8F8EE</item>
+        <item name="colorSurfaceContainerHigh">#EFEFE4</item>
+        <item name="colorSurfaceContainerHighest">#E7E7DA</item>
+        <item name="drawerBackground">#F8F8EE</item>
         <item name="bottomBarBackground">#FFFFFF</item>
         <item name="headerGradientStart">#54B50E</item>
         <item name="headerGradientEnd">#8CC902</item>
@@ -48,12 +48,12 @@
         <item name="heroArcOffMid">#B7BEC2</item>
         <item name="heroArcOffInner">#CDD2D5</item>
         <item name="heroArcOffCore">#E4E8EA</item>
-        <item name="drawerGradientStart">#F4F3EC</item>
-        <item name="drawerGradientEnd">#E2F3D8</item>
+        <item name="drawerGradientStart">#F8F8EE</item>
+        <item name="drawerGradientEnd">#E4F2E4</item>
         <item name="bottomGradientStart">#FFFFFF</item>
-        <item name="bottomGradientEnd">#EEF5E6</item>
-        <item name="android:colorBackground">#F4F3EC</item>
-        <item name="android:windowBackground">#F4F3EC</item>
+        <item name="bottomGradientEnd">#E4F2E4</item>
+        <item name="android:colorBackground">#F8F8EE</item>
+        <item name="android:windowBackground">#F8F8EE</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
@@ -66,8 +66,8 @@
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
         <item name="alertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
         <!-- Express pressed/ripple: ink ~8% on light surfaces. -->
-        <item name="colorControlHighlight">#1414201A</item>
-        <item name="android:colorControlHighlight">#1414201A</item>
+        <item name="colorControlHighlight">#1412211A</item>
+        <item name="android:colorControlHighlight">#1412211A</item>
         <item name="android:textColorPrimary">@color/text_color_primary</item>
         <item name="android:textColorSecondary">@color/text_color_secondary</item>
         <item name="android:textColorHint">#8A968E</item>

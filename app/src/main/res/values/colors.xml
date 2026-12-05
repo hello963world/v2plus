@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- ExpressVPN-inspired palette sampled from the reference UI:
      vivid hero greens #3BAC29/#54B50E/#8CC902, cream background
-     #F4F3EC, white cards, near-black green text #14201A, teal-green
-     accent Mint #0F866C, muted sage secondary #5F6F66. Legacy names kept
+     #F8F8EE, white cards, near-black green text #12211A, teal-green
+     accent Mint #0F866C, muted sage secondary #6B7A70. Legacy names kept
      for adapters/code; tg_* names kept for compatibility but now
      carry Express values. -->
 <resources>
@@ -11,9 +11,9 @@
     <color name="ConfBgDark">#ff16241c</color>
     <color name="ConfBgLight">#ffffffff</color>
     <color name="selectedConfBgDark">#ff24401c</color>
-    <color name="selectedConfBgLight">#ffe4f4d8</color>
+    <color name="selectedConfBgLight">#ffe4f2e4</color>
     <color name="selectedConfStroke">#ff0f866c</color>
-    <color name="cardStrokeLight">#ffe3e5da</color>
+    <color name="cardStrokeLight">#ffe7e7da</color>
     <color name="cardStrokeDark">#ff24382c</color>
     <color name="connected_color_dark">#ff2fbf9b</color>
     <color name="connected_color_light">#ff0f866c</color>
@@ -23,7 +23,7 @@
          disconnected ring vanished in dark mode. Light sage reads on
          both the dark background and the grey hero bands. -->
     <color name="disconnected_color_dark">#ffa8bba9</color>
-    <color name="disconnected_color_light">#ff5f6f66</color>
+    <color name="disconnected_color_light">#ff6b7a70</color>
     <color name="purple_200">#ff8cc902</color>
     <color name="purple_500">#ff0f866c</color>
     <color name="purple_700">#ff24401c</color>
@@ -32,51 +32,57 @@
     <color name="fab_orange_bright">#ffffc674</color>
     <color name="fab_orange_light">#ffffb54c</color>
     <color name="fab_orange_dark">#fff97910</color>
-    <color name="gray">#ff5f6f66</color>
+    <color name="gray">#ff6b7a70</color>
     <color name="blue">#ff0f866c</color>
     <color name="black">#ff000000</color>
     <color name="white">#ffffffff</color>
     <color name="ic_launcher_background">#ff54b50e</color>
     <!-- Design tokens (Express palette; legacy tg_ names). -->
-    <color name="tg_background_light">#fff4f3ec</color>
+    <color name="tg_background_light">#fff8f8ee</color>
     <color name="tg_surface_light">#ffffffff</color>
-    <color name="tg_surface_variant_light">#ffeceade</color>
-    <color name="tg_text_primary_light">#ff14201a</color>
-    <color name="tg_text_secondary_light">#ff5f6f66</color>
+    <color name="tg_surface_variant_light">#ffefefe4</color>
+    <color name="tg_text_primary_light">#ff12211a</color>
+    <color name="tg_text_secondary_light">#ff6b7a70</color>
     <!-- Hint on cream #F4F3EC: #8A968E was 2.76:1; #67766C is 4.31:1
          (4.79:1 on white). -->
     <color name="tg_text_hint_light">#ff67766c</color>
-    <color name="tg_divider_light">#ffe3e5da</color>
+    <color name="tg_divider_light">#ffe7e7da</color>
     <color name="tg_accent_light">#ff0f866c</color>
     <color name="tg_accent_secondary_light">#ff54b50e</color>
-    <color name="tg_pressed_light">#1414201a</color>
-    <color name="tg_selected_light">#ffe4f4d8</color>
-    <color name="tg_background_dark">#ff0d1712</color>
-    <color name="tg_surface_dark">#ff16241c</color>
-    <color name="tg_surface_variant_dark">#ff1e3026</color>
-    <color name="tg_text_primary_dark">#fff2f7f0</color>
-    <color name="tg_text_secondary_dark">#ffa8bba9</color>
-    <color name="tg_text_hint_dark">#ff7e9384</color>
-    <color name="tg_divider_dark">#ff24382c</color>
+    <color name="tg_pressed_light">#1412211a</color>
+    <color name="tg_selected_light">#ffe4f2e4</color>
+    <!-- Dark tokens: exact spec §1.4 dark table values. -->
+    <color name="tg_background_dark">#ff0b1512</color>
+    <color name="tg_surface_dark">#ff16211c</color>
+    <color name="tg_surface_variant_dark">#ff1e2b24</color>
+    <color name="tg_text_primary_dark">#fff2f5ef</color>
+    <color name="tg_text_secondary_dark">#ff9db0a3</color>
+    <color name="tg_text_hint_dark">#ff6e8174</color>
+    <color name="tg_divider_dark">#ff24332b</color>
     <color name="tg_accent_dark">#ff2fbf9b</color>
     <color name="tg_accent_secondary_dark">#ff8cc902</color>
-    <color name="tg_pressed_dark">#14f2f7f0</color>
-    <color name="tg_selected_dark">#ff24401c</color>
+    <color name="tg_pressed_dark">#14f2f5ef</color>
+    <color name="tg_selected_dark">#ff1e3a2a</color>
     <!-- Express hero / protected tokens -->
     <color name="ev_hero_deep">#ff3fae1e</color>
     <color name="ev_hero">#ff79b527</color>
     <color name="ev_hero_lime">#ffa9ce15</color>
-    <color name="ev_cream">#fff4f3ec</color>
+    <color name="ev_cream">#fff8f8ee</color>
+    <color name="ev_background">#fff8f8ee</color>
+    <color name="ev_divider">#ffe7e7da</color>
+    <color name="ev_segment_track">#ffefefe4</color>
+    <color name="ev_search_fill">#ffffffff</color>
+    <color name="ev_text_hint">#ff9aa79d</color>
     <color name="ev_card">#ffffffff</color>
-    <color name="ev_ink">#ff14201a</color>
+    <color name="ev_ink">#ff12211a</color>
     <color name="ev_accent">#ff0f866c</color>
     <color name="ev_accent_dark">#ff2fbf9b</color>
     <color name="ev_hero_core">#ffd7e021</color>
-    <color name="ev_sage">#ff5f6f66</color>
+    <color name="ev_sage">#ff6b7a70</color>
     <color name="ev_map_tint">#ffd8eae7</color>
     <color name="ev_map_tint_dark">#ff1c2e2a</color>
-    <color name="ev_dark_bg">#ff0d1712</color>
-    <color name="ev_dark_surface">#ff16241c</color>
+    <color name="ev_dark_bg">#ff0b1512</color>
+    <color name="ev_dark_surface">#ff16211c</color>
     <!-- Semantic state colors: single source for code + layouts.
          Light/dark pairs because the app picks its theme manually
          (uiMode night qualifiers would not follow the setting). -->
@@ -96,15 +102,15 @@
     <color name="ping_bad_light">#ffb92016</color>
     <color name="ping_bad_dark">#ffff6b6b</color>
     <color name="ping_bad_selected_dark">#ffffd0d0</color>
-    <color name="ping_neutral_light">#ff5f6f66</color>
+    <color name="ping_neutral_light">#ff6b7a70</color>
     <color name="ping_neutral_dark">#ffa8bba9</color>
     <color name="ping_neutral_selected_dark">#ffd8f3c8</color>
-    <color name="row_secondary_light">#ff5f6f66</color>
+    <color name="row_secondary_light">#ff6b7a70</color>
     <color name="row_secondary_dark">#ffa8bba9</color>
     <color name="row_secondary_selected_light">#ff485c4f</color>
     <color name="row_secondary_selected_dark">#ffd8f3c8</color>
     <color name="connect_off_start_light">#ff7e9384</color>
-    <color name="connect_off_end_light">#ff5f6f66</color>
+    <color name="connect_off_end_light">#ff6b7a70</color>
     <color name="connect_off_start_dark">#ff44584c</color>
     <color name="connect_off_end_dark">#ff2c3d33</color>
     <color name="connect_on_start_light">#ff8cc902</color>
