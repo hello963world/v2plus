@@ -99,6 +99,22 @@ object LocationsLogic {
      * [collapsedCountries]. A non-blank [query] overrides the tab
      * with a flat, ping-sorted result list.
      */
+    /**
+     * An [Entry] plus the sort/search keys derived from it, computed
+     * once per [buildRows] call. This runs on the main thread for
+     * every list rebuild (launch, tab switch, search keystroke, ping
+     * refresh), and the previous implementation derived the keys
+     * inside the comparators — a `lowercase()` allocation for every
+     * comparison of every sort, plus a per-comparison re-scan of each
+     * country group's pings. Host benchmark (600 entries, JVM):
+     * Recommended 48.5 ms/call before this change; see the perf
+     * notes in the commit message for the after numbers.
+     */
+    private class Keyed(val entry: Entry) {
+        val nameLower: String = entry.config.name.lowercase()
+        val searchLower: String by lazy { entry.searchText.lowercase() }
+    }
+
     fun buildRows(
         entries: List<Entry>,
         tab: Tab,
@@ -109,25 +125,26 @@ object LocationsLogic {
         collapsedCountries: Set<String> = emptySet(),
         autoConnectName: String = "Auto Connect",
     ): List<Row> {
-        val auto = entries.firstOrNull { it.config.name == autoConnectName }
-        val servers = entries.filter { it.config.name != autoConnectName }
+        val keyed = entries.map { Keyed(it) }
+        val auto = keyed.firstOrNull { it.entry.config.name == autoConnectName }
+        val servers = keyed.filter { it.entry.config.name != autoConnectName }
 
         val trimmed = query.trim()
         if (trimmed.isNotEmpty()) {
             val needle = trimmed.lowercase()
             val matches = servers
-                .filter { it.searchText.lowercase().contains(needle) }
+                .filter { it.searchLower.contains(needle) }
                 .sortedWith(pingThenName)
             if (matches.isEmpty()) {
                 return listOf(Row.Empty("No locations match \"$trimmed\""))
             }
             return listOf(Row.Header("Search results", "${matches.size}")) +
-                matches.map { Row.Server(it.index, SECTION_SEARCH) }
+                matches.map { Row.Server(it.entry.index, SECTION_SEARCH) }
         }
 
         if (servers.isEmpty()) {
             val rows = mutableListOf<Row>()
-            if (auto != null) rows += Row.Server(auto.index, SECTION_AUTO)
+            if (auto != null) rows += Row.Server(auto.entry.index, SECTION_AUTO)
             rows += Row.Empty("No locations yet — update your subscription")
             return rows
         }
@@ -141,8 +158,8 @@ object LocationsLogic {
     }
 
     private fun buildRecommended(
-        auto: Entry?,
-        servers: List<Entry>,
+        auto: Keyed?,
+        servers: List<Keyed>,
         recentKeys: List<String>,
         keyFor: (ServerConfig) -> String,
         expandedCountries: Set<String>,
@@ -153,21 +170,21 @@ object LocationsLogic {
         // then the lowest measured pings. Unmeasured servers only
         // fill the section when nothing has been pinged yet.
         rows += Row.Header("Fastest Servers", "Top $FASTEST_LIMIT (Rating)")
-        if (auto != null) rows += Row.Server(auto.index, SECTION_FASTEST)
-        val measured = servers.filter { it.config.pingVal > 0 }
+        if (auto != null) rows += Row.Server(auto.entry.index, SECTION_FASTEST)
+        val measured = servers.filter { it.entry.config.pingVal > 0 }
             .sortedWith(pingThenName)
         val fastest = (measured.ifEmpty { servers.sortedWith(pingThenName) })
             .take(FASTEST_LIMIT)
-        rows += fastest.map { Row.Server(it.index, SECTION_FASTEST) }
+        rows += fastest.map { Row.Server(it.entry.index, SECTION_FASTEST) }
 
         // Recent Locations: last used, most recent first.
-        val byKey = servers.associateBy { keyFor(it.config) }
+        val byKey = servers.associateBy { keyFor(it.entry.config) }
         val recent = recentKeys.mapNotNull { byKey[it] }
-            .distinctBy { it.index }
+            .distinctBy { it.entry.index }
             .take(RECENT_LIMIT)
         if (recent.isNotEmpty()) {
             rows += Row.Header("Recent Locations", "Last $RECENT_LIMIT")
-            rows += recent.map { Row.Server(it.index, SECTION_RECENT) }
+            rows += recent.map { Row.Server(it.entry.index, SECTION_RECENT) }
         }
 
         // Most Popular: every location grouped by country, collapsed
@@ -180,12 +197,12 @@ object LocationsLogic {
     }
 
     private fun buildAll(
-        auto: Entry?,
-        servers: List<Entry>,
+        auto: Keyed?,
+        servers: List<Keyed>,
         collapsedCountries: Set<String>,
     ): List<Row> {
         val rows = mutableListOf<Row>()
-        if (auto != null) rows += Row.Server(auto.index, SECTION_AUTO)
+        if (auto != null) rows += Row.Server(auto.entry.index, SECTION_AUTO)
         rows += Row.Header("All Locations", "${servers.size}")
         rows += countryRows(servers, SECTION_ALL) { country ->
             country !in collapsedCountries
@@ -194,46 +211,65 @@ object LocationsLogic {
     }
 
     private fun countryRows(
-        servers: List<Entry>,
+        servers: List<Keyed>,
         section: String,
         isExpanded: (String) -> Boolean,
     ): List<Row> {
-        val groups = servers.groupBy { it.countryName ?: OTHER_COUNTRY }
+        val groups = servers.groupBy { it.entry.countryName ?: OTHER_COUNTRY }
         // Countries ordered by their best measured ping, then name;
-        // "Other locations" always last.
-        val ordered = groups.entries.sortedWith(
-            compareBy<Map.Entry<String, List<Entry>>> {
-                if (it.key == OTHER_COUNTRY) 1 else 0
-            }.thenBy { entry ->
-                entry.value.map { it.config.pingVal }
-                    .filter { it > 0 }.minOrNull() ?: Long.MAX_VALUE
-            }.thenBy { it.key.lowercase() },
-        )
+        // "Other locations" always last. The best ping per group is
+        // computed once here — deriving it inside the comparator
+        // re-scanned the whole group on every comparison.
+        val ordered = groups.entries
+            .map { (country, members) ->
+                Triple(
+                    country,
+                    members,
+                    members.asSequence()
+                        .map { it.entry.config.pingVal }
+                        .filter { it > 0 }
+                        .minOrNull() ?: Long.MAX_VALUE,
+                )
+            }
+            .sortedWith(
+                compareBy<Triple<String, List<Keyed>, Long>> {
+                    if (it.first == OTHER_COUNTRY) 1 else 0
+                }.thenBy { it.third }
+                    .thenBy { it.first.lowercase() },
+            )
         val rows = mutableListOf<Row>()
-        for ((country, members) in ordered) {
-            val sorted = members.sortedWith(pingThenName)
+        for ((country, members, _) in ordered) {
             val expanded = isExpanded(country)
+            // Collapsed groups (the Recommended tab's default for
+            // every country) only need their best member for the
+            // header flag — a linear min instead of a full sort.
+            val sorted = if (expanded) members.sortedWith(pingThenName) else emptyList()
+            val flagEntry = if (expanded) {
+                sorted.firstOrNull()
+            } else {
+                members.minWithOrNull(pingThenName)
+            }
             rows += Row.CountryHeader(
                 country = country,
-                count = sorted.size,
+                count = members.size,
                 expanded = expanded,
-                flagIndex = sorted.firstOrNull()?.index ?: -1,
+                flagIndex = flagEntry?.entry?.index ?: -1,
             )
             if (expanded) {
-                rows += sorted.map { Row.Server(it.index, section) }
+                rows += sorted.map { Row.Server(it.entry.index, section) }
             }
         }
         return rows
     }
 
     /** Measured pings first (ascending), then failed/unmeasured, then name. */
-    private val pingThenName = compareBy<Entry> {
+    private val pingThenName = compareBy<Keyed> {
         when {
-            it.config.pingVal > 0 -> 0
-            it.config.pingVal == 0L -> 1
+            it.entry.config.pingVal > 0 -> 0
+            it.entry.config.pingVal == 0L -> 1
             else -> 2
         }
     }.thenBy {
-        if (it.config.pingVal > 0) it.config.pingVal else Long.MAX_VALUE
-    }.thenBy { it.config.name.lowercase() }
+        if (it.entry.config.pingVal > 0) it.entry.config.pingVal else Long.MAX_VALUE
+    }.thenBy { it.nameLower }
 }
