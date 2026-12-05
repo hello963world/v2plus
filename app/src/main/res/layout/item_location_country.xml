@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- VPN Locations country group header: square flag, country name,
+     location count, expand/collapse chevron (rotated when open). -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/location_country_body"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="@dimen/server_row_min_height"
+    android:background="?attr/selectableItemBackground"
+    android:paddingStart="@dimen/screen_padding_h"
+    android:paddingEnd="@dimen/screen_padding_h"
+    android:paddingTop="@dimen/server_row_padding_v"
+    android:paddingBottom="@dimen/server_row_padding_v">
+    <ImageView
+        android:id="@+id/location_country_flag"
+        android:layout_width="@dimen/server_flag_size"
+        android:layout_height="@dimen/server_flag_size"
+        android:background="@drawable/bg_flag_frame"
+        android:clipToOutline="true"
+        android:scaleType="matrix"
+        android:contentDescription="@null"
+        android:importantForAccessibility="no" />
+    <LinearLayout
+        android:orientation="vertical"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/icon_text_gap"
+        android:layout_marginEnd="@dimen/icon_text_gap">
+        <TextView
+            android:id="@+id/location_country_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:textAppearance="@style/TextAppearance.V2PLUS.ServerName"
+            android:textColor="?attr/colorOnSurface" />
+        <TextView
+            android:id="@+id/location_country_count"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_4"
+            android:maxLines="1"
+            android:textAppearance="@style/TextAppearance.V2PLUS.ServerSubtitle"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+    </LinearLayout>
+    <ImageView
+        android:id="@+id/location_country_chevron"
+        android:layout_width="@dimen/icon_size"
+        android:layout_height="@dimen/icon_size"
+        android:src="@drawable/ic_chevron_right"
+        android:contentDescription="@null"
+        android:importantForAccessibility="no" />
+</LinearLayout>

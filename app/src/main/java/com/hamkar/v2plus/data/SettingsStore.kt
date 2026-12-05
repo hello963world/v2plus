@@ -215,6 +215,17 @@ object SettingsStore {
         get() = getString(KEY_VPN_SESSION_CORE) ?: ""
         set(value) = putString(KEY_VPN_SESSION_CORE, value)
 
+    /** Recently connected locations, most recent first (hashed keys). */
+    var recentLocationKeys: List<String>
+        get() = RecentLocations.decode(getString(KEY_RECENT_LOCATIONS))
+        set(value) = putString(KEY_RECENT_LOCATIONS, RecentLocations.encode(value))
+
+    fun recordRecentLocation(config: ServerConfig) {
+        recentLocationKeys = RecentLocations.record(
+            recentLocationKeys, RecentLocations.keyFor(config),
+        )
+    }
+
     fun clearVpnSession() {
         vpnUserIntent = false
         vpnSessionName = ""
@@ -249,6 +260,7 @@ object SettingsStore {
     const val KEY_VPN_SESSION_NAME = "VpnSessionName"
     const val KEY_VPN_SESSION_OUTBOUND = "VpnSessionOutbound"
     const val KEY_VPN_SESSION_CORE = "VpnSessionCoreType"
+    const val KEY_RECENT_LOCATIONS = "RecentLocations"
 
     const val DEFAULT_PROXY_ADDR = "0.0.0.0:20800"
 }

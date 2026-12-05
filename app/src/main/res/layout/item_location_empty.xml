@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- VPN Locations empty state (no search matches / no servers yet). -->
+<TextView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/location_empty_text"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center"
+    android:background="?attr/colorSurface"
+    android:paddingStart="@dimen/space_32"
+    android:paddingEnd="@dimen/space_32"
+    android:paddingTop="@dimen/space_32"
+    android:paddingBottom="@dimen/space_32"
+    android:textAppearance="@style/TextAppearance.V2PLUS.Body"
+    android:textColor="?attr/colorOnSurfaceVariant" />

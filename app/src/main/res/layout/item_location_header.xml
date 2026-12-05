@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- VPN Locations section header (Fastest Servers / Recent
+     Locations / Most Popular): title at start, muted trailing
+     caption (Top 3 (Rating) / Last 3) at end, ExpressVPN style. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/colorSurface"
+    android:paddingStart="@dimen/screen_padding_h"
+    android:paddingEnd="@dimen/screen_padding_h"
+    android:paddingTop="@dimen/space_20"
+    android:paddingBottom="@dimen/space_8">
+    <TextView
+        android:id="@+id/location_header_title"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:layout_height="wrap_content"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:textAppearance="@style/TextAppearance.V2PLUS.ServerName"
+        android:textColor="?attr/colorOnSurface" />
+    <TextView
+        android:id="@+id/location_header_trailing"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/space_12"
+        android:maxLines="1"
+        android:textAppearance="@style/TextAppearance.V2PLUS.Caption"
+        android:textColor="?attr/colorOnSurfaceVariant" />
+</LinearLayout>

@@ -17,9 +17,11 @@ import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.Surface
-import android.view.animation.AnimationUtils
 import android.view.View
 import android.widget.ImageView
+import android.text.Editable
+import android.text.TextWatcher
+import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.ActionBarDrawerToggle
@@ -36,6 +38,7 @@ import com.github.jorgecastilloprz.ConnectButtonState
 import com.github.jorgecastilloprz.FABProgressCircle
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.navigation.NavigationView
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.hamkar.v2plus.MainApplication
@@ -70,6 +73,12 @@ class MainActivity : AppCompatActivity(),
 
     private var adapter: ConfigAdapter? = null
     private var listClickable: Boolean = true
+
+    // VPN Locations presentation: Recommended/All tab + search query.
+    private var locationsTab = LocationsLogic.Tab.RECOMMENDED
+    private var locationsQuery = ""
+    private val searchHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var pendingSearch: Runnable? = null
 
     // List-loading UX: skeleton shimmer shown only while the list is
     // empty (first load); identity signature of the last rendered
@@ -158,11 +167,11 @@ class MainActivity : AppCompatActivity(),
         recyclerView = findViewById(R.id.server_configs)
         recyclerView.layoutManager = LinearLayoutManager(this)
         with(Motion) { recyclerView.configureSmoothMotion() }
-        if (Motion.animationsEnabled(this)) {
-            recyclerView.layoutAnimation =
-                AnimationUtils.loadLayoutAnimation(this, R.anim.layout_animation_list)
-        }
+        // No layoutAnimation: rebuildAdapter's staggered entrance
+        // already animates list changes; running both stacked two
+        // alpha/translation animations on every row at startup.
         rebuildAdapter()
+        setupLocationsHeader()
 
         val fab = findViewById<FloatingActionButton>(R.id.fab)
         AppState.fab = fab
@@ -374,7 +383,13 @@ class MainActivity : AppCompatActivity(),
         AppState.fab?.contentDescription = "Disconnect"
         AppState.fab?.setConnectVisualState(ConnectButtonState.CONNECTED)
         with(Motion) { connProgress.setVisibleAnimated(false) }
-        AppState.selectedConfig?.let { toastLong(it.name) }
+        AppState.selectedConfig?.let { selected ->
+            toastLong(selected.name)
+            // Recent Locations: last actually-connected servers.
+            if (selected.name != MainApplication.AUTO_CONNECT_NAME) {
+                SettingsStore.recordRecentLocation(selected)
+            }
+        }
         setListClickable(false)
         refreshHome()
         homeTickHandler.removeCallbacks(homeTick)
@@ -593,12 +608,21 @@ class MainActivity : AppCompatActivity(),
         if (AppState.configs.size > 1) hideSkeleton()
         val existing = adapter
         if (existing == null) {
-            adapter = ConfigAdapter(AppState.configs, listClickable, this)
+            adapter = ConfigAdapter(AppState.configs, listClickable, this).also {
+                it.setLocationsPresentation(
+                    locationsTab, locationsQuery, SettingsStore.recentLocationKeys,
+                )
+            }
             recyclerView.adapter = adapter
-            recyclerView.scheduleLayoutAnimation()
+            recyclerView.post {
+                with(Motion) { recyclerView.animateRowsInStaggered() }
+            }
         } else {
             // DiffUtil update: rows animate in place, scroll is kept.
-            existing.updateConfigs(AppState.configs, listClickable)
+            existing.refreshLocations(
+                AppState.configs, listClickable,
+                locationsTab, locationsQuery, SettingsStore.recentLocationKeys,
+            )
             if (listChanged) {
                 // Servers arrive one by one: staggered fade+rise of
                 // the visible rows once DiffUtil has laid them out.
@@ -621,17 +645,17 @@ class MainActivity : AppCompatActivity(),
         val positions = pendingPingPositions.toList()
         pendingPingPositions.clear()
         for (position in positions) {
-            if (position in 0 until current.itemCount) {
-                current.notifyItemChanged(position, ConfigAdapter.PAYLOAD_PING)
-            }
+            // Positions are config indices; a server can appear in
+            // several locations sections.
+            current.notifyConfigIndex(position, ConfigAdapter.PAYLOAD_PING)
         }
     }
 
     override fun notifyConfigChanged(position: Int) {
         // A ping result can arrive after the list was replaced with a
         // shorter one; never notify outside the current adapter's range.
-        val current = adapter ?: return
-        if (position in 0 until current.itemCount) {
+        adapter ?: return
+        if (position in AppState.configs.indices) {
             pendingPingPositions.add(position)
             if (!pingFlushScheduled) {
                 pingFlushScheduled = true
@@ -666,6 +690,9 @@ class MainActivity : AppCompatActivity(),
         val skeleton = skeletonView ?: buildSkeleton().also { skeletonView = it }
         if (skeleton.visibility == View.VISIBLE) return
         skeleton.visibility = View.VISIBLE
+        // Hardware layer: the shimmer animates alpha of the whole
+        // container; without a layer every child redraws per frame.
+        skeleton.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         if (Motion.animationsEnabled(this)) {
             skeletonAnimator?.cancel()
             skeletonAnimator = android.animation.ObjectAnimator
@@ -683,6 +710,7 @@ class MainActivity : AppCompatActivity(),
         skeletonAnimator = null
         skeletonView?.let {
             it.alpha = 1f
+            it.setLayerType(View.LAYER_TYPE_NONE, null)
             it.visibility = View.GONE
         }
     }
@@ -863,6 +891,53 @@ class MainActivity : AppCompatActivity(),
         val proto = selected?.proto?.trim().orEmpty()
         findViewById<TextView>(R.id.home_protocol_value)?.text =
             proto.ifEmpty { getString(R.string.home_protocol_auto) }
+    }
+
+    /**
+     * VPN Locations header: search field + Recommended/All segmented
+     * tabs (layout_locations_header). Views are optional so older
+     * layouts without the header keep working.
+     */
+    private fun setupLocationsHeader() {
+        findViewById<MaterialButtonToggleGroup>(R.id.locations_tabs)
+            ?.addOnButtonCheckedListener { _, checkedId, isChecked ->
+                if (!isChecked) return@addOnButtonCheckedListener
+                locationsTab = if (checkedId == R.id.tab_all) {
+                    LocationsLogic.Tab.ALL
+                } else {
+                    LocationsLogic.Tab.RECOMMENDED
+                }
+                applyLocationsPresentation(animate = true)
+            }
+        findViewById<EditText>(R.id.locations_search)
+            ?.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(editable: Editable?) {
+                    val text = editable?.toString().orEmpty()
+                    pendingSearch?.let { searchHandler.removeCallbacks(it) }
+                    val runnable = Runnable {
+                        locationsQuery = text
+                        applyLocationsPresentation(animate = false)
+                    }
+                    pendingSearch = runnable
+                    // Debounce: rebuilding sections per keystroke is
+                    // wasted work while the user is still typing.
+                    searchHandler.postDelayed(runnable, 150L)
+                }
+            })
+    }
+
+    private fun applyLocationsPresentation(animate: Boolean) {
+        adapter?.setLocationsPresentation(
+            locationsTab, locationsQuery, SettingsStore.recentLocationKeys,
+        )
+        if (animate) {
+            // One-by-one entrance, same as a subscription update.
+            recyclerView.post {
+                with(Motion) { recyclerView.animateRowsInStaggered() }
+            }
+        }
     }
 
     override fun lockOrientation() {

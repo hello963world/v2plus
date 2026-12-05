@@ -15,13 +15,22 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.hamkar.v2plus.R
 import com.hamkar.v2plus.core.AppState
+import com.hamkar.v2plus.data.RecentLocations
 import com.hamkar.v2plus.data.SettingsStore
 import com.hamkar.v2plus.types.ServerConfig
 
 /**
- * Server list adapter (the original u4.f). [clickable] mirrors the original's
- * flag: when false the rows render dimmed and ignore clicks (used while a
- * connection is up or being established).
+ * Server list adapter. Two presentations:
+ *
+ * - Flat (default): one row per config, position == config index.
+ * - VPN Locations ([setLocationsPresentation]): ExpressVPN-style
+ *   sections — Fastest Servers, Recent Locations, country groups
+ *   with expand/collapse, search filtering, Recommended/All tabs.
+ *   A server may appear in several sections; every row carries its
+ *   config index so selection/ping stay mapped to AppState.configs.
+ *
+ * [clickable] mirrors the original flag: when false rows render
+ * dimmed and ignore clicks (while a connection is up/being made).
  */
 class ConfigAdapter(
     initialConfigs: List<ServerConfig>,
@@ -30,7 +39,17 @@ class ConfigAdapter(
 ) : RecyclerView.Adapter<ConfigAdapter.Holder>() {
 
     private var configs: List<ServerConfig> = initialConfigs
-    private var stableIds: List<Long> = computeStableIds(initialConfigs)
+
+    // Locations presentation state (flat until enabled).
+    private var locationsMode = false
+    private var tab = LocationsLogic.Tab.RECOMMENDED
+    private var query = ""
+    private var recentKeys: List<String> = emptyList()
+    private val expandedCountries = mutableSetOf<String>()
+    private val collapsedCountries = mutableSetOf<String>()
+
+    private var rows: List<LocationsLogic.Row> = flatRows(initialConfigs)
+    private var stableIds: List<Long> = computeStableIds(rows)
 
     init {
         // Stable ids let the item animator track rows across a
@@ -38,51 +57,130 @@ class ConfigAdapter(
         setHasStableIds(true)
     }
 
+    private fun flatRows(list: List<ServerConfig>): List<LocationsLogic.Row> =
+        list.indices.map { LocationsLogic.Row.Server(it, SECTION_FLAT) }
+
+    /** Enable/refresh the VPN Locations presentation. */
+    fun setLocationsPresentation(
+        newTab: LocationsLogic.Tab,
+        newQuery: String,
+        newRecentKeys: List<String>,
+    ) {
+        locationsMode = true
+        tab = newTab
+        query = newQuery
+        recentKeys = newRecentKeys
+        refreshRows(configs, clickable)
+    }
+
     /**
-     * Replace the list with DiffUtil so added/removed/changed servers
-     * animate in place (and scroll position is kept) instead of a
-     * full notifyDataSetChanged() flash. Identity is name+outbounds;
-     * ping/proto changes are content changes on the same row.
+     * Replace the config list with DiffUtil so added/removed/changed
+     * servers animate in place (scroll kept) instead of a full
+     * notifyDataSetChanged() flash.
      */
     private var diffGeneration = 0
 
     fun updateConfigs(newConfigs: List<ServerConfig>, newClickable: Boolean) {
+        refreshRows(newConfigs, newClickable)
+    }
+
+    /** Update configs and locations presentation in one diff. */
+    fun refreshLocations(
+        newConfigs: List<ServerConfig>,
+        newClickable: Boolean,
+        newTab: LocationsLogic.Tab,
+        newQuery: String,
+        newRecentKeys: List<String>,
+    ) {
+        locationsMode = true
+        tab = newTab
+        query = newQuery
+        recentKeys = newRecentKeys
+        refreshRows(newConfigs, newClickable)
+    }
+
+    private fun refreshRows(newConfigs: List<ServerConfig>, newClickable: Boolean) {
+        val oldRows = rows
         val oldConfigs = configs
+        val newRows = buildRows(newConfigs)
         // Large lists: DiffUtil on the main thread is a visible
         // freeze during subscription update. Compute on a worker
         // and dispatch on main; a generation guard drops stale
         // results if a newer update lands meanwhile.
-        if (oldConfigs.size + newConfigs.size > 400) {
+        if (oldRows.size + newRows.size > 400) {
             val generation = ++diffGeneration
             Thread {
-                val diff = computeDiff(oldConfigs, newConfigs)
+                val diff = computeDiff(oldRows, oldConfigs, newRows, newConfigs)
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
                     if (generation == diffGeneration) {
-                        applyDiff(newConfigs, newClickable, diff)
+                        applyDiff(newConfigs, newClickable, newRows, diff)
                     }
                 }
             }.start()
             return
         }
         diffGeneration++
-        applyDiff(newConfigs, newClickable, computeDiff(oldConfigs, newConfigs))
+        applyDiff(
+            newConfigs, newClickable, newRows,
+            computeDiff(oldRows, oldConfigs, newRows, newConfigs),
+        )
+    }
+
+    private fun buildRows(list: List<ServerConfig>): List<LocationsLogic.Row> {
+        if (!locationsMode) return flatRows(list)
+        val entries = list.mapIndexed { index, config ->
+            val country = resolvedFlag(config).country
+            val brand = brandFor(config)
+            LocationsLogic.Entry(
+                index = index,
+                config = config,
+                countryName = country?.name,
+                searchText = buildString {
+                    append(config.name).append(' ')
+                    append(country?.name.orEmpty()).append(' ')
+                    append(brand?.label.orEmpty()).append(' ')
+                    append(config.proto)
+                },
+            )
+        }
+        return LocationsLogic.buildRows(
+            entries = entries,
+            tab = tab,
+            query = query,
+            recentKeys = recentKeys,
+            keyFor = { RecentLocations.keyFor(it) },
+            expandedCountries = expandedCountries,
+            collapsedCountries = collapsedCountries,
+        )
     }
 
     private fun computeDiff(
+        oldRows: List<LocationsLogic.Row>,
         oldConfigs: List<ServerConfig>,
+        newRows: List<LocationsLogic.Row>,
         newConfigs: List<ServerConfig>,
     ): DiffUtil.DiffResult =
         DiffUtil.calculateDiff(object : DiffUtil.Callback() {
-            override fun getOldListSize(): Int = oldConfigs.size
-            override fun getNewListSize(): Int = newConfigs.size
+            override fun getOldListSize(): Int = oldRows.size
+            override fun getNewListSize(): Int = newRows.size
             override fun areItemsTheSame(oldPos: Int, newPos: Int): Boolean =
-                oldConfigs[oldPos].name == newConfigs[newPos].name &&
-                    oldConfigs[oldPos].outbounds == newConfigs[newPos].outbounds
+                oldRows[oldPos].key == newRows[newPos].key
 
             override fun areContentsTheSame(oldPos: Int, newPos: Int): Boolean {
-                val old = oldConfigs[oldPos]
-                val new = newConfigs[newPos]
-                return old.pingVal == new.pingVal && old.proto == new.proto
+                val old = oldRows[oldPos]
+                val new = newRows[newPos]
+                return when {
+                    old is LocationsLogic.Row.Server && new is LocationsLogic.Row.Server -> {
+                        val o = oldConfigs.getOrNull(old.index)
+                        val n = newConfigs.getOrNull(new.index)
+                        o?.name == n?.name && o?.outbounds == n?.outbounds &&
+                            o?.pingVal == n?.pingVal && o?.proto == n?.proto
+                    }
+                    old is LocationsLogic.Row.CountryHeader &&
+                        new is LocationsLogic.Row.CountryHeader ->
+                        old.count == new.count && old.expanded == new.expanded
+                    else -> old == new
+                }
             }
 
             override fun getChangePayload(oldPos: Int, newPos: Int): Any = PAYLOAD_PING
@@ -91,100 +189,234 @@ class ConfigAdapter(
     private fun applyDiff(
         newConfigs: List<ServerConfig>,
         newClickable: Boolean,
+        newRows: List<LocationsLogic.Row>,
         diff: DiffUtil.DiffResult,
     ) {
         val clickableChanged = clickable != newClickable
         configs = newConfigs
-        stableIds = computeStableIds(newConfigs)
+        rows = newRows
+        stableIds = computeStableIds(newRows)
         clickable = newClickable
         diff.dispatchUpdatesTo(this)
-        if (clickableChanged && configs.isNotEmpty()) {
-            notifyItemRangeChanged(0, configs.size, PAYLOAD_STATE)
+        if (clickableChanged && rows.isNotEmpty()) {
+            notifyItemRangeChanged(0, rows.size, PAYLOAD_STATE)
         }
     }
 
     override fun getItemId(position: Int): Long =
         stableIds.getOrElse(position) { RecyclerView.NO_ID }
 
-    private fun computeStableIds(list: List<ServerConfig>): List<Long> {
-        // Exact duplicate configs would collide; fold an occurrence
-        // counter into the hash so every row keeps a unique id.
+    private fun computeStableIds(list: List<LocationsLogic.Row>): List<Long> {
         val seen = HashMap<Long, Int>()
-        return list.map { config ->
-            var hash = config.name.hashCode().toLong()
-            hash = hash * 31 + config.outbounds.hashCode()
+        return list.map { row ->
+            val hash = row.key.hashCode().toLong()
             val occurrence = seen.getOrDefault(hash, 0)
             seen[hash] = occurrence + 1
             hash * 31 + occurrence
         }
     }
 
-    class Holder(view: View) : RecyclerView.ViewHolder(view) {
+    /** Notify every visible row showing config [index] (ping/selection). */
+    fun notifyConfigIndex(index: Int, payload: Any = PAYLOAD_PING) {
+        rows.forEachIndexed { position, row ->
+            if (row is LocationsLogic.Row.Server && row.index == index) {
+                notifyItemChanged(position, payload)
+            }
+        }
+    }
+
+    open class Holder(view: View) : RecyclerView.ViewHolder(view)
+
+    class ServerHolder(view: View) : Holder(view) {
         val bodyLayout: LinearLayout = view.findViewById(R.id.config_body)
         val flagView: ImageView = view.findViewById(R.id.config_contry)
         val nameView: TextView = view.findViewById(R.id.config_name)
         val protoView: TextView = view.findViewById(R.id.config_proto)
         val pingView: TextView = view.findViewById(R.id.config_ping)
+        val qualityView: TextView = view.findViewById(R.id.config_quality)
+        val signalView: ImageView = view.findViewById(R.id.config_signal)
         val groupView: TextView = view.findViewById(R.id.config_group)
         val brandRow: View = view.findViewById(R.id.config_brand_row)
         val brandIcon: ImageView = view.findViewById(R.id.config_brand_icon)
     }
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-        val layout = if (AppState.isDarkMode) R.layout.server_item_dark else R.layout.server_item_light
-        val view = LayoutInflater.from(parent.context).inflate(layout, parent, false)
-        return Holder(view)
+    class HeaderHolder(view: View) : Holder(view) {
+        val titleView: TextView = view.findViewById(R.id.location_header_title)
+        val trailingView: TextView = view.findViewById(R.id.location_header_trailing)
     }
 
-    override fun getItemCount(): Int = configs.size
+    class CountryHolder(view: View) : Holder(view) {
+        val bodyLayout: View = view.findViewById(R.id.location_country_body)
+        val flagView: ImageView = view.findViewById(R.id.location_country_flag)
+        val nameView: TextView = view.findViewById(R.id.location_country_name)
+        val countView: TextView = view.findViewById(R.id.location_country_count)
+        val chevronView: ImageView = view.findViewById(R.id.location_country_chevron)
+    }
+
+    class EmptyHolder(view: View) : Holder(view) {
+        val textView: TextView = view.findViewById(R.id.location_empty_text)
+    }
+
+    override fun getItemViewType(position: Int): Int = when (rows[position]) {
+        is LocationsLogic.Row.Server -> VIEW_SERVER
+        is LocationsLogic.Row.Header -> VIEW_HEADER
+        is LocationsLogic.Row.CountryHeader -> VIEW_COUNTRY
+        is LocationsLogic.Row.Empty -> VIEW_EMPTY
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val inflater = LayoutInflater.from(parent.context)
+        return when (viewType) {
+            VIEW_HEADER -> HeaderHolder(
+                inflater.inflate(R.layout.item_location_header, parent, false),
+            )
+            VIEW_COUNTRY -> CountryHolder(
+                inflater.inflate(R.layout.item_location_country, parent, false),
+            ).also { holder ->
+                // One listener per holder, installed once; reads
+                // current row state at click time.
+                holder.bodyLayout.setOnClickListener {
+                    val row = rows.getOrNull(holder.bindingAdapterPosition)
+                        as? LocationsLogic.Row.CountryHeader
+                        ?: return@setOnClickListener
+                    toggleCountry(row.country)
+                }
+            }
+            VIEW_EMPTY -> EmptyHolder(
+                inflater.inflate(R.layout.item_location_empty, parent, false),
+            )
+            else -> {
+                val layout = if (AppState.isDarkMode) {
+                    R.layout.server_item_dark
+                } else {
+                    R.layout.server_item_light
+                }
+                ServerHolder(inflater.inflate(layout, parent, false)).also { holder ->
+                    holder.bodyLayout.setOnClickListener {
+                        if (!clickable) return@setOnClickListener
+                        val row = rows.getOrNull(holder.bindingAdapterPosition)
+                            as? LocationsLogic.Row.Server
+                            ?: return@setOnClickListener
+                        selectConfig(row.index)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun selectConfig(index: Int) {
+        if (index !in configs.indices) return
+        val previous = AppState.selectedPos
+        AppState.selectedConfig = configs[index]
+        AppState.selectedPos = index
+        SettingsStore.selectedPos = index
+        if (previous != index) notifyConfigIndex(previous, PAYLOAD_SELECTION)
+        notifyConfigIndex(index, PAYLOAD_SELECTION)
+    }
+
+    private fun toggleCountry(country: String) {
+        // Recommended groups start collapsed, All groups expanded;
+        // toggling flips whichever set governs the current tab.
+        if (tab == LocationsLogic.Tab.ALL) {
+            if (!collapsedCountries.remove(country)) collapsedCountries.add(country)
+        } else {
+            if (!expandedCountries.remove(country)) expandedCountries.add(country)
+        }
+        refreshRows(configs, clickable)
+    }
+
+    override fun getItemCount(): Int = rows.size
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
-        val config = configs[position]
+        when (val row = rows[position]) {
+            is LocationsLogic.Row.Server ->
+                bindServer(holder as ServerHolder, row.index)
+            is LocationsLogic.Row.Header -> {
+                val header = holder as HeaderHolder
+                header.titleView.text = row.title
+                header.trailingView.text = row.trailing.orEmpty()
+                header.trailingView.visibility =
+                    if (row.trailing.isNullOrEmpty()) View.GONE else View.VISIBLE
+            }
+            is LocationsLogic.Row.CountryHeader -> bindCountry(holder as CountryHolder, row)
+            is LocationsLogic.Row.Empty ->
+                (holder as EmptyHolder).textView.text = row.message
+        }
+    }
+
+    override fun onBindViewHolder(holder: Holder, position: Int, payloads: MutableList<Any>) {
+        if (payloads.isEmpty() || holder !is ServerHolder) {
+            onBindViewHolder(holder, position)
+            return
+        }
+        val row = rows.getOrNull(position) as? LocationsLogic.Row.Server ?: return
+        val config = configs.getOrNull(row.index) ?: return
+        val dark = AppState.isDarkMode
+        if (PAYLOAD_PING in payloads) {
+            holder.protoView.text = if (config.proto.isNotEmpty()) "· " + config.proto else ""
+            bindPing(holder, config, row.index, dark, animate = true)
+            bindAccessibility(holder, config, row.index, dark)
+        }
+        if (PAYLOAD_SELECTION in payloads || PAYLOAD_STATE in payloads) {
+            bindSelection(holder, row.index, dark, animate = PAYLOAD_SELECTION in payloads)
+            bindAccessibility(holder, config, row.index, dark)
+            bindClickable(holder)
+        }
+    }
+
+    private fun bindServer(holder: ServerHolder, configIndex: Int) {
+        val config = configs[configIndex]
         val dark = AppState.isDarkMode
 
         // Name + flag: a complete flag emoji is two regional-indicator
         // code points (four UTF-16 chars), not one surrogate pair.
         // FlagResolver also handles flags after prefixes/whitespace and
         // falls back to a country name/code in the server name.
-        // Cached per name: resolve() scans the name and, on the
-        // fallback path, matches against every country — per bind.
-        val resolvedFlag = flagCache.get(config.name)
-            ?: FlagResolver.resolve(config.name, AppState.countries)
-                .also { flagCache.put(config.name, it) }
+        val resolvedFlag = resolvedFlag(config)
         val flagRes = resolvedFlag.country?.resource ?: R.drawable.unknown_country
         if (holder.flagView.tag != flagRes) {
             holder.flagView.tag = flagRes
             holder.flagView.setImageResource(flagRes)
+            // Matrix depends only on flag + fixed view size; setting
+            // it on every bind invalidates the ImageView each time.
+            applyFlagMatrix(holder.flagView)
         }
-        applyFlagMatrix(holder.flagView)
         holder.nameView.text = resolvedFlag.displayName
 
         holder.protoView.text = if (config.proto.isNotEmpty()) "· " + config.proto else ""
         bindBrand(holder, config)
-        bindPing(holder, config, dark, animate = false)
-        bindSelection(holder, position, dark, animate = false)
-        bindAccessibility(holder, config, position, dark)
+        bindPing(holder, config, configIndex, dark, animate = false)
+        bindSelection(holder, configIndex, dark, animate = false)
+        bindAccessibility(holder, config, configIndex, dark)
         bindClickable(holder)
     }
 
-    override fun onBindViewHolder(holder: Holder, position: Int, payloads: MutableList<Any>) {
-        if (payloads.isEmpty()) {
-            onBindViewHolder(holder, position)
-            return
+    private fun bindCountry(holder: CountryHolder, row: LocationsLogic.Row.CountryHeader) {
+        val flagConfig = configs.getOrNull(row.flagIndex)
+        val flagRes = flagConfig?.let { resolvedFlag(it).country?.resource }
+            ?: R.drawable.unknown_country
+        if (holder.flagView.tag != flagRes) {
+            holder.flagView.tag = flagRes
+            holder.flagView.setImageResource(flagRes)
+            applyFlagMatrix(holder.flagView)
         }
-        val config = configs[position]
-        val dark = AppState.isDarkMode
-        if (PAYLOAD_PING in payloads) {
-            holder.protoView.text = if (config.proto.isNotEmpty()) "· " + config.proto else ""
-            bindPing(holder, config, dark, animate = true)
-            bindAccessibility(holder, config, position, dark)
-        }
-        if (PAYLOAD_SELECTION in payloads || PAYLOAD_STATE in payloads) {
-            bindSelection(holder, position, dark, animate = PAYLOAD_SELECTION in payloads)
-            bindAccessibility(holder, config, position, dark)
-            bindClickable(holder)
-        }
+        holder.nameView.text = row.country
+        holder.countView.text =
+            if (row.count == 1) "1 location" else "${row.count} locations"
+        // Chevron points down when expanded; mirror in RTL.
+        val rtl = holder.itemView.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        holder.chevronView.rotation = if (row.expanded) 90f else 0f
+        holder.chevronView.scaleX = if (rtl) -1f else 1f
+        holder.bodyLayout.contentDescription =
+            "${row.country}, ${holder.countView.text}, " +
+                if (row.expanded) "expanded" else "collapsed"
+        holder.itemView.alpha = if (clickable) 1.0f else 0.8f
     }
+
+    private fun resolvedFlag(config: ServerConfig): FlagResolver.Result =
+        flagCache.get(config.name)
+            ?: FlagResolver.resolve(config.name, AppState.countries)
+                .also { flagCache.put(config.name, it) }
 
     // Flag assets are circular-cropped; zoom by sqrt(2) so the circle
     // circumscribes the square frame, then the rounded-corner outline
@@ -203,11 +435,17 @@ class ConfigAdapter(
 
     // Brand/datacenter subtitle under the name (icon + label), cached
     // per config identity; hidden when the provider is unknown.
-    private fun bindBrand(holder: Holder, config: ServerConfig) {
-        val key = config.name + "\u0000" + config.outbounds.hashCode()
-        val brand = if (brandCache.containsKey(key)) brandCache[key]
+    private fun brandFor(config: ServerConfig): BrandResolver.Brand? {
+        // Int key: string concat + hashing the outbound text on
+        // every bind is scroll-path waste.
+        val key = config.name.hashCode() * 31 + config.outbounds.hashCode()
+        return if (brandCache.containsKey(key)) brandCache[key]
             else BrandResolver.resolve(config.name, config.outbounds)
                 .also { brandCache[key] = it }
+    }
+
+    private fun bindBrand(holder: ServerHolder, config: ServerConfig) {
+        val brand = brandFor(config)
         if (brand == null) {
             holder.brandRow.visibility = View.GONE
             holder.groupView.text = ""
@@ -252,29 +490,36 @@ class ConfigAdapter(
     private fun token(id: Int): Int =
         tokenCache.getOrPut(id) { ContextCompat.getColor(context, id) }
 
-    private fun bindPing(holder: Holder, config: ServerConfig, dark: Boolean, animate: Boolean) {
+    private fun bindPing(
+        holder: ServerHolder,
+        config: ServerConfig,
+        configIndex: Int,
+        dark: Boolean,
+        animate: Boolean,
+    ) {
         // Three distinct states: measured (>0), not measured yet (0 —
         // e.g. a config that just arrived via subscription update), and
         // probe failed (<0). The original rendered 0 and -1 identically
         // as "ping: -1ms", so every freshly updated list looked broken.
+        val selected = configIndex == AppState.selectedPos
         val (color, text) = when {
             config.pingVal > 0 ->
                 (when {
-                    dark && holder.bindingAdapterPosition == AppState.selectedPos -> token(R.color.ping_good_selected_dark)
+                    dark && selected -> token(R.color.ping_good_selected_dark)
                     dark -> token(R.color.ping_good_dark)
                     else -> token(R.color.ping_good_light)
                 }) to
                     if (config.pingVal > 999) "ping: 999+ms" else "ping: ${config.pingVal}ms"
             config.pingVal < 0 ->
                 (when {
-                    dark && holder.bindingAdapterPosition == AppState.selectedPos -> token(R.color.ping_bad_selected_dark)
+                    dark && selected -> token(R.color.ping_bad_selected_dark)
                     dark -> token(R.color.ping_bad_dark)
                     else -> token(R.color.ping_bad_light)
                 }) to
                     "ping: failed"
             else ->
                 (when {
-                    dark && holder.bindingAdapterPosition == AppState.selectedPos -> token(R.color.ping_neutral_selected_dark)
+                    dark && selected -> token(R.color.ping_neutral_selected_dark)
                     dark -> token(R.color.ping_neutral_dark)
                     else -> token(R.color.ping_neutral_light)
                 }) to
@@ -286,6 +531,24 @@ class ConfigAdapter(
             holder.pingView.tag = tint
             holder.pingView.backgroundTintList = tintList(tint)
         }
+        // Quality label + signal bars (Excellent/Good/Fair/…).
+        val quality = LocationsLogic.qualityFor(config.pingVal)
+        holder.qualityView.text = quality.label
+        holder.qualityView.setTextColor(color)
+        val signalRes = when (quality.bars) {
+            4 -> R.drawable.ic_signal_4
+            3 -> R.drawable.ic_signal_3
+            2 -> R.drawable.ic_signal_2
+            1 -> R.drawable.ic_signal_1
+            else -> R.drawable.ic_signal_0
+        }
+        if (holder.signalView.tag != signalRes) {
+            holder.signalView.tag = signalRes
+            holder.signalView.setImageResource(signalRes)
+        }
+        if (holder.signalView.imageTintList?.defaultColor != color) {
+            holder.signalView.imageTintList = tintList(color)
+        }
         if (animate) {
             with(Motion) { holder.pingView.setTextAnimated(text) }
         } else {
@@ -295,11 +558,11 @@ class ConfigAdapter(
         }
     }
 
-    private fun bindSelection(holder: Holder, position: Int, dark: Boolean, animate: Boolean) {
-        // Express list selection: flat tint on the whole row,
-        // no outline stroke (the divider stays inset under the text).
+    private fun bindSelection(holder: ServerHolder, configIndex: Int, dark: Boolean, animate: Boolean) {
+        // Flat tint on the whole row, no outline stroke (the divider
+        // stays inset under the text); no selection checkmark.
         val card = holder.itemView as? com.google.android.material.card.MaterialCardView
-        if (position == AppState.selectedPos) {
+        if (configIndex == AppState.selectedPos) {
             card?.setCardBackgroundColor(
                 cachedColor(if (dark) R.color.selectedConfBgDark else R.color.selectedConfBgLight)
             )
@@ -321,9 +584,14 @@ class ConfigAdapter(
     // TalkBack: one clear label per row (name, protocol, ping, selected
     // state) instead of fragmented child announcements; secondary text
     // colors are raised on the selected tint where the palette's
-    // onSurfaceVariant falls below WCAG AA (light 4.02:1, dark 2.51:1).
-    private fun bindAccessibility(holder: Holder, config: ServerConfig, position: Int, dark: Boolean) {
-        val selected = position == AppState.selectedPos
+    // onSurfaceVariant falls below WCAG AA.
+    private fun bindAccessibility(
+        holder: ServerHolder,
+        config: ServerConfig,
+        configIndex: Int,
+        dark: Boolean,
+    ) {
+        val selected = configIndex == AppState.selectedPos
         holder.bodyLayout.isSelected = selected
         val ping = when {
             config.pingVal > 0 -> "ping ${config.pingVal} milliseconds"
@@ -341,10 +609,10 @@ class ConfigAdapter(
             holder.bodyLayout.contentDescription = description
         }
         val secondary = when {
-            selected && dark -> token(R.color.row_secondary_selected_dark) // on selected bg
-            selected -> token(R.color.row_secondary_selected_light) // on selected bg
-            dark -> token(R.color.row_secondary_dark) // on dark surface
-            else -> token(R.color.row_secondary_light) // on white
+            selected && dark -> token(R.color.row_secondary_selected_dark)
+            selected -> token(R.color.row_secondary_selected_light)
+            dark -> token(R.color.row_secondary_dark)
+            else -> token(R.color.row_secondary_light)
         }
         holder.protoView.setTextColor(secondary)
         holder.groupView.setTextColor(secondary)
@@ -353,7 +621,7 @@ class ConfigAdapter(
         }
     }
 
-    private fun bindClickable(holder: Holder) {
+    private fun bindClickable(holder: ServerHolder) {
         // Listener is installed once in onCreateViewHolder and
         // checks [clickable] at click time; bind only sets alpha.
         holder.itemView.alpha = if (clickable) 1.0f else 0.8f
@@ -365,8 +633,10 @@ class ConfigAdapter(
         holder.itemView.alpha = 1f
         holder.itemView.scaleX = 1f
         holder.itemView.scaleY = 1f
-        holder.pingView.animate().cancel()
-        holder.pingView.alpha = 1f
+        if (holder is ServerHolder) {
+            holder.pingView.animate().cancel()
+            holder.pingView.alpha = 1f
+        }
         super.onViewRecycled(holder)
     }
 
@@ -375,12 +645,24 @@ class ConfigAdapter(
     private val colorCache = HashMap<Int, Int>()
     private fun cachedColor(res: Int): Int =
         colorCache.getOrPut(res) { ContextCompat.getColor(context, res) }
+
+    // ColorStateList.valueOf allocates per call; the palette here
+    // is a handful of colours, so cache by colour value.
+    private val tintCache = HashMap<Int, ColorStateList>()
+    private fun tintList(color: Int): ColorStateList =
+        tintCache.getOrPut(color) { ColorStateList.valueOf(color) }
     private val flagMatrix = Matrix()
 
     companion object {
         private val flagCache =
             android.util.LruCache<String, FlagResolver.Result>(256)
-        private val brandCache = HashMap<String, BrandResolver.Brand?>()
+        private val brandCache = HashMap<Int, BrandResolver.Brand?>()
+        private const val SECTION_FLAT = "flat"
+        // View type 0 stays the server row (QA binds it directly).
+        const val VIEW_SERVER = 0
+        const val VIEW_HEADER = 1
+        const val VIEW_COUNTRY = 2
+        const val VIEW_EMPTY = 3
         const val PAYLOAD_PING = "payload_ping"
         const val PAYLOAD_SELECTION = "payload_selection"
         const val PAYLOAD_STATE = "payload_state"

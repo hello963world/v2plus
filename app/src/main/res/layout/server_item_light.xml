@@ -99,6 +99,31 @@
                     android:ellipsize="end"
                     android:textAppearance="@style/TextAppearance.V2PLUS.Caption"
                     android:textColor="?attr/colorOnSurfaceVariant" />
+                <!-- Ping quality (Excellent/Good/Fair) + signal bars,
+                     ExpressVPN locations style. -->
+                <LinearLayout
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical|end"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_4">
+                    <TextView
+                        android:id="@+id/config_quality"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="end"
+                        android:text=""
+                        android:maxLines="1"
+                        android:textAppearance="@style/TextAppearance.V2PLUS.Ping" />
+                    <ImageView
+                        android:id="@+id/config_signal"
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_marginStart="@dimen/space_4"
+                        android:src="@drawable/ic_signal_0"
+                        android:contentDescription="@null"
+                        android:importantForAccessibility="no" />
+                </LinearLayout>
                 <TextView
                     android:id="@+id/config_ping"
                     android:layout_width="wrap_content"
