@@ -1,14 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- V2PLUS V emblem, minimal flat mark with generous padding. -->
+<!-- V2PLUS launcher foreground: geometric white V with a superscript plus
+     (the "PLUS" of V2PLUS). Round caps/joins match the Lucide icon system.
+     Mark bounds x 26..82.8, y 34.5..73.5 on the 108dp adaptive canvas:
+     centred optically and inside the 66dp safe-zone circle, so circle,
+     squircle and rounded-square masks never clip it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- V -->
     <path
-        android:pathData="M34,34 L54,76 L74,34 L64,34 L54,56 L44,34 Z"
-        android:fillColor="#FFFFFFFF" />
+        android:pathData="M30.5,39 L43.5,69 L56.5,39"
+        android:strokeWidth="9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="43.5"
+                android:startY="34"
+                android:endX="43.5"
+                android:endY="74">
+                <item android:offset="0" android:color="#FFFFFF" />
+                <item android:offset="1" android:color="#DCEFFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Plus, top aligned with the V terminals. -->
     <path
-        android:pathData="M54,82 a3.2,3.2 0 1,0 0.01,0"
-        android:fillColor="#FFFFFFFF" />
+        android:pathData="M65,46 H80"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M72.5,38.5 V53.5"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round" />
 </vector>
