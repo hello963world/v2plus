@@ -56,7 +56,15 @@ object SubscriptionFlows {
      * about to be replaced (fresh configs, pingVal 0, shown as -1).
      */
     private val updateInFlight = AtomicBoolean(false)
-    private val pingInFlight = AtomicBoolean(false)
+
+    /**
+     * Ping-all coalescing/debounce (see PingGate): one run in flight,
+     * automatic triggers at most one start per 10 s, explicit toolbar
+     * taps always run. Without this, runs whose probes all fail
+     * instantly finish in ~200 ms and every re-trigger starts a new
+     * run (device log: 8 ping-all starts in 11 s).
+     */
+    private val pingGate = com.hamkar.v2plus.core.PingGate()
 
     /** Bounded probe pool of the current ping-all, shut down on update. */
     @Volatile
@@ -299,11 +307,28 @@ object SubscriptionFlows {
 
     // -- latency test for the whole list (ui.e mode 0) ---------------------------
 
-    fun pingAll() {
+    /**
+     * @param explicit true only for a direct user tap on the ping button:
+     * bypasses the debounce interval (still coalesces into an in-flight
+     * run). Automatic triggers (update/resume/hash-check paths) pass
+     * false and are debounced to one run start per 10 s.
+     */
+    fun pingAll(explicit: Boolean = false) {
         val host = host ?: return
         if (AppState.isUpdating) return
-        if (!pingInFlight.compareAndSet(false, true)) return
-        AppLog.i("Ping", "ping-all started (configs=${AppState.configs.size})")
+        when (pingGate.tryAcquire(android.os.SystemClock.elapsedRealtime(), explicit)) {
+            com.hamkar.v2plus.core.PingGate.Decision.COALESCE_IN_FLIGHT -> {
+                AppLog.d("Ping", "ping-all coalesced into in-flight run")
+                return
+            }
+            com.hamkar.v2plus.core.PingGate.Decision.DEBOUNCE -> {
+                AppLog.d("Ping", "ping-all debounced (min interval not elapsed)")
+                return
+            }
+            com.hamkar.v2plus.core.PingGate.Decision.RUN -> Unit
+        }
+        val runStartMs = android.os.SystemClock.elapsedRealtime()
+        AppLog.i("Ping", "ping-all started (configs=${AppState.configs.size} explicit=$explicit)")
         AppState.isPinging = true
         runOnUi {
             host.lockOrientation()
@@ -323,6 +348,8 @@ object SubscriptionFlows {
             // very long subscription lists (hundreds/thousands of rows).
             val executor = Executors.newFixedThreadPool(MAX_PARALLEL_PROBES)
             pingExecutor = executor
+            val measured = java.util.concurrent.atomic.AtomicInteger(0)
+            val failed = java.util.concurrent.atomic.AtomicInteger(0)
             try {
                 val targets = configs.withIndex()
                     .filter { it.value.name != MainApplication.AUTO_CONNECT_NAME }
@@ -339,6 +366,16 @@ object SubscriptionFlows {
                         executor.execute {
                         try {
                             val result = CoreBridge.analyze(config.outbounds)
+                            if (result.delay > 0) {
+                                measured.incrementAndGet()
+                                AppLog.d("Ping", "probe ok: ${config.name} delay=${result.delay}ms")
+                            } else {
+                                failed.incrementAndGet()
+                                AppLog.d(
+                                    "Ping",
+                                    "probe failed: ${config.name} core=${result.core} delay=${result.delay}"
+                                )
+                            }
                             if (stillCurrent()) {
                                 config.proto = formatProto(result, tileStyle = false)
                                 // delay <= 0 from the core means the probe
@@ -349,6 +386,8 @@ object SubscriptionFlows {
                                 runOnUi { host.notifyConfigChanged(index) }
                             }
                         } catch (e: Exception) {
+                            failed.incrementAndGet()
+                            AppLog.d("Ping", "probe error: ${config.name}: ${e.message}")
                             if (stillCurrent()) {
                                 config.proto = ""
                                 config.pingVal = -1L
@@ -394,7 +433,19 @@ object SubscriptionFlows {
                 executor.shutdownNow()
                 if (pingExecutor === executor) pingExecutor = null
                 AppState.isPinging = false
-                pingInFlight.set(false)
+                pingGate.finish()
+                val durationMs = android.os.SystemClock.elapsedRealtime() - runStartMs
+                AppLog.i(
+                    "Ping",
+                    "ping-all finished: measured=${measured.get()} failed=${failed.get()} " +
+                        "duration=${durationMs}ms superseded=${!stillCurrent()}"
+                )
+                if (stillCurrent() && measured.get() + failed.get() > 0) {
+                    toast(
+                        "Ping finished: ${measured.get()}/${measured.get() + failed.get()} reachable",
+                        long = false,
+                    )
+                }
                 runOnUi {
                     host.showProgressOverlay(false, autoConnectStyle = true)
                     if (!AppState.isConnected && !AppState.isAutoConnecting && !AppState.isConnecting) {

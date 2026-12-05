@@ -334,7 +334,7 @@ class MainActivity : AppCompatActivity(),
                     AppState.isConnected -> toastLong("Please turn off the VPN")
                     AppState.isUpdating || AppState.isPinging -> toastLong("Please wait...")
                     !isOnline() -> toastLong("Please check your internet connection")
-                    else -> SubscriptionFlows.pingAll()
+                    else -> SubscriptionFlows.pingAll(explicit = true)
                 }
                 return true
             }

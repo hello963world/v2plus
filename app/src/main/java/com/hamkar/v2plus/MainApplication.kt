@@ -40,10 +40,23 @@ class MainApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Startup timing (device log showed a 5.4 s gap from onCreate to
+        // the first subscription update, with no per-step visibility):
+        // each step is timed and a summary line is logged at the end.
+        val startupStart = android.os.SystemClock.elapsedRealtime()
+        val timings = LinkedHashMap<String, Long>()
+        fun <T> timed(name: String, block: () -> T): T {
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            val result = block()
+            timings[name] = android.os.SystemClock.elapsedRealtime() - t0
+            return result
+        }
         val appCtx = applicationContext
         AppState.appCtx = appCtx
-        AppLog.init(appCtx)
-        CrashLog.install(appCtx)
+        timed("logInit") {
+            AppLog.init(appCtx)
+            CrashLog.install(appCtx)
+        }
         AppLog.i("App", "MainApplication.onCreate start")
 
         // 1 + 2: assets dir and the Go environment.
@@ -52,17 +65,21 @@ class MainApplication : Application() {
             "android_id".toByteArray(StandardCharsets.UTF_8).copyOf(32),
             Base64.URL_SAFE or Base64.NO_PADDING,
         )
-        AppState.coreAvailable = try {
-            Libv2ray.initV2Env(assetsPath, key, assetsPath)
-            true
-        } catch (t: Throwable) {
-            Log.e(TAG, "Go core failed to initialize", t)
-            CrashLog.record("Libv2ray.initV2Env failed", t)
-            false
+        // Kept synchronous: coreAvailable must be settled before any
+        // connect/ping path can run. Timed so its cost is visible.
+        AppState.coreAvailable = timed("initV2Env") {
+            try {
+                Libv2ray.initV2Env(assetsPath, key, assetsPath)
+                true
+            } catch (t: Throwable) {
+                Log.e(TAG, "Go core failed to initialize", t)
+                CrashLog.record("Libv2ray.initV2Env failed", t)
+                false
+            }
         }
 
         // 3: MMKV.
-        SettingsStore.initialize(appCtx)
+        timed("mmkv") { SettingsStore.initialize(appCtx) }
 
         // 4: first-run seeds.
         if (!SettingsStore.isFirstTimeDone) {
@@ -115,32 +132,60 @@ class MainApplication : Application() {
         SettingsStore.vpnMode // read for parity; the value is unused
         AppState.proxyAddr = SettingsStore.proxyAddr
 
-        // 8: launcher apps with their stored per-app modes.
-        rebuildInstalledApps()
-
-        // Configs + selection.
-        val storedConfigs = try {
-            SettingsStore.configs
+        // 8: per-app modes. Hydrate synchronously from the store (one
+        // MMKV read) so an immediate connect still applies per-app
+        // rules; the expensive launcher-app query + label loading +
+        // re-persist moves to a background thread below.
+        AppState.blockedApps = try {
+            SettingsStore.blockedApps
         } catch (e: Exception) {
             null
+        } ?: arrayListOf()
+
+        // Configs + selection.
+        timed("configs") {
+            val storedConfigs = try {
+                SettingsStore.configs
+            } catch (e: Exception) {
+                null
+            }
+            AppState.configs = storedConfigs ?: arrayListOf(ServerConfig(AUTO_CONNECT_NAME, "[]"))
+            if (AppState.configs.isEmpty()) {
+                AppState.configs = arrayListOf(ServerConfig(AUTO_CONNECT_NAME, "[]"))
+            }
+            // Derive the selected config from the persisted position,
+            // clamping a stale index so the highlighted row and the
+            // connect target can never diverge on fresh open.
+            SelectionRestore.restoreSelection()
         }
-        AppState.configs = storedConfigs ?: arrayListOf(ServerConfig(AUTO_CONNECT_NAME, "[]"))
-        if (AppState.configs.isEmpty()) {
-            AppState.configs = arrayListOf(ServerConfig(AUTO_CONNECT_NAME, "[]"))
-        }
-        // Derive the selected config from the persisted position,
-        // clamping a stale index so the highlighted row and the
-        // connect target can never diverge on fresh open.
-        SelectionRestore.restoreSelection()
 
         // 9: country map.
-        AppState.countries = buildCountries()
+        timed("countries") { AppState.countries = buildCountries() }
 
-        // 10: copy the rule-set assets.
-        copyRuleSetAssets(assetsPath)
+        // Non-essential work off the critical path: launcher-app
+        // rebuild (PackageManager query + loadLabel per app), rule-set
+        // asset copy (skipped when already present at the same size),
+        // stale-database cleanup. None of these gate first frame,
+        // coreAvailable, or the config list; per-app modes are already
+        // hydrated above and the .srs files persist across launches.
+        Thread({
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            rebuildInstalledApps()
+            copyRuleSetAssets(assetsPath)
+            deleteStaleDatabases()
+            AppLog.i(
+                "App",
+                "startup background init done in " +
+                    "${android.os.SystemClock.elapsedRealtime() - t0}ms " +
+                    "(apps=${AppState.blockedApps.size})"
+            )
+        }, "v2plus-startup-bg").start()
 
-        // 11: delete stale databases.
-        deleteStaleDatabases()
+        AppLog.i(
+            "App",
+            "startup timing: total=${android.os.SystemClock.elapsedRealtime() - startupStart}ms " +
+                timings.entries.joinToString(" ") { "${it.key}=${it.value}ms" }
+        )
     }
 
     private fun resolveAssetsDir(): String {
@@ -272,6 +317,15 @@ class MainApplication : Application() {
         val targetDir = File(assetsPath)
         for (name in RULE_SET_ASSETS.split(",")) {
             try {
+                // Skip the copy when the file from a previous launch is
+                // already there at the asset's size (the common case).
+                val target = File(targetDir, name)
+                val assetSize = try {
+                    assets.openFd(name).use { it.length }
+                } catch (e: Exception) {
+                    -1L
+                }
+                if (assetSize > 0 && target.isFile && target.length() == assetSize) continue
                 assets.open(name).use { input ->
                     File(targetDir, name).outputStream().use { output ->
                         val buffer = ByteArray(1024)
