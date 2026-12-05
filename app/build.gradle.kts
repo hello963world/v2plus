@@ -85,7 +85,20 @@ android {
             if (releaseKeystoreOk) {
                 signingConfig = signingConfigs.getByName("release")
             }
-            isMinifyEnabled = false
+            // R8 minification + resource shrinking. The dex was
+            // 33 MB raw / ~10.2 MB in the APK (mostly CameraX +
+            // Guava + media3 transitives); R8 cuts it to a single
+            // ~4.3 MB dex (~1.8 MB compressed). Keep rules in
+            // proguard-rules.pro cover the gomobile JNI bindings,
+            // Java-serialization/Gson models, MMKV and manifest
+            // components; flag/Lucide drawables are referenced via
+            // R constants (no getIdentifier), so shrinking is safe.
+            // The manual sandbox pipeline must run script/r8-dex.py
+            // instead of D8 to match. Device-test connect /
+            // subscription / QR / per-app / updater flows on the
+            // first minified release (checklist in proguard-rules.pro).
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

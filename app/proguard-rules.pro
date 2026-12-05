@@ -1,24 +1,36 @@
-# Rebuilt from a clean-room rewrite; the original shipped with R8 minification.
+# R8 keep rules for V2PLUS release builds.
 #
-# Release minification is still OFF (isMinifyEnabled = false): the dex is
-# 33 MB raw / 10.2 MB in the APK, mostly CameraX + Guava + media3 pulled in
-# transitively, so R8 is the biggest remaining size win after per-ABI
-# splits. Measured 2026-12-05 with these rules + manifest keeps + AAR
-# consumer rules on the real inputs: R8 output is a single 4,263,944-byte
-# dex (~1.79 MB compressed), saving ~8.45 MB in the APK. These keep rules
-# are prepared so enabling it is a one-line change
-# (isMinifyEnabled = true + isShrinkResources = true, and D8 -> R8 in the
-# manual sandbox pipeline), but it must only ship after an on-device test
-# of connect/subscription/QR/per-app flows, because several layers below
-# are reached reflectively or from native code.
+# Minification + resource shrinking are ON (isMinifyEnabled /
+# isShrinkResources in app/build.gradle.kts; the manual sandbox pipeline
+# runs the same rules through script/r8-dex.py instead of D8).
+# Connect on the new core is device-confirmed (v1.2.3, Redmi Note 14),
+# which was the gate for enabling this. Still device-test the flows in
+# the checklist at the bottom after the first minified release.
 #
-# Keep the gomobile bindings and the Java-serialization model classes intact.
+# Why each rule exists (audited 2026-12-05 against reflection /
+# serialization / native / layout references in app/src):
+#  - No Class.forName / java.lang.reflect use in app code.
+#  - Java Serialization models live in com.hamkar.v2plus.types.**
+#    (ServerConfig, WarpConfig, InstalledAppSerialized) with exact
+#    serialVersionUIDs; stored MMKV blobs must stay readable.
+#  - Gson models (CountryConf/OutboundEntry, @SerializedName) are in
+#    the same types package; parsing is reflective by field name.
+#  - gomobile bindings (io.nekohasekai.libbox/libv2ray, go.*) are
+#    called from native libv2ray.so via JNI by exact name.
+#  - MMKV has a native bridge; FABProgressCircle is referenced from
+#    layouts by fully-qualified name.
+#  - Flag drawables (region_icon_*) and Lucide icons are referenced
+#    via R.drawable constants / layouts / menus, never by
+#    getIdentifier name lookup, so resource shrinking is safe.
+
+# --- gomobile bindings (JNI by exact name from libv2ray.so) ---
 -keep class io.nekohasekai.** { *; }
 -keep class go.** { *; }
+
+# --- App models: Java Serialization + Gson, exact names/fields ---
 -keep class com.hamkar.v2plus.types.** { *; }
 
-# Java Serialization (MMKV-stored models use exact field names +
-# serialVersionUID; renaming breaks stored data across updates).
+# Java Serialization generally (stored blobs across updates).
 -keep class * implements java.io.Serializable { *; }
 -keepclassmembers class * implements java.io.Serializable {
     static final long serialVersionUID;
@@ -30,13 +42,62 @@
     java.lang.Object readResolve();
 }
 
-# Gson models are parsed reflectively by field name.
+# --- Gson (reflective field access) ---
 -keep class com.google.gson.** { *; }
 -keepattributes Signature,InnerClasses,EnclosingMethod
 -keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations
 -keepattributes AnnotationDefault
+-keepclassmembers,allowobfuscation class * {
+    @com.google.gson.annotations.SerializedName <fields>;
+}
 
-# MMKV native bridge and the vendored FABProgressCircle view
-# (referenced from layouts by fully-qualified name).
+# --- Native bridges / layout-referenced custom view ---
 -keep class com.tencent.mmkv.** { *; }
 -keep class com.github.jorgecastilloprz.** { *; }
+
+# --- Manifest components + providers ---
+# AGP generates these keeps from the manifest automatically; they are
+# spelled out so the manual pipeline (script/r8-dex.py, no AGP) is
+# safe with this file alone. Keep this list in sync with
+# AndroidManifest.xml (app components) — library components such as
+# FileProvider / InitializationProvider / ProfileInstallReceiver /
+# CameraX MetadataHolderService come from merged library manifests.
+-keep class com.hamkar.v2plus.MainApplication { *; }
+-keep class com.hamkar.v2plus.ui.MainActivity { *; }
+-keep class com.hamkar.v2plus.ui.SettingsActivity { *; }
+-keep class com.hamkar.v2plus.ui.EditTokenActivity { *; }
+-keep class com.hamkar.v2plus.ui.QrCodeActivity { *; }
+-keep class com.hamkar.v2plus.ui.PerAppTunnelingActivity { *; }
+-keep class com.hamkar.v2plus.ui.LogActivity { *; }
+-keep class com.hamkar.v2plus.bg.VPNService { *; }
+-keep class com.hamkar.v2plus.bg.QSTileService { *; }
+-keep class com.hamkar.v2plus.bg.UpgradeReceiver { *; }
+-keep class androidx.core.content.FileProvider { *; }
+-keep class androidx.startup.InitializationProvider { *; }
+-keep class androidx.profileinstaller.ProfileInstallReceiver { *; }
+-keep class androidx.camera.core.impl.MetadataHolderService { *; }
+
+# --- Enums (values()/valueOf() may be reached reflectively) ---
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
+# Optional compile-only classes of androidx.window (foldable OEM
+# extensions, provided by the framework/OEM at runtime and accessed
+# behind guards); R8 otherwise fails the build on the missing classes.
+-dontwarn androidx.window.extensions.**
+-dontwarn androidx.window.sidecar.**
+
+# Kotlin metadata / coroutines: consumer rules from the AARs cover
+# these in both Gradle and the manual pipeline; keep the attributes
+# R8 needs to honor them, plus line numbers for readable crash logs.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+
+# Device-test checklist for the first minified release:
+# connect (sing-box / xray / Warp), subscription update + ping,
+# Auto Connect, kill-switch drop/reconnect, per-app tunneling,
+# QR import (camera + gallery), clipboard/deep-link import,
+# notification Disconnect/Stop, QS tile, in-app updater install,
+# Logs copy report, stored servers/settings survive the update.

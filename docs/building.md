@@ -19,6 +19,16 @@ The Go core ships prebuilt as `app/libs/libv2ray.aar` (with the native
 libraries under `app/src/main/jniLibs/`), so building the app does not
 require a Go toolchain.
 
+Release builds are minified with R8 and resource-shrunk
+(`isMinifyEnabled` / `isShrinkResources` in `app/build.gradle.kts`;
+keep rules in `app/proguard-rules.pro` cover the gomobile JNI
+bindings, Java-serialization/Gson models, MMKV and manifest
+components). Keep the `mapping.txt` from every release build —
+crash logs are only readable with it. The manual sandbox pipeline
+(aapt2 → kotlinc → dex → zipalign → apksigner, used where Gradle
+cannot run) must use `script/r8-dex.py` for its dex step instead of
+D8 so it produces the same minified dex with the same rules.
+
 Release builds are signed with the owner's keystore, which is not in
 this repository. Without it, use `assembleDebug`, or point the signing
 config in `app/build.gradle.kts` at your own key. Note that an APK
