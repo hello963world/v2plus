@@ -747,7 +747,7 @@ class MainActivity : AppCompatActivity(),
                 background = rounded(cardColor, 0)
                 setPadding(dp(16), dp(10), dp(16), dp(10))
                 layoutParams = android.widget.LinearLayout.LayoutParams(
-                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(72),
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(68),
                 )
             }
             row.addView(View(this).apply {

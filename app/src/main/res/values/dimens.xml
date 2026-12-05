@@ -86,8 +86,16 @@
     <dimen name="switch_track_width">36dp</dimen>
 
     <!-- Server row -->
-    <dimen name="server_row_min_height">72dp</dimen>
-    <dimen name="server_row_padding_v">10dp</dimen>
+    <dimen name="server_row_min_height">68dp</dimen>
+    <dimen name="server_row_padding_v">8dp</dimen>
+
+    <!-- VPN Locations (ExpressVPN reference geometry) -->
+    <dimen name="locations_search_height">44dp</dimen>
+    <dimen name="locations_segment_height">44dp</dimen>
+    <dimen name="locations_segment_padding">4dp</dimen>
+    <dimen name="locations_section_icon">18dp</dimen>
+    <dimen name="locations_signal_size">16dp</dimen>
+    <dimen name="locations_empty_icon">48dp</dimen>
     <!-- Telegram chat-list geometry: 16dp row padding + 44dp flag +
          12dp gap puts the text column (and divider) at 72dp. -->
     <dimen name="list_divider_inset">72dp</dimen>

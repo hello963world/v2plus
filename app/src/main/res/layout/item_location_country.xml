@@ -53,6 +53,7 @@
         android:layout_width="@dimen/icon_size"
         android:layout_height="@dimen/icon_size"
         android:src="@drawable/ic_chevron_right"
+        android:tint="?attr/colorOnSurfaceVariant"
         android:contentDescription="@null"
         android:importantForAccessibility="no" />
 </LinearLayout>

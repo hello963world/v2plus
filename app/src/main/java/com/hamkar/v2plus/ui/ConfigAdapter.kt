@@ -241,8 +241,10 @@ class ConfigAdapter(
     }
 
     class HeaderHolder(view: View) : Holder(view) {
+        val iconView: ImageView = view.findViewById(R.id.location_header_icon)
         val titleView: TextView = view.findViewById(R.id.location_header_title)
         val trailingView: TextView = view.findViewById(R.id.location_header_trailing)
+        val chevronView: ImageView = view.findViewById(R.id.location_header_chevron)
     }
 
     class CountryHolder(view: View) : Holder(view) {
@@ -334,9 +336,20 @@ class ConfigAdapter(
             is LocationsLogic.Row.Header -> {
                 val header = holder as HeaderHolder
                 header.titleView.text = row.title
+                header.iconView.setImageResource(
+                    when {
+                        row.title.startsWith("Fastest") -> R.drawable.ic_zap
+                        row.title.startsWith("Recent") -> R.drawable.ic_history
+                        row.title.startsWith("Most Popular") -> R.drawable.ic_thumbs_up
+                        row.title.startsWith("Search") -> R.drawable.ic_search
+                        else -> R.drawable.ic_globe
+                    },
+                )
                 header.trailingView.text = row.trailing.orEmpty()
-                header.trailingView.visibility =
+                val trailingVisibility =
                     if (row.trailing.isNullOrEmpty()) View.GONE else View.VISIBLE
+                header.trailingView.visibility = trailingVisibility
+                header.chevronView.visibility = trailingVisibility
             }
             is LocationsLogic.Row.CountryHeader -> bindCountry(holder as CountryHolder, row)
             is LocationsLogic.Row.Empty ->

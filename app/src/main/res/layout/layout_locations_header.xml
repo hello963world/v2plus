@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- VPN Locations header (ExpressVPN reference): title, search
-     field, Recommended / All Locations segmented tabs. Ping and
-     subscription-update actions stay in the toolbar. -->
+<!-- VPN Locations header (ExpressVPN reference): centered title,
+     white search pill, Recommended / All Locations segmented pill
+     on a pale track. Ping and subscription-update actions stay in
+     the toolbar. -->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -17,25 +18,34 @@
         android:layout_height="wrap_content"
         android:paddingTop="@dimen/space_16"
         android:paddingBottom="@dimen/space_12"
+        android:gravity="center"
         android:maxLines="1"
+        android:ellipsize="end"
         android:text="@string/locations_title"
         android:textAppearance="@style/TextAppearance.V2PLUS.Title"
+        android:textSize="17sp"
         android:textColor="?attr/colorOnSurface" />
     <com.google.android.material.textfield.TextInputLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         app:boxBackgroundMode="filled"
+        app:boxBackgroundColor="?attr/colorSurfaceContainerLow"
+        app:boxStrokeWidth="0dp"
+        app:boxStrokeWidthFocused="0dp"
         app:boxCornerRadiusTopStart="@dimen/corner_small"
         app:boxCornerRadiusTopEnd="@dimen/corner_small"
         app:boxCornerRadiusBottomStart="@dimen/corner_small"
         app:boxCornerRadiusBottomEnd="@dimen/corner_small"
         app:startIconDrawable="@drawable/ic_search"
+        app:startIconTint="?attr/colorOnSurfaceVariant"
         app:hintEnabled="false">
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/locations_search"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="@dimen/locations_search_height"
+            android:background="@null"
             android:hint="@string/locations_search_hint"
+            android:textColorHint="?attr/colorOnSurfaceVariant"
             android:inputType="text"
             android:maxLines="1"
             android:singleLine="true"
@@ -45,9 +55,11 @@
     <com.google.android.material.button.MaterialButtonToggleGroup
         android:id="@+id/locations_tabs"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="@dimen/locations_segment_height"
         android:layout_marginTop="@dimen/space_12"
-        android:layout_marginBottom="@dimen/space_8"
+        android:layout_marginBottom="@dimen/space_12"
+        android:background="@drawable/bg_segment_track"
+        android:padding="@dimen/locations_segment_padding"
         app:singleSelection="true"
         app:checkedButton="@id/tab_recommended">
         <com.google.android.material.button.MaterialButton
@@ -55,16 +67,28 @@
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="0dp"
             android:layout_weight="1"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
             android:text="@string/locations_recommended"
-            android:textAllCaps="false" />
+            android:textAllCaps="false"
+            android:textColor="@color/locations_segment_text"
+            app:backgroundTint="@color/locations_segment_bg"
+            app:cornerRadius="@dimen/corner_pill"
+            app:strokeWidth="0dp" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/tab_all"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="0dp"
             android:layout_weight="1"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
             android:text="@string/locations_all"
-            android:textAllCaps="false" />
+            android:textAllCaps="false"
+            android:textColor="@color/locations_segment_text"
+            app:backgroundTint="@color/locations_segment_bg"
+            app:cornerRadius="@dimen/corner_pill"
+            app:strokeWidth="0dp" />
     </com.google.android.material.button.MaterialButtonToggleGroup>
 </LinearLayout>

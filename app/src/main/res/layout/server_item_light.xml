@@ -114,11 +114,12 @@
                         android:gravity="end"
                         android:text=""
                         android:maxLines="1"
+                        android:textSize="13sp"
                         android:textAppearance="@style/TextAppearance.V2PLUS.Ping" />
                     <ImageView
                         android:id="@+id/config_signal"
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
+                        android:layout_width="@dimen/locations_signal_size"
+                        android:layout_height="@dimen/locations_signal_size"
                         android:layout_marginStart="@dimen/space_4"
                         android:src="@drawable/ic_signal_0"
                         android:contentDescription="@null"

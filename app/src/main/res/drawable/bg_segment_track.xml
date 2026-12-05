@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Segmented control track (ExpressVPN locations): pale warm
+     pill; the checked segment draws its own white pill on top. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="@dimen/corner_pill" />
+    <solid android:color="?attr/colorSurfaceContainerHigh" />
+</shape>
