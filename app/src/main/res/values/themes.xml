@@ -25,13 +25,13 @@
         <item name="colorOnErrorContainer">#601410</item>
         <item name="colorSurface">#FFFFFF</item>
         <item name="colorOnSurface">#000000</item>
-        <item name="colorSurfaceVariant">#F1F1F1</item>
+        <item name="colorSurfaceVariant">#F0F0F0</item>
         <item name="colorOnSurfaceVariant">#707579</item>
-        <item name="colorOutline">#A8A8A8</item>
+        <item name="colorOutline">#B8B8B8</item>
         <item name="colorOutlineVariant">#E6E6E6</item>
         <item name="colorSurfaceContainerLowest">#FFFFFF</item>
         <item name="colorSurfaceContainerLow">#F7F7F7</item>
-        <item name="colorSurfaceContainer">#F1F1F1</item>
+        <item name="colorSurfaceContainer">#F0F0F0</item>
         <item name="colorSurfaceContainerHigh">#EDEDED</item>
         <item name="colorSurfaceContainerHighest">#E6E6E6</item>
         <item name="drawerBackground">#F2F5F8</item>
@@ -54,7 +54,14 @@
         <item name="shapeAppearanceLargeComponent">@style/Shape.V2PLUS.Large</item>
         <item name="actionOverflowButtonStyle">@style/Widget.V2PLUS.Overflow</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
-        <item name="alertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
+                <item name="alertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
+        <!-- Telegram pressed/ripple: black ~8% on light surfaces. -->
+        <item name="android:colorControlHighlight">#14000000</item>
+        <item name="android:textColorPrimary">#000000</item>
+        <item name="android:textColorSecondary">#707579</item>
+        <item name="android:textColorHint">#999999</item>
+        <item name="materialCardViewStyle">@style/Widget.V2PLUS.Card</item>
+        <item name="chipStyle">@style/Widget.V2PLUS.Chip</item>
         <item name="bottomSheetDialogTheme">@style/ThemeOverlay.V2PLUS.BottomSheet</item>
         <item name="materialButtonStyle">@style/Widget.V2PLUS.Button</item>
         <item name="textInputStyle">@style/Widget.V2PLUS.TextField</item>
@@ -117,7 +124,14 @@
         <item name="shapeAppearanceLargeComponent">@style/Shape.V2PLUS.Large</item>
         <item name="actionOverflowButtonStyle">@style/Widget.V2PLUS.Overflow</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
-        <item name="alertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
+                <item name="alertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
+        <!-- Telegram pressed/ripple: white ~8% on dark surfaces. -->
+        <item name="android:colorControlHighlight">#14FFFFFF</item>
+        <item name="android:textColorPrimary">#FFFFFF</item>
+        <item name="android:textColorSecondary">#7F91A4</item>
+        <item name="android:textColorHint">#708499</item>
+        <item name="materialCardViewStyle">@style/Widget.V2PLUS.Card</item>
+        <item name="chipStyle">@style/Widget.V2PLUS.Chip</item>
         <item name="bottomSheetDialogTheme">@style/ThemeOverlay.V2PLUS.BottomSheet</item>
         <item name="materialButtonStyle">@style/Widget.V2PLUS.Button</item>
         <item name="textInputStyle">@style/Widget.V2PLUS.TextField</item>
@@ -184,7 +198,7 @@
     <!-- Telegram buttons: filled primary, flat blue text, quiet outline.
          Sentence case, medium weight, 10dp radius, no elevation. -->
     <style name="TextAppearance.V2PLUS.Button" parent="TextAppearance.Material3.LabelLarge">
-        <item name="android:textSize">15sp</item>
+        <item name="android:textSize">@dimen/text_server_name</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:letterSpacing">0</item>
     </style>
@@ -323,14 +337,14 @@
     </style>
 
     <style name="TextAppearance.V2PLUS.ToolbarTitle" parent="TextAppearance.Material3.TitleLarge">
-        <item name="android:textSize">20sp</item>
+        <item name="android:textSize">@dimen/text_title</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:letterSpacing">0</item>
     </style>
 
     <!-- Chic type scale -->
     <style name="TextAppearance.V2PLUS.Title" parent="TextAppearance.Material3.TitleLarge">
-        <item name="android:textSize">20sp</item>
+        <item name="android:textSize">@dimen/text_title</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:letterSpacing">0</item>
     </style>
@@ -345,21 +359,22 @@
         <item name="android:letterSpacing">0</item>
     </style>
     <style name="TextAppearance.V2PLUS.Body" parent="TextAppearance.Material3.BodyLarge">
-        <item name="android:textSize">14.5sp</item>
+        <item name="android:textSize">@dimen/text_body</item>
+        <item name="android:lineSpacingMultiplier">1.15</item>
         <item name="android:letterSpacing">0.01</item>
     </style>
     <style name="TextAppearance.V2PLUS.Caption" parent="TextAppearance.Material3.BodySmall">
-        <item name="android:textSize">12sp</item>
+        <item name="android:textSize">@dimen/text_caption</item>
         <item name="android:letterSpacing">0.02</item>
     </style>
     <style name="TextAppearance.V2PLUS.Ping" parent="TextAppearance.Material3.LabelMedium">
-        <item name="android:textSize">12sp</item>
+        <item name="android:textSize">@dimen/text_caption</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:letterSpacing">0.01</item>
     </style>
 
     <style name="TextAppearance.V2PLUS.DrawerItem" parent="TextAppearance.Material3.BodyLarge">
-        <item name="android:textSize">15sp</item>
+        <item name="android:textSize">@dimen/text_server_name</item>
         <item name="android:letterSpacing">0.01</item>
     </style>
 
@@ -412,5 +427,38 @@
         <item name="itemTextAppearance">@style/TextAppearance.V2PLUS.DrawerItem</item>
         <item name="itemIconSize">@dimen/drawer_icon_size</item>
         <item name="elevation">@dimen/elevation_drawer</item>
+    </style>
+    <!-- Telegram type roles: subtitle and secondary text. -->
+    <style name="TextAppearance.V2PLUS.Subtitle" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">@dimen/text_subtitle</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="TextAppearance.V2PLUS.Secondary" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textSize">@dimen/text_secondary</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+        <item name="android:lineSpacingMultiplier">1.15</item>
+        <item name="android:letterSpacing">0.01</item>
+    </style>
+
+    <!-- Telegram-flat components: no elevation/shadow, hairline
+         outline, soft radii; pressed state comes from the theme
+         colorControlHighlight ripple above. -->
+    <style name="Widget.V2PLUS.Card" parent="Widget.Material3.CardView.Filled">
+        <item name="cardCornerRadius">@dimen/corner_card</item>
+        <item name="cardElevation">@dimen/elevation_card</item>
+        <item name="strokeWidth">@dimen/hairline</item>
+        <item name="strokeColor">?attr/colorOutlineVariant</item>
+    </style>
+    <style name="Widget.V2PLUS.TextInput" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusTopStart">@dimen/corner_field</item>
+        <item name="boxCornerRadiusTopEnd">@dimen/corner_field</item>
+        <item name="boxCornerRadiusBottomStart">@dimen/corner_field</item>
+        <item name="boxCornerRadiusBottomEnd">@dimen/corner_field</item>
+        <item name="boxStrokeWidth">@dimen/hairline</item>
+    </style>
+    <style name="Widget.V2PLUS.Chip" parent="Widget.Material3.Chip.Assist">
+        <item name="chipCornerRadius">@dimen/corner_medium</item>
+        <item name="elevation">@dimen/elevation_flat</item>
     </style>
 </resources>

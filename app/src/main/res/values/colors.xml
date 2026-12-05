@@ -24,9 +24,38 @@
     <color name="fab_orange_bright">#ffffc674</color>
     <color name="fab_orange_light">#ffffb54c</color>
     <color name="fab_orange_dark">#fff97910</color>
-    <color name="gray">#ff595959</color>
+    <color name="gray">#ff707579</color>
     <color name="blue">#ff2481cc</color>
     <color name="black">#ff000000</color>
     <color name="white">#ffffffff</color>
     <color name="ic_launcher_background">#ff2481cc</color>
+    <!-- Telegram Android design tokens (exact-ish reference values).
+         Light: white background, black text, #707579 secondary text,
+         #E6E6E6 hairline divider, #2481CC accent, #2AABEE secondary
+         accent, pressed/ripple = black at ~8% (listSelector).
+         Dark: #0E1621 background, #17212B surface, white text,
+         #7F91A4 secondary text, #101921 divider, #5288C1 accent,
+         pressed/ripple = white at ~8%. -->
+    <color name="tg_background_light">#ffffffff</color>
+    <color name="tg_surface_light">#ffffffff</color>
+    <color name="tg_surface_variant_light">#fff0f0f0</color>
+    <color name="tg_text_primary_light">#ff000000</color>
+    <color name="tg_text_secondary_light">#ff707579</color>
+    <color name="tg_text_hint_light">#ff999999</color>
+    <color name="tg_divider_light">#ffe6e6e6</color>
+    <color name="tg_accent_light">#ff2481cc</color>
+    <color name="tg_accent_secondary_light">#ff2aabee</color>
+    <color name="tg_pressed_light">#14000000</color>
+    <color name="tg_selected_light">#ffe3f0fa</color>
+    <color name="tg_background_dark">#ff0e1621</color>
+    <color name="tg_surface_dark">#ff17212b</color>
+    <color name="tg_surface_variant_dark">#ff242f3d</color>
+    <color name="tg_text_primary_dark">#ffffffff</color>
+    <color name="tg_text_secondary_dark">#ff7f91a4</color>
+    <color name="tg_text_hint_dark">#ff708499</color>
+    <color name="tg_divider_dark">#ff101921</color>
+    <color name="tg_accent_dark">#ff5288c1</color>
+    <color name="tg_accent_secondary_dark">#ff64b5ef</color>
+    <color name="tg_pressed_dark">#14ffffff</color>
+    <color name="tg_selected_dark">#ff2b5278</color>
 </resources>

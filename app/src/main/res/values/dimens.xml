@@ -6,8 +6,10 @@
 
   Grid:      4 / 8 / 12 / 16 / 20 / 24 / 32 / 48 ...
   Radii:     only 12 / 16 / 20 / 28 (pills and ovals excepted)
-  Elevation: flat cards (0dp + 1dp outline), FAB 6dp, drawer 16dp,
-             toolbar hairline; no double shadows.
+  Elevation: Telegram-flat everywhere (0dp + 1dp hairline outline):
+             cards, toolbar, drawer, bottom bar and FAB cast no
+             shadow; separation comes from hairlines, surface tints
+             and the drawer scrim.
 -->
 <resources>
     <!-- Base grid -->
@@ -34,6 +36,8 @@
     <dimen name="list_padding_bottom_fab">96dp</dimen>
     <dimen name="toolbar_height">56dp</dimen>
     <dimen name="icon_size">22dp</dimen>
+    <dimen name="icon_size_small">20dp</dimen>
+    <dimen name="icon_size_large">24dp</dimen>
     <dimen name="hairline">1dp</dimen>
     <dimen name="touch_target">48dp</dimen>
 
@@ -42,6 +46,12 @@
     <dimen name="corner_medium">16dp</dimen>
     <dimen name="corner_large">20dp</dimen>
     <dimen name="corner_xlarge">28dp</dimen>
+    <!-- Telegram component radii: buttons/fields 12, cards 16,
+         sheets/dialogs 20-28, chips pill. -->
+    <dimen name="corner_button">12dp</dimen>
+    <dimen name="corner_field">12dp</dimen>
+    <dimen name="corner_card">16dp</dimen>
+    <dimen name="corner_sheet">20dp</dimen>
 
     <!-- Drawer -->
     <dimen name="drawer_width">288dp</dimen>
@@ -62,19 +72,6 @@
     <dimen name="button_icon_size">20dp</dimen>
     <dimen name="icon_badge_icon">24dp</dimen>
     <dimen name="button_icon_padding">8dp</dimen>
-    <!-- Telegram-style controls: modest radii, flat actions -->
-    <dimen name="corner_button">12dp</dimen>
-    <dimen name="corner_field">12dp</dimen>
-    <dimen name="corner_sheet">20dp</dimen>
-    <dimen name="corner_dialog">16dp</dimen>
-    <dimen name="button_height">48dp</dimen>
-    <dimen name="button_padding_h">20dp</dimen>
-    <dimen name="dialog_button_padding_h">12dp</dimen>
-    <dimen name="sheet_padding_h">20dp</dimen>
-    <dimen name="sheet_handle_width">36dp</dimen>
-    <dimen name="sheet_handle_height">4dp</dimen>
-    <dimen name="progress_thickness">4dp</dimen>
-    <dimen name="switch_track_width">36dp</dimen>
 
     <!-- Server row -->
     <dimen name="server_row_min_height">72dp</dimen>
@@ -130,5 +127,19 @@
     <dimen name="elevation_fab">0dp</dimen>
     <dimen name="elevation_fab_hover">0dp</dimen>
     <dimen name="elevation_fab_pressed">0dp</dimen>
-    <dimen name="elevation_drawer">16dp</dimen>
+    <dimen name="elevation_drawer">0dp</dimen>
+    <dimen name="elevation_card">0dp</dimen>
+    <dimen name="elevation_toolbar">0dp</dimen>
+    <dimen name="elevation_bottom_bar">0dp</dimen>
+    <dimen name="elevation_dialog">0dp</dimen>
+    <!-- Typography scale (Telegram-aligned, kept compact per owner
+         preference): title 20 medium, subtitle 16 medium, server
+         name 15 medium, body 14.5, secondary 14, caption/ping 12. -->
+    <dimen name="text_title">20sp</dimen>
+    <dimen name="text_subtitle">16sp</dimen>
+    <dimen name="text_server_name">15sp</dimen>
+    <dimen name="text_body">14.5sp</dimen>
+    <dimen name="text_secondary">14sp</dimen>
+    <dimen name="text_caption">12sp</dimen>
+    <dimen name="text_button">14sp</dimen>
 </resources>
