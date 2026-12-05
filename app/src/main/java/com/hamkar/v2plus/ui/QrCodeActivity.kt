@@ -59,6 +59,7 @@ class QrCodeActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         setContentView(if (dark) R.layout.activity_qrcode_dark else R.layout.activity_qrcode_light)
+        applyEdgeToEdge()
 
         val toolbar = findViewById<androidx.appcompat.widget.Toolbar>(
             if (dark) R.id.qrcode_toolbar_dark else R.id.qrcode_toolbar_light
@@ -142,7 +143,7 @@ class QrCodeActivity : AppCompatActivity() {
             try {
                 val provider = providerFuture.get()
                 val preview = Preview.Builder().build()
-                preview.setSurfaceProvider(previewView.createSurfaceProvider())
+                preview.surfaceProvider = previewView.surfaceProvider
                 val analysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()

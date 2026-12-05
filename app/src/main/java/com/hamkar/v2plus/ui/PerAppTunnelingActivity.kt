@@ -29,6 +29,7 @@ class PerAppTunnelingActivity : AppCompatActivity() {
         )
         super.onCreate(savedInstanceState)
         setContentView(if (dark) R.layout.activity_split_dark else R.layout.activity_split_light)
+        applyEdgeToEdge()
 
         val toolbar = findViewById<androidx.appcompat.widget.Toolbar>(
             if (dark) R.id.bypass_toolbar_dark else R.id.bypass_toolbar_light

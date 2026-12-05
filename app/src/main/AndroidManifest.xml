@@ -30,6 +30,19 @@
         android:protectionLevel="signature" />
     <uses-permission android:name="com.hamkar.v2plus.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
 
+    <!-- android:theme is declared explicitly: the recovered manifest
+         had none, so the process started with the platform default
+         theme and every AppCompat activity depended on a runtime
+         setTheme() call before super.onCreate(). The activities still
+         switch light/dark at runtime, but the declared Material3
+         theme guarantees a valid AppCompat theme from process start
+         (splash window, dialogs, QS tile preferences).
+         extractNativeLibs=true (legacy packaging, as in the original)
+         keeps the APK download small: the two libv2ray.so copies are
+         ~111 MB uncompressed. 16 KB page-size compatibility comes
+         from the ELF LOAD alignment of the .so files themselves
+         (libv2ray.so and the updated libmmkv.so are both 0x4000),
+         which is what the loader checks after extraction. -->
     <application
         android:name="com.hamkar.v2plus.MainApplication"
         android:allowBackup="true"
@@ -37,7 +50,8 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:supportsRtl="false">
+        android:supportsRtl="false"
+        android:theme="@style/Theme.V2PLUS">
 
         <activity
             android:name="com.hamkar.v2plus.ui.SettingsActivity"

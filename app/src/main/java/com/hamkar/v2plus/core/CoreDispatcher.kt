@@ -308,7 +308,18 @@ class CoreDispatcher(
             .setSmallIcon(R.drawable.ic_stat_name)
             .setOngoing(true)
             .build()
-        service.startForeground(NOTIFICATION_ID, notification)
+        // targetSdk 34+: pass the FGS type explicitly (also declared
+        // as specialUse in the manifest) to avoid
+        // MissingForegroundServiceTypeException on Android 14+.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            service.startForeground(
+                NOTIFICATION_ID,
+                notification,
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+            )
+        } else {
+            service.startForeground(NOTIFICATION_ID, notification)
+        }
     }
 
     private fun stopForegroundNotification() {

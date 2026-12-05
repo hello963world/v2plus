@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Declared application theme (see AndroidManifest.xml). The
+         activities switch between the Material3 light/dark NoActionBar
+         themes at runtime based on the stored dark-mode setting; this
+         is the valid AppCompat/Material3 baseline used from process
+         start until that switch happens. -->
+    <style name="Theme.V2PLUS" parent="Theme.Material3.Light.NoActionBar" />
+</resources>

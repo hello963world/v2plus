@@ -83,6 +83,7 @@ class MainActivity : AppCompatActivity(),
         )
         super.onCreate(savedInstanceState)
         setContentView(if (dark) R.layout.activity_main_dark else R.layout.activity_main_white)
+        applyEdgeToEdge()
         SubscriptionFlows.host = this
 
         connectedTint = ColorStateList.valueOf(
@@ -192,6 +193,10 @@ class MainActivity : AppCompatActivity(),
         if (prepareIntent != null) {
             @Suppress("DEPRECATION")
             startActivityForResult(prepareIntent, REQUEST_VPN_PERMISSION)
+            return
+        }
+        if (!AppState.coreAvailable) {
+            toastLong("هسته‌ی برنامه بارگذاری نشد")
             return
         }
         val selected = AppState.selectedConfig

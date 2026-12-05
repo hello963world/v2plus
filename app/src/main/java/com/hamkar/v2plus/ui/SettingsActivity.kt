@@ -24,6 +24,7 @@ class SettingsActivity : AppCompatActivity() {
         )
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
+        applyEdgeToEdge()
 
         val toolbar = findViewById<androidx.appcompat.widget.Toolbar>(R.id.settings_toolbar)
         setSupportActionBar(toolbar)

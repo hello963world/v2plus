@@ -30,6 +30,7 @@ class EditTokenActivity : AppCompatActivity() {
         )
         super.onCreate(savedInstanceState)
         setContentView(if (dark) R.layout.activity_edit_sub_dark else R.layout.activity_edit_sub_light)
+        applyEdgeToEdge()
 
         val toolbar = findViewById<androidx.appcompat.widget.Toolbar>(
             if (dark) R.id.editsub_toolbar_dark else R.id.editsub_toolbar_light

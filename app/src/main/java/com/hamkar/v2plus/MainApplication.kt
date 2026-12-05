@@ -4,7 +4,9 @@ import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import android.util.Base64
+import android.util.Log
 import com.hamkar.v2plus.core.AppState
+import com.hamkar.v2plus.core.CrashLog
 import com.hamkar.v2plus.data.SettingsStore
 import com.hamkar.v2plus.types.Country
 import com.hamkar.v2plus.types.InstalledAppSerialized
@@ -23,6 +25,14 @@ import java.nio.charset.StandardCharsets
  *  4. first-run preference seeds          10. copy the .srs rule-sets
  *  5. create XrayPoint / WarpToSPoint     11. delete stale *.db files
  *  6. load WarpConfig + setWarpSettings
+ *
+ * Hardening vs. the original (and vs. v1.0.0, which crashed on launch
+ * on the owner's Redmi Note 14): a crash-log handler is installed
+ * first, and every native-touching step is guarded. If the Go core
+ * fails to load, the UI still opens with AppState.coreAvailable=false
+ * instead of the process dying in onCreate; the failure is recorded
+ * in filesDir/crash.log. MMKV has its own in-memory fallback (see
+ * SettingsStore).
  */
 class MainApplication : Application() {
 
@@ -30,6 +40,7 @@ class MainApplication : Application() {
         super.onCreate()
         val appCtx = applicationContext
         AppState.appCtx = appCtx
+        CrashLog.install(appCtx)
 
         // 1 + 2: assets dir and the Go environment.
         val assetsPath = resolveAssetsDir()
@@ -37,7 +48,14 @@ class MainApplication : Application() {
             "android_id".toByteArray(StandardCharsets.UTF_8).copyOf(32),
             Base64.URL_SAFE or Base64.NO_PADDING,
         )
-        Libv2ray.initV2Env(assetsPath, key, assetsPath)
+        AppState.coreAvailable = try {
+            Libv2ray.initV2Env(assetsPath, key, assetsPath)
+            true
+        } catch (t: Throwable) {
+            Log.e(TAG, "Go core failed to initialize", t)
+            CrashLog.record("Libv2ray.initV2Env failed", t)
+            false
+        }
 
         // 3: MMKV.
         SettingsStore.initialize(appCtx)
@@ -53,8 +71,16 @@ class MainApplication : Application() {
             SettingsStore.isFirstTimeDone = true
         }
 
-        // 5: core points.
-        AppState.initCorePoints()
+        // 5: core points (only meaningful when the core loaded).
+        if (AppState.coreAvailable) {
+            try {
+                AppState.initCorePoints()
+            } catch (t: Throwable) {
+                Log.e(TAG, "core points failed to initialize", t)
+                CrashLog.record("AppState.initCorePoints failed", t)
+                AppState.coreAvailable = false
+            }
+        }
 
         // 6: WARP config.
         val warp = try {
@@ -63,7 +89,14 @@ class MainApplication : Application() {
             null
         } ?: WarpConfig(false, false, false, false)
         AppState.warpConfig = warp
-        Libv2ray.setWarpSettings(warp.ipv4, warp.ipv6, warp.ipScanEnabled)
+        if (AppState.coreAvailable) {
+            try {
+                Libv2ray.setWarpSettings(warp.ipv4, warp.ipv6, warp.ipScanEnabled)
+            } catch (t: Throwable) {
+                Log.e(TAG, "setWarpSettings failed", t)
+                CrashLog.record("Libv2ray.setWarpSettings failed", t)
+            }
+        }
 
         // 7: hydrate state.
         AppState.traffic = SettingsStore.traffic
@@ -104,7 +137,11 @@ class MainApplication : Application() {
     }
 
     private fun resolveAssetsDir(): String {
-        val external = getExternalFilesDir("assets")
+        val external = try {
+            getExternalFilesDir("assets")
+        } catch (e: Exception) {
+            null
+        }
         return if (external != null && external.exists()) {
             external.absolutePath
         } else {
@@ -117,7 +154,15 @@ class MainApplication : Application() {
         val intent = Intent(Intent.ACTION_MAIN, null as Uri?).apply {
             addCategory(Intent.CATEGORY_LAUNCHER)
         }
-        val launcherApps = pm.queryIntentActivities(intent, 0)
+        val launcherApps = try {
+            pm.queryIntentActivities(intent, 0)
+        } catch (e: Exception) {
+            // Some OEM builds restrict package queries; the per-app
+            // list is not worth a launch crash.
+            Log.w(TAG, "launcher app query failed", e)
+            CrashLog.record("queryIntentActivities failed", e)
+            emptyList()
+        }
         val stored = try {
             SettingsStore.blockedApps
         } catch (e: Exception) {
@@ -127,11 +172,15 @@ class MainApplication : Application() {
         val ownName = getString(R.string.app_name)
         val rebuilt = ArrayList<InstalledAppSerialized>()
         for (resolveInfo in launcherApps) {
-            val label = resolveInfo.activityInfo.applicationInfo.loadLabel(pm).toString()
-            val pkg = resolveInfo.activityInfo.packageName
-            if (label.contains(ownName)) continue
-            val mode = storedByPackage[pkg]?.mode ?: 1
-            rebuilt.add(InstalledAppSerialized(label, pkg, mode))
+            try {
+                val label = resolveInfo.activityInfo.applicationInfo.loadLabel(pm).toString()
+                val pkg = resolveInfo.activityInfo.packageName
+                if (label.contains(ownName)) continue
+                val mode = storedByPackage[pkg]?.mode ?: 1
+                rebuilt.add(InstalledAppSerialized(label, pkg, mode))
+            } catch (e: Exception) {
+                // Skip entries whose label/package cannot be read.
+            }
         }
         AppState.blockedApps = rebuilt
         try {
@@ -214,6 +263,7 @@ class MainApplication : Application() {
     }
 
     companion object {
+        private const val TAG = "V2PLUS-App"
         const val AUTO_CONNECT_NAME = "Auto Connect"
         private const val RULE_SET_ASSETS = "geoip-ir.srs,geosite-category-ir.srs"
     }

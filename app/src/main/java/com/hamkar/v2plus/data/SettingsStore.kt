@@ -1,6 +1,8 @@
 package com.hamkar.v2plus.data
 
 import android.content.Context
+import android.util.Log
+import com.hamkar.v2plus.core.CrashLog
 import com.hamkar.v2plus.types.InstalledAppSerialized
 import com.hamkar.v2plus.types.ServerConfig
 import com.hamkar.v2plus.types.WarpConfig
@@ -9,115 +11,136 @@ import com.tencent.mmkv.MMKV
 /**
  * Typed access to the single default MMKV store — the app's whole data layer.
  * Key names and defaults match the original 15-key schema exactly.
+ *
+ * If the native MMKV library cannot load (the failure mode behind the
+ * v1.0.0 launch crash on newer devices: the old libmmkv.so was only
+ * 4 KB page-aligned), the store degrades to a process-local in-memory
+ * map instead of taking the whole app down in Application.onCreate.
+ * Settings then simply do not persist across restarts until MMKV
+ * loads again; the failure is recorded in crash.log.
  */
 object SettingsStore {
 
-    private lateinit var kv: MMKV
+    private const val TAG = "V2PLUS-Settings"
+
+    private var kv: MMKV? = null
+    private val memory = HashMap<String, Any?>()
+
+    /** True when MMKV loaded and values persist across restarts. */
+    val isPersistent: Boolean get() = kv != null
 
     fun initialize(context: Context) {
-        MMKV.initialize(context)
-        kv = MMKV.defaultMMKV()
+        kv = try {
+            MMKV.initialize(context)
+            MMKV.defaultMMKV()
+        } catch (t: Throwable) {
+            Log.e(TAG, "MMKV failed to initialize; using in-memory store", t)
+            CrashLog.record("MMKV.initialize failed; in-memory fallback", t)
+            null
+        }
+    }
+
+    // -- raw access (MMKV when available, in-memory otherwise) --------------
+
+    private fun getString(key: String): String? =
+        kv?.decodeString(key) ?: memory[key] as? String
+
+    private fun putString(key: String, value: String?) {
+        val store = kv
+        if (store != null) {
+            if (value == null) store.removeValueForKey(key) else store.encode(key, value)
+        } else if (value == null) {
+            memory.remove(key)
+        } else {
+            memory[key] = value
+        }
+    }
+
+    private fun getInt(key: String, default: Int): Int =
+        kv?.decodeInt(key, default) ?: (memory[key] as? Int) ?: default
+
+    private fun putInt(key: String, value: Int) {
+        val store = kv
+        if (store != null) store.encode(key, value) else memory[key] = value
+    }
+
+    private fun getBool(key: String, default: Boolean): Boolean =
+        kv?.decodeBool(key, default) ?: (memory[key] as? Boolean) ?: default
+
+    private fun putBool(key: String, value: Boolean) {
+        val store = kv
+        if (store != null) store.encode(key, value) else memory[key] = value
     }
 
     // -- plain values -------------------------------------------------------
 
     var subToken: String?
-        get() = kv.decodeString(KEY_SUB_TOKEN)
-        set(value) {
-            if (value == null) kv.removeValueForKey(KEY_SUB_TOKEN) else kv.encode(KEY_SUB_TOKEN, value)
-        }
+        get() = getString(KEY_SUB_TOKEN)
+        set(value) = putString(KEY_SUB_TOKEN, value)
 
     var selectedPos: Int
-        get() = kv.decodeInt(KEY_SELECTED_POS, 0)
-        set(value) {
-            kv.encode(KEY_SELECTED_POS, value)
-        }
+        get() = getInt(KEY_SELECTED_POS, 0)
+        set(value) = putInt(KEY_SELECTED_POS, value)
 
     var isFirstTimeDone: Boolean
-        get() = kv.decodeBool(KEY_FIRST_TIME_DONE, false)
-        set(value) {
-            kv.encode(KEY_FIRST_TIME_DONE, value)
-        }
+        get() = getBool(KEY_FIRST_TIME_DONE, false)
+        set(value) = putBool(KEY_FIRST_TIME_DONE, value)
 
     var irDirectState: Boolean
-        get() = kv.decodeBool(KEY_IR_DIRECT, false)
-        set(value) {
-            kv.encode(KEY_IR_DIRECT, value)
-        }
+        get() = getBool(KEY_IR_DIRECT, false)
+        set(value) = putBool(KEY_IR_DIRECT, value)
 
     var darkModeState: Boolean
-        get() = kv.decodeBool(KEY_DARK_MODE, false)
-        set(value) {
-            kv.encode(KEY_DARK_MODE, value)
-        }
+        get() = getBool(KEY_DARK_MODE, false)
+        set(value) = putBool(KEY_DARK_MODE, value)
 
     var proxyAddr: String
-        get() = kv.decodeString(KEY_PROXY_ADDR) ?: DEFAULT_PROXY_ADDR
-        set(value) {
-            kv.encode(KEY_PROXY_ADDR, value)
-        }
+        get() = getString(KEY_PROXY_ADDR) ?: DEFAULT_PROXY_ADDR
+        set(value) = putString(KEY_PROXY_ADDR, value)
 
     var updateSubHash: String
-        get() = kv.decodeString(KEY_UPDATE_HASH) ?: ""
-        set(value) {
-            kv.encode(KEY_UPDATE_HASH, value)
-        }
+        get() = getString(KEY_UPDATE_HASH) ?: ""
+        set(value) = putString(KEY_UPDATE_HASH, value)
 
     var updateInterval: Int
-        get() = kv.decodeInt(KEY_UPDATE_INTERVAL, 24)
-        set(value) {
-            kv.encode(KEY_UPDATE_INTERVAL, value)
-        }
+        get() = getInt(KEY_UPDATE_INTERVAL, 24)
+        set(value) = putInt(KEY_UPDATE_INTERVAL, value)
 
     var vpnMode: String
-        get() = kv.decodeString(KEY_VPN_MODE) ?: "vpn"
-        set(value) {
-            kv.encode(KEY_VPN_MODE, value)
-        }
+        get() = getString(KEY_VPN_MODE) ?: "vpn"
+        set(value) = putString(KEY_VPN_MODE, value)
 
     var traffic: String
-        get() = kv.decodeString(KEY_TRAFFIC) ?: "-"
-        set(value) {
-            kv.encode(KEY_TRAFFIC, value)
-        }
+        get() = getString(KEY_TRAFFIC) ?: "-"
+        set(value) = putString(KEY_TRAFFIC, value)
 
     var endDate: String
-        get() = kv.decodeString(KEY_END_DATE) ?: "-"
-        set(value) {
-            kv.encode(KEY_END_DATE, value)
-        }
+        get() = getString(KEY_END_DATE) ?: "-"
+        set(value) = putString(KEY_END_DATE, value)
 
     /** Read by the original only to be discarded; kept for schema parity. */
     var msgHash: String?
-        get() = kv.decodeString(KEY_MSG_HASH)
-        set(value) {
-            if (value == null) kv.removeValueForKey(KEY_MSG_HASH) else kv.encode(KEY_MSG_HASH, value)
-        }
+        get() = getString(KEY_MSG_HASH)
+        set(value) = putString(KEY_MSG_HASH, value)
 
     // -- serialized blobs ---------------------------------------------------
 
     var configs: ArrayList<ServerConfig>?
-        get() = BlobCodec.deserialize(kv.decodeString(KEY_CONFIGS))
-        set(value) {
-            if (value == null) kv.removeValueForKey(KEY_CONFIGS)
-            else kv.encode(KEY_CONFIGS, BlobCodec.serialize(value))
-        }
+        get() = BlobCodec.deserialize(getString(KEY_CONFIGS))
+        set(value) = putString(KEY_CONFIGS, value?.let { BlobCodec.serialize(it) })
 
     var blockedApps: ArrayList<InstalledAppSerialized>?
-        get() = BlobCodec.deserialize(kv.decodeString(KEY_BLOCKED_APPS))
-        set(value) {
-            if (value == null) kv.removeValueForKey(KEY_BLOCKED_APPS)
-            else kv.encode(KEY_BLOCKED_APPS, BlobCodec.serialize(value))
-        }
+        get() = BlobCodec.deserialize(getString(KEY_BLOCKED_APPS))
+        set(value) = putString(KEY_BLOCKED_APPS, value?.let { BlobCodec.serialize(it) })
 
     var warpConfig: WarpConfig?
-        get() = BlobCodec.deserialize(kv.decodeString(KEY_WARP_CONFIG))
-        set(value) {
-            if (value == null) kv.removeValueForKey(KEY_WARP_CONFIG)
-            else kv.encode(KEY_WARP_CONFIG, BlobCodec.serialize(value))
-        }
+        get() = BlobCodec.deserialize(getString(KEY_WARP_CONFIG))
+        set(value) = putString(KEY_WARP_CONFIG, value?.let { BlobCodec.serialize(it) })
 
-    fun remove(key: String) = kv.removeValueForKey(key)
+    fun remove(key: String) {
+        val store = kv
+        if (store != null) store.removeValueForKey(key) else memory.remove(key)
+    }
 
     const val KEY_SUB_TOKEN = "SubToken"
     const val KEY_CONFIGS = "Configs"

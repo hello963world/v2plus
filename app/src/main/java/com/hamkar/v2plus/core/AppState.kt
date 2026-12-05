@@ -27,6 +27,13 @@ object AppState {
     lateinit var warpToSPoint: WarpToSPoint
     var warpConfig: WarpConfig = WarpConfig(false, false, false, false)
 
+    /**
+     * False when the Go core (libv2ray.so) failed to load/init during
+     * startup. The UI still opens in that case; connecting is refused
+     * with a message instead of crashing (see MainApplication).
+     */
+    @Volatile var coreAvailable: Boolean = false
+
     @Volatile var isConnected: Boolean = false
     @Volatile var isConnecting: Boolean = false
     @Volatile var isAutoConnecting: Boolean = false

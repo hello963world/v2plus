@@ -153,3 +153,121 @@ in the Go glue carries over unchanged.
   `release` signing config (v1+v2+v3) that reads both passwords from
   the password file, only when both files exist — the same pattern as
   project-hub's `app/build.gradle`.
+
+## v1.1.0 — launch-crash fix + full modernization
+
+The signed v1.0.0 installed on the owner's Xiaomi Redmi Note 14
+(HyperOS) but crashed on launch. Static audit of the startup path
+found these defects in the v1.0.0 build, all fixed in v1.1.0
+(versionCode 2, installs as an update over v1.0.0):
+
+1. **`libmmkv.so` was only 4 KB page-aligned** (MMKV 1.3.7, ELF LOAD
+   alignment `0x1000`). On 16 KB page-size devices the library fails
+   to load, and `MMKV.initialize()` ran unguarded in
+   `MainApplication.onCreate`, killing the process before any UI.
+   Fixed by MMKV 1.3.16 (arm64 `libmmkv.so` LOAD alignment `0x4000`,
+   same as `libv2ray.so`) **and** by guarding initialization:
+   `SettingsStore` now degrades to an in-memory store if MMKV cannot
+   load instead of crashing.
+2. **Library manifests were not merged** in the manual build: the
+   shipped manifest had no `androidx.startup.InitializationProvider`
+   (so EmojiCompat / ProcessLifecycle / ProfileInstaller never
+   initialized), no `appComponentFactory`, no ProfileInstallReceiver
+   and no CameraX `MetadataHolderService` default-config provider.
+   The manual pipeline now merges library manifests (permissions,
+   application attributes, components with meta-data merging,
+   `${applicationId}` substitution) the way AGP does.
+3. **No `android:theme` was declared** anywhere; the process started
+   with the platform default theme and every AppCompat activity
+   depended on a runtime `setTheme()` before `super.onCreate()`.
+   `Theme.V2PLUS` (Material3 Light NoActionBar) is now declared on
+   the application; activities still switch light/dark at runtime.
+4. **Unguarded native startup**: `Libv2ray.initV2Env`,
+   `initCorePoints` and `setWarpSettings` could each kill the
+   process in `onCreate`. They are now guarded; if the Go core fails
+   to load, the UI opens with `AppState.coreAvailable=false` and
+   connecting is refused with a message. The launcher-app query in
+   `onCreate` is likewise guarded per-entry and as a whole.
+5. **Crash diagnostics**: `CrashLog` installs an uncaught-exception
+   handler that appends the stack trace (with device/API/ABI) to
+   `filesDir/crash.log` and then delegates to the previous handler,
+   so any future device crash is diagnosable. Guarded startup
+   failures are recorded there too.
+
+### Toolchain / dependency updates (minSdk 26 = Android 8 floor)
+
+| Component | v1.0.0 | v1.1.0 |
+|---|---|---|
+| AGP | 8.2.2 | 9.4.1 (built-in Kotlin) |
+| Gradle | 8.9 (no wrapper in repo) | 9.8.1 (wrapper added) |
+| Kotlin | 2.0.0 | 2.5.0 (pinned via root buildscript classpath) |
+| JDK (build) | 17 | 21 LTS; compileOptions/jvmTarget stay 17 |
+| compileSdk / targetSdk / minSdk | 34 / 34 / 21 | 37 / 36 / 26 |
+| core-ktx | 1.13.1 | 1.19.1 |
+| appcompat | 1.6.1 | 1.8.0 |
+| material | 1.11.0 | 1.14.0 |
+| recyclerview | 1.3.2 | 1.4.0 |
+| fragment-ktx | 1.3.6 | 1.9.1 |
+| activity-ktx | 1.8.0 | 1.13.0 |
+| preference-ktx | 1.2.1 | 1.2.1 (no newer stable) |
+| cardview | 1.0.0 | 1.0.0 (no newer stable) |
+| drawerlayout | 1.1.1 | 1.2.0 |
+| constraintlayout | 2.1.4 | 2.2.2 |
+| viewpager2 | 1.1.0-beta02 | 1.1.0 |
+| coroutines | 1.7.1 | 1.11.0 |
+| camera-* | 1.0.0-beta07/alpha14 | 1.7.0 |
+| gson | 2.10.1 | 2.15.0 |
+| mmkv | 1.3.7 | 1.3.16 (see below) |
+| zxing | 3.5.3 | 3.5.4 |
+
+* Every AAR's manifest minSdk was checked: the highest is 24, so
+  all dependencies still support Android 8 (minSdk 26).
+* **MMKV stays on 1.3.x deliberately**: 2.x dropped armeabi-v7a and
+  would crash 32-bit Android 8 devices. 1.3.16 is the newest
+  release shipping v7a, and its arm64 library is 16 KB-aligned.
+* Java language level stays **17**: higher bytecode risks
+  D8/desugaring incompatibilities and JDK APIs ART does not provide,
+  with no benefit at minSdk 26. The build runs on JDK 21 LTS
+  (AGP 9.4 requires JDK 17+; Gradle 9.8.1 runs on JDK 17–27).
+* The Go core is **unchanged**: `libv2ray.so` is still the recovered
+  prebuilt (Go 1.22.1) for both ABIs, per the owner's decision.
+* targetSdk 36 behavior changes handled: edge-to-edge system-bar
+  insets in all five activities (`ui/EdgeToEdge.kt`; the opt-out is
+  ignored at target 36), explicit `FOREGROUND_SERVICE_TYPE_SPECIAL_USE`
+  passed to `startForeground()` on API 34+, CameraX
+  `createSurfaceProvider()` → `surfaceProvider` property. No
+  `onBackPressed` overrides exist, so predictive back needs no
+  migration. Legacy native packaging (compressed `.so`,
+  `extractNativeLibs=true`) is kept so the APK stays ~50 MB instead
+  of ~124 MB; 16 KB compatibility comes from ELF alignment.
+
+### Build + test evidence (and its limits)
+
+* Built with the manual pipeline (Gradle daemon still blocked in the
+  sandbox): manifest merge → aapt2 compile/link (build-tools 37,
+  explicit min 26 / target 36 / version 2/1.1.0) → javac (R +
+  bindings) → kotlinc 2.5.0 → D8 (`--min-api 26`, 12 dex files) →
+  package → `zipalign -P 16` → apksigner (owner key, v1+v2+v3).
+* Verified: badging `com.hamkar.v2plus` versionCode 2 / 1.1.0,
+  minSdk 26, targetSdk 36, both ABIs; apksigner v1+v2+v3 true
+  (v1 check needs `--min-sdk-version 21` because apksigner skips v1
+  verification when the APK minSdk is ≥ 24; the JAR signatures are
+  present and valid), cert CN=WeTasks, O=Hamkar, SHA-256
+  `19eb45d0…f552a5`; all arm64 `.so` ELF LOAD alignment `0x4000`;
+  `zipalign -c -P 16` passes; merged manifest contains the startup
+  provider + initializers, ProfileInstallReceiver, CameraX metadata
+  service, `appComponentFactory` and the declared theme.
+* **Emulator launch is infeasible here**: the host is x86_64 with no
+  `/dev/kvm` and no emulator installed, and the APK ships only
+  arm64/armeabi-v7a native libraries.
+* **Robolectric launch test** (4.18.1, SDK 36, binary resources from
+  the built `resources.apk`): 2 tests pass — `MainApplication`
+  starts with the native core unavailable (guarded path,
+  `coreAvailable=false`, MMKV in-memory fallback, crash.log written,
+  default config hydrated) and `MainActivity` reaches
+  created/started/resumed/visible with the FAB and server list
+  inflated and an adapter bound.
+* **Not tested**: real-device launch, Go core loading, VPN/TUN
+  operation, subscription flows and QR camera on hardware. Those
+  still need the owner's Redmi Note 14; if anything crashes there,
+  `filesDir/crash.log` now contains the stack trace.
