@@ -228,6 +228,16 @@ class ConfigAdapter(
     open class Holder(view: View) : RecyclerView.ViewHolder(view)
 
     class ServerHolder(view: View) : Holder(view) {
+        /**
+         * Config index captured at bind time. Click resolution
+         * prefers the live adapter position, but a holder can
+         * legitimately report NO_POSITION while it is still bound
+         * and visible (mid-animation, or a holder driven outside a
+         * laid-out RecyclerView); without this fallback such taps
+         * were silently dropped — server rows looked dead and a
+         * search result could not be selected.
+         */
+        var boundConfigIndex: Int = -1
         val bodyLayout: LinearLayout = view.findViewById(R.id.config_body)
         val flagView: ImageView = view.findViewById(R.id.config_contry)
         val nameView: TextView = view.findViewById(R.id.config_name)
@@ -248,6 +258,8 @@ class ConfigAdapter(
     }
 
     class CountryHolder(view: View) : Holder(view) {
+        /** Country captured at bind time; see [ServerHolder.boundConfigIndex]. */
+        var boundCountry: String? = null
         val bodyLayout: View = view.findViewById(R.id.location_country_body)
         val flagView: ImageView = view.findViewById(R.id.location_country_flag)
         val nameView: TextView = view.findViewById(R.id.location_country_name)
@@ -280,8 +292,9 @@ class ConfigAdapter(
                 holder.bodyLayout.setOnClickListener {
                     val row = rows.getOrNull(holder.bindingAdapterPosition)
                         as? LocationsLogic.Row.CountryHeader
+                    val country = row?.country ?: holder.boundCountry
                         ?: return@setOnClickListener
-                    toggleCountry(row.country)
+                    toggleCountry(country)
                 }
             }
             VIEW_EMPTY -> EmptyHolder(
@@ -298,8 +311,9 @@ class ConfigAdapter(
                         if (!clickable) return@setOnClickListener
                         val row = rows.getOrNull(holder.bindingAdapterPosition)
                             as? LocationsLogic.Row.Server
-                            ?: return@setOnClickListener
-                        selectConfig(row.index)
+                        val index = row?.index ?: holder.boundConfigIndex
+                        if (index < 0) return@setOnClickListener
+                        selectConfig(index)
                     }
                 }
             }
@@ -378,6 +392,7 @@ class ConfigAdapter(
     }
 
     private fun bindServer(holder: ServerHolder, configIndex: Int) {
+        holder.boundConfigIndex = configIndex
         val config = configs[configIndex]
         val dark = AppState.isDarkMode
 
@@ -405,6 +420,7 @@ class ConfigAdapter(
     }
 
     private fun bindCountry(holder: CountryHolder, row: LocationsLogic.Row.CountryHeader) {
+        holder.boundCountry = row.country
         val flagConfig = configs.getOrNull(row.flagIndex)
         val flagRes = flagConfig?.let { resolvedFlag(it).country?.resource }
             ?: R.drawable.unknown_country
@@ -651,6 +667,12 @@ class ConfigAdapter(
         if (holder is ServerHolder) {
             holder.pingView.animate().cancel()
             holder.pingView.alpha = 1f
+            // Drop the bind-time identity: a recycled holder must
+            // not act on a stale row if clicked before its next bind.
+            holder.boundConfigIndex = -1
+        }
+        if (holder is CountryHolder) {
+            holder.boundCountry = null
         }
         super.onViewRecycled(holder)
     }

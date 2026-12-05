@@ -156,6 +156,65 @@ class LocationsLogicTest {
     }
 
     @Test
+    fun duplicateSections_fastestAndRecentShareIndex() {
+        // Regression (click-through QA defect 1): a fast server that
+        // was also recently used must appear as a selectable server
+        // row in BOTH sections, carrying the same config index.
+        val list = entries()
+        val rows = LocationsLogic.buildRows(
+            list, LocationsLogic.Tab.RECOMMENDED, "",
+            listOf(RecentLocations.keyFor(list[1].config)),
+            keyFor = { RecentLocations.keyFor(it) },
+        )
+        // Index 1 (DE Frankfurt, 40 ms) is the fastest measured and
+        // the recorded recent location.
+        assertEquals(listOf(1), serverIndices(rows, LocationsLogic.SECTION_FASTEST)
+            .filter { it == 1 })
+        assertEquals(listOf(1), serverIndices(rows, LocationsLogic.SECTION_RECENT))
+    }
+
+    @Test
+    fun countryExpandCollapse_changesRowCount() {
+        // Regression (click-through QA defect 2): expanding a
+        // collapsed country group must add its server rows, and
+        // collapsing must remove them again.
+        val list = entries()
+        val collapsed = LocationsLogic.buildRows(
+            list, LocationsLogic.Tab.RECOMMENDED, "", emptyList(),
+            keyFor = { RecentLocations.keyFor(it) },
+        )
+        val expanded = LocationsLogic.buildRows(
+            list, LocationsLogic.Tab.RECOMMENDED, "", emptyList(),
+            keyFor = { RecentLocations.keyFor(it) },
+            expandedCountries = setOf("Germany"),
+        )
+        assertTrue(
+            "expand must add rows: ${collapsed.size} -> ${expanded.size}",
+            expanded.size > collapsed.size,
+        )
+        assertEquals(
+            listOf(1, 2),
+            serverIndices(expanded, LocationsLogic.SECTION_POPULAR),
+        )
+        assertEquals(
+            emptyList<Int>(),
+            serverIndices(collapsed, LocationsLogic.SECTION_POPULAR),
+        )
+    }
+
+    @Test
+    fun searchNoMatch_singleEmptyRow() {
+        // Regression (click-through QA defect 3): a search with no
+        // matches yields exactly one row — the empty-state row.
+        val rows = LocationsLogic.buildRows(
+            entries(), LocationsLogic.Tab.RECOMMENDED, "zzzz-no-match",
+            emptyList(), keyFor = { RecentLocations.keyFor(it) },
+        )
+        assertEquals(1, rows.size)
+        assertTrue(rows.single() is LocationsLogic.Row.Empty)
+    }
+
+    @Test
     fun emptyList_autoConnectPlusEmptyRow() {
         val rows = LocationsLogic.buildRows(
             listOf(entry(0, "Auto Connect", null, 0)),
