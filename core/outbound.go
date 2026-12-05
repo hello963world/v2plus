@@ -81,6 +81,29 @@ func sanitizeOutbound(obj map[string]any) {
 			obj["server_port"] = n
 		}
 	}
+	// Panels emit network as a comma string ("tcp,udp"); sing-box wants
+	// a list and rejects the string as an unknown network.
+	if s, ok := obj["network"].(string); ok && strings.Contains(s, ",") {
+		parts := []any{}
+		for _, p := range strings.Split(s, ",") {
+			if p = strings.TrimSpace(p); p != "" {
+				parts = append(parts, p)
+			}
+		}
+		obj["network"] = parts
+	}
+	// TUIC: udp_over_stream conflicts with udp_relay_mode at box init;
+	// the stream mode wins (it is the explicit opt-in).
+	if v, ok := obj["udp_over_stream"].(bool); ok && v {
+		delete(obj, "udp_relay_mode")
+	}
+	// xray dialect: streamSettings.network "tcp,udp" is not a transport;
+	// TCP carries the stream and UDP follows the outbound settings.
+	if ss, ok := obj["streamSettings"].(map[string]any); ok {
+		if s, ok := ss["network"].(string); ok && strings.Contains(s, ",") {
+			ss["network"] = strings.TrimSpace(strings.Split(s, ",")[0])
+		}
+	}
 }
 
 // normalizeRealityKeys rewrites REALITY public keys (sing-box
@@ -375,11 +398,11 @@ func Sco(outboundsJSON string) *ConnectionOutbound {
 		addr = net.JoinHostPort(host, strconv.Itoa(port))
 	}
 	return &ConnectionOutbound{
-		Id:       id,
-		Address:  addr,
-		Core:     e.Core,
-		Glass:    int64(e.Classification),
-		Outbound: converted,
+		Id:         id,
+		Address:    addr,
+		Core:       e.Core,
+		Glass:      int64(e.Classification),
+		Outbound:   converted,
 		Delay:      delays[best],
 		ProbeError: reasons[best],
 		Type:       outboundType(e),

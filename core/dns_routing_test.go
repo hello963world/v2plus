@@ -178,8 +178,12 @@ func TestDNSRoutingAllCombinationsHostCheck(t *testing.T) {
 	}
 
 	// Mixed template: DNS detours are explicit (remote via proxy,
-	// direct via local), not the recovered detour-less chain.
-	mixed := decodeCfg(t, configs["mixed"])
+	// direct via local), not the recovered detour-less chain. Asserted
+	// with a real proxy outbound: a direct slot strips the detour
+	// because sing-box refuses to start DNS detoured to empty direct.
+	mixed := decodeCfg(t, GenSingBoxMixedJson(
+		`{"type":"trojan","tag":"proxy-singbox","server":"example.com","server_port":443,"password":"secret","tls":{"enabled":true,"server_name":"example.com"}}`,
+		"127.0.0.1", 20801))
 	dns, _ := mixed["dns"].(map[string]any)
 	detours := map[string]any{}
 	for _, s := range dns["servers"].([]any) {

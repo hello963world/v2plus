@@ -229,6 +229,21 @@ func splitWireGuardEndpoint(outbound string) (slot, endpointsSuffix string) {
 		`, "endpoints": [` + string(epJSON) + `]`
 }
 
+// stripDirectDetour removes the dns-remote detour when the proxy slot
+// itself is a direct outbound: sing-box refuses to start a DNS transport
+// detoured to an empty direct outbound. Real proxy outbounds keep the
+// detour (remote DNS through the tunnel).
+func stripDirectDetour(cfg, slot, endpoints string) string {
+	if endpoints != "" {
+		return cfg // WireGuard endpoint carries the proxy-singbox tag
+	}
+	var obj map[string]any
+	if err := json.Unmarshal([]byte(slot), &obj); err != nil || obj["type"] != "direct" {
+		return cfg
+	}
+	return strings.Replace(cfg, `, "detour": "proxy-singbox"`, "", 1)
+}
+
 // injectEndpoints appends an endpoints array (from splitWireGuardEndpoint)
 // to a generated config, before its closing brace.
 func injectEndpoints(cfg, endpointsSuffix string) string {
@@ -262,7 +277,7 @@ func GenSingBoxConnJson(outbound, listenIP string, listenPort int64, irDirect bo
 	if err != nil {
 		return ""
 	}
-	return injectEndpoints(out, endpoints)
+	return injectEndpoints(stripDirectDetour(out, slot, endpoints), endpoints)
 }
 
 // GenSingBoxMixedJson is template C (proxy mode, no TUN). Not part of the
@@ -280,7 +295,7 @@ func GenSingBoxMixedJson(outbound, listenIP string, listenPort int64) string {
 	if err != nil {
 		return ""
 	}
-	return injectEndpoints(out, endpoints)
+	return injectEndpoints(stripDirectDetour(out, slot, endpoints), endpoints)
 }
 
 // GenXrayJson builds the xray-core config XrayPoint.Run starts: SOCKS

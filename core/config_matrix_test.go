@@ -131,6 +131,87 @@ func singBoxSamples() map[string]string {
 			"password":"secret",
 			"tls":{"enabled":true,"server_name":"example.com"}
 		}`,
+		"anytls": `{
+			"type":"anytls","server":"example.com","server_port":443,
+			"password":"secret","idle_session_check_interval":"30s",
+			"idle_session_timeout":"30s","min_idle_session":5,
+			"tls":{"enabled":true,"server_name":"example.com","insecure":false,
+				"utls":{"enabled":true,"fingerprint":"chrome"}}
+		}`,
+		"vless-multiplex-smux": fmt.Sprintf(`{
+			"type":"vless","server":"example.com","server_port":443,
+			"uuid":%q,"packet_encoding":"xudp",
+			"multiplex":{"enabled":true,"protocol":"smux","max_connections":4,
+				"min_streams":4,"padding":true},
+			"tls":{"enabled":true,"server_name":"example.com"}
+		}`, testUUID),
+		"trojan-multiplex-h2mux-ws": `{
+			"type":"trojan","server":"example.com","server_port":443,
+			"password":"secret",
+			"multiplex":{"enabled":true,"protocol":"h2mux","max_streams":32},
+			"tls":{"enabled":true,"server_name":"example.com"},
+			"transport":{"type":"ws","path":"/trojan","headers":{"Host":"example.com"}}
+		}`,
+		"vmess-multiplex-yamux-grpc": fmt.Sprintf(`{
+			"type":"vmess","server":"example.com","server_port":443,
+			"uuid":%q,"security":"auto",
+			"multiplex":{"enabled":true,"protocol":"yamux","max_connections":2},
+			"tls":{"enabled":true,"server_name":"example.com"},
+			"transport":{"type":"grpc","service_name":"vmess-grpc"}
+		}`, testUUID),
+		"vless-http-h2-transport": fmt.Sprintf(`{
+			"type":"vless","server":"example.com","server_port":443,
+			"uuid":%q,
+			"tls":{"enabled":true,"server_name":"example.com","alpn":["h2"]},
+			"transport":{"type":"http","host":["example.com"],"path":"/h2",
+				"method":"GET","idle_timeout":"15s","ping_timeout":"15s"}
+		}`, testUUID),
+		"trojan-grpc": `{
+			"type":"trojan","server":"example.com","server_port":443,
+			"password":"secret",
+			"tls":{"enabled":true,"server_name":"example.com"},
+			"transport":{"type":"grpc","service_name":"trojan-grpc","idle_timeout":"15s"}
+		}`,
+		// ECH (stdlib in 1.14, no with_ech tag) + TLS fragment + uTLS.
+		"vless-tls-ech-fragment-utls": fmt.Sprintf(`{
+			"type":"vless","server":"example.com","server_port":443,
+			"uuid":%q,"packet_encoding":"packetaddr",
+			"tls":{"enabled":true,"server_name":"example.com","fragment":true,
+				"record_fragment":true,"min_version":"1.3",
+				"ech":{"enabled":true,"query_server_name":"example.com"},
+				"utls":{"enabled":true,"fingerprint":"firefox"}},
+			"transport":{"type":"ws","path":"/ws","headers":{"Host":"example.com"}}
+		}`, testUUID),
+		"shadowsocks-plugin-obfs": `{
+			"type":"shadowsocks","server":"example.com","server_port":8388,
+			"method":"aes-256-gcm","password":"secret",
+			"plugin":"obfs-local","plugin_opts":"obfs=http;obfs-host=example.com",
+			"network":"tcp"
+		}`,
+		"shadowsocks-uot-object": `{
+			"type":"shadowsocks","server":"example.com","server_port":8388,
+			"method":"chacha20-ietf-poly1305","password":"secret",
+			"udp_over_tcp":{"enabled":true,"version":2},"network":"tcp,udp"
+		}`,
+		"hysteria2-port-hopping": `{
+			"type":"hysteria2","server":"example.com","server_port":443,
+			"server_ports":["20000:30000"],"hop_interval":"30s",
+			"password":"secret","up_mbps":50,"down_mbps":100,
+			"tls":{"enabled":true,"server_name":"example.com","alpn":["h3"]}
+		}`,
+		"tuic-udp-over-stream": fmt.Sprintf(`{
+			"type":"tuic","server":"example.com","server_port":443,
+			"uuid":%q,"password":"secret","congestion_control":"cubic",
+			"udp_relay_mode":"quic","udp_over_stream":true,"heartbeat":"10s",
+			"tls":{"enabled":true,"server_name":"example.com","alpn":["h3"]}
+		}`, testUUID),
+		// Legacy dialer fields panels may still emit.
+		"vless-legacy-dialer-fields": fmt.Sprintf(`{
+			"type":"vless","server":"example.com","server_port":443,
+			"uuid":%q,"network":"tcp,udp","udp_fragment":true,
+			"domain_resolver":"dns-direct","connect_timeout":"5s",
+			"tls":{"enabled":true,"server_name":"example.com","disable_sni":false}
+		}`, testUUID),
 	}
 }
 
@@ -191,6 +272,62 @@ func xraySamples() map[string]string {
 					"endpoint":"162.159.192.1:2408","keepAlive":25}],
 				"mtu":1408,"reserved":[1,2,3]}
 		}`, testWGPriv, testWGPub, testWGPSK),
+		// Real subscription payloads carry a mux object (device log shape:
+		// outbound {mux,protocol,settings,streamSettings,tag}).
+		"vmess-mux-ws": fmt.Sprintf(`{
+			"protocol":"vmess","mux":{"enabled":true,"concurrency":8,"xudpConcurrency":16},
+			"settings":{"vnext":[{"address":"example.com","port":443,
+				"users":[{"id":%q,"alterId":0,"security":"auto"}]}]},
+			"streamSettings":{"network":"ws","security":"tls",
+				"tlsSettings":{"serverName":"example.com"},
+				"wsSettings":{"path":"/vmess","headers":{"Host":"example.com"}}}
+		}`, testUUID),
+		"vless-xhttp": fmt.Sprintf(`{
+			"protocol":"vless",
+			"settings":{"vnext":[{"address":"example.com","port":443,
+				"users":[{"id":%q,"encryption":"none"}]}]},
+			"streamSettings":{"network":"xhttp","security":"tls",
+				"tlsSettings":{"serverName":"example.com","alpn":["h2"]},
+				"xhttpSettings":{"path":"/xhttp","host":"example.com","mode":"auto"}}
+		}`, testUUID),
+		"vless-splithttp-legacy-name": fmt.Sprintf(`{
+			"protocol":"vless",
+			"settings":{"vnext":[{"address":"example.com","port":443,
+				"users":[{"id":%q,"encryption":"none"}]}]},
+			"streamSettings":{"network":"splithttp","security":"tls",
+				"tlsSettings":{"serverName":"example.com"},
+				"splithttpSettings":{"path":"/split","host":"example.com"}}
+		}`, testUUID),
+		"vless-grpc-multimode": fmt.Sprintf(`{
+			"protocol":"vless",
+			"settings":{"vnext":[{"address":"example.com","port":443,
+				"users":[{"id":%q,"encryption":"none"}]}]},
+			"streamSettings":{"network":"grpc","security":"tls",
+				"tlsSettings":{"serverName":"example.com"},
+				"grpcSettings":{"serviceName":"grpc-service","multiMode":true}}
+		}`, testUUID),
+		"trojan-ws": `{
+			"protocol":"trojan",
+			"settings":{"servers":[{"address":"example.com","port":443,"password":"secret"}]},
+			"streamSettings":{"network":"ws","security":"tls",
+				"tlsSettings":{"serverName":"example.com"},
+				"wsSettings":{"path":"/trojan","headers":{"Host":"example.com"}}}
+		}`,
+		"vmess-tcp-http-header": fmt.Sprintf(`{
+			"protocol":"vmess",
+			"settings":{"vnext":[{"address":"example.com","port":80,
+				"users":[{"id":%q,"alterId":0,"security":"auto"}]}]},
+			"streamSettings":{"network":"tcp","security":"none",
+				"tcpSettings":{"header":{"type":"http","request":{"path":["/"],
+					"headers":{"Host":["example.com"]}}}}}
+		}`, testUUID),
+		"shadowsocks-2022": `{
+			"protocol":"shadowsocks",
+			"settings":{"servers":[{"address":"example.com","port":8388,
+				"method":"2022-blake3-aes-256-gcm",
+				"password":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}]},
+			"streamSettings":{"network":"tcp,udp"}
+		}`,
 	}
 }
 
@@ -292,5 +429,88 @@ func TestConfigMatrixWarpShapes(t *testing.T) {
 				t.Errorf("warp socks checkSingBoxConfig: %v", err)
 			}
 		})
+	}
+}
+
+// TestSingBoxTemplateSemantics pins DNS-hijack / IR-direct / UDP-relay
+// structure of the generated sing-box configs (direct + tun-to-socks):
+// hijack-dns must catch port 53, IR rule-sets must precede it only when
+// irDirect is on, remote DNS detours through the proxy, and the TUN /
+// SOCKS upstream keep UDP relay enabled.
+func TestSingBoxTemplateSemantics(t *testing.T) {
+	InitV2Env(assetsDir(t), "", t.TempDir())
+	entry := OutboundEntry{Core: "singbox", Outbound: json.RawMessage(singBoxSamples()["vless-ws"])}
+	converted, err := convertOutbound(entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type routeRule struct {
+		Port    []int  `json:"port"`
+		Action  string `json:"action"`
+		RuleSet string `json:"rule_set"`
+	}
+	parse := func(cfg string) (rules []routeRule, raw map[string]any) {
+		if err := json.Unmarshal([]byte(cfg), &raw); err != nil {
+			t.Fatal(err)
+		}
+		route, _ := raw["route"].(map[string]any)
+		b, _ := json.Marshal(route["rules"])
+		_ = json.Unmarshal(b, &rules)
+		if route["final"] != "proxy-singbox" {
+			t.Errorf("route.final = %v", route["final"])
+		}
+		return rules, raw
+	}
+	for _, irDirect := range []bool{true, false} {
+		for name, cfg := range map[string]string{
+			"conn":       GenSingBoxConnJson(converted, "0.0.0.0", 20800, irDirect),
+			"tunToSocks": GenSingBoxTunToSocks("127.0.0.1", 20800, irDirect),
+		} {
+			rules, raw := parse(cfg)
+			hijack := -1
+			for i, r := range rules {
+				if r.Action == "hijack-dns" {
+					hijack = i
+					if len(r.Port) != 1 || r.Port[0] != 53 {
+						t.Errorf("%s irDirect=%v hijack ports %v", name, irDirect, r.Port)
+					}
+				}
+				if r.RuleSet != "" && !irDirect {
+					t.Errorf("%s irDirect=false but rule_set rule present", name)
+				}
+			}
+			if hijack < 0 {
+				t.Errorf("%s irDirect=%v: no hijack-dns rule", name, irDirect)
+			}
+			// Hijack must precede IR-direct rules, else DNS to an
+			// Iranian resolver matches geoip-ir and leaks direct.
+			for i, r := range rules {
+				if r.RuleSet != "" && i < hijack {
+					t.Errorf("%s irDirect=%v: rule_set rule %d before hijack-dns %d", name, irDirect, i, hijack)
+				}
+			}
+			dns, _ := raw["dns"].(map[string]any)
+			servers, _ := dns["servers"].([]any)
+			remote, _ := servers[0].(map[string]any)
+			if remote["detour"] != "proxy-singbox" {
+				t.Errorf("%s dns-remote detour = %v", name, remote["detour"])
+			}
+			inbounds, _ := raw["inbounds"].([]any)
+			tun, _ := inbounds[0].(map[string]any)
+			if tun["endpoint_independent_nat"] != true {
+				t.Errorf("%s TUN endpoint_independent_nat = %v (UDP relay)", name, tun["endpoint_independent_nat"])
+			}
+			if err := checkSingBoxConfig(cfg); err != nil {
+				t.Errorf("%s irDirect=%v check: %v", name, irDirect, err)
+			}
+		}
+	}
+	// SOCKS upstream (xray/Warp front-end) must relay UDP over TCP.
+	var raw map[string]any
+	_ = json.Unmarshal([]byte(GenSingBoxTunToSocks("127.0.0.1", 20800, true)), &raw)
+	outbounds, _ := raw["outbounds"].([]any)
+	socks, _ := outbounds[0].(map[string]any)
+	if socks["udp_over_tcp"] != true {
+		t.Errorf("socks upstream udp_over_tcp = %v", socks["udp_over_tcp"])
 	}
 }
