@@ -192,6 +192,31 @@ object Motion {
         }
     }
 
+    /**
+     * Staggered one-by-one entrance for the rows currently laid out:
+     * fade + gentle rise, ~50 ms apart, total capped so long lists
+     * never feel slow. Transform/alpha only; honours animator scale.
+     * Call after a list-content change (not on ping updates).
+     */
+    fun RecyclerView.animateRowsInStaggered() {
+        if (!animationsEnabled(context)) return
+        val rise = 18f * resources.displayMetrics.density
+        val rowDuration = duration(context, 340)
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            child.animate().cancel()
+            child.alpha = 0f
+            child.translationY = rise
+            child.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay(minOf(i * 50L, 400L))
+                .setDuration(rowDuration)
+                .setInterpolator(emphasizedDecelerate)
+                .start()
+        }
+    }
+
     /** Small press/selection pulse on a list row (transform only). */
     fun View.pulse() {
         val total = duration(context, 180)

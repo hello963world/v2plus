@@ -66,8 +66,12 @@ class MainActivity : AppCompatActivity(),
     private var adapter: ConfigAdapter? = null
     private var listClickable: Boolean = true
 
-    private lateinit var connectedTint: ColorStateList
-    private lateinit var disconnectedTint: ColorStateList
+    // List-loading UX: skeleton shimmer shown only while the list is
+    // empty (first load); identity signature of the last rendered
+    // list so the staggered entrance runs on real list changes only.
+    private var skeletonView: View? = null
+    private var skeletonAnimator: android.animation.ObjectAnimator? = null
+    private var lastListSignature: Int? = null
 
     private var savedOrientation: Int = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
 
@@ -242,6 +246,7 @@ class MainActivity : AppCompatActivity(),
         AppState.fabProgressCircle?.hideProgress()
         if (::connProgress.isInitialized) connProgress.animate().cancel()
         if (::progressOverlay.isInitialized) progressOverlay.animate().cancel()
+        hideSkeleton()
         if (SubscriptionFlows.host === this) SubscriptionFlows.host = null
         try {
             unregisterReceiver(connectionReceiver)
@@ -522,6 +527,14 @@ class MainActivity : AppCompatActivity(),
     // -- SubscriptionFlows.Host ---------------------------------------------------------
 
     override fun rebuildAdapter() {
+        // Identity signature (name+outbounds): ping/proto-only
+        // refreshes must not replay the entrance animation.
+        val signature = AppState.configs.fold(17) { acc, c ->
+            (acc * 31 + c.name.hashCode()) * 31 + c.outbounds.hashCode()
+        }
+        val listChanged = lastListSignature != null && signature != lastListSignature
+        lastListSignature = signature
+        if (AppState.configs.size > 1) hideSkeleton()
         val existing = adapter
         if (existing == null) {
             adapter = ConfigAdapter(AppState.configs, listClickable, this)
@@ -530,6 +543,13 @@ class MainActivity : AppCompatActivity(),
         } else {
             // DiffUtil update: rows animate in place, scroll is kept.
             existing.updateConfigs(AppState.configs, listClickable)
+            if (listChanged) {
+                // Servers arrive one by one: staggered fade+rise of
+                // the visible rows once DiffUtil has laid them out.
+                recyclerView.post {
+                    with(Motion) { recyclerView.animateRowsInStaggered() }
+                }
+            }
         }
     }
 
@@ -570,14 +590,117 @@ class MainActivity : AppCompatActivity(),
     }
 
     override fun showProgressOverlay(visible: Boolean, autoConnectStyle: Boolean) {
-        with(Motion) { progressOverlay.setVisibleAnimated(visible) }
-        if (visible) {
-            overlayText.text = if (autoConnectStyle) {
-                "Connecting to the best server…"
+        if (autoConnectStyle) {
+            with(Motion) { progressOverlay.setVisibleAnimated(visible) }
+            if (visible) overlayText.text = "Connecting to the best server…"
+            return
+        }
+        // Subscription update: no blocking overlay over/behind the
+        // config list. Feedback is the toolbar refresh spin, a thin
+        // top progress bar, and — only while the list is still
+        // empty — skeleton shimmer rows where servers will land.
+        if (::progressOverlay.isInitialized) progressOverlay.visibility = View.GONE
+        if (::connProgress.isInitialized && !AppState.isConnected) {
+            with(Motion) { connProgress.setVisibleAnimated(visible) }
+        }
+        if (visible && AppState.configs.size <= 1) showSkeleton() else hideSkeleton()
+    }
+
+    private fun showSkeleton() {
+        val skeleton = skeletonView ?: buildSkeleton().also { skeletonView = it }
+        if (skeleton.visibility == View.VISIBLE) return
+        skeleton.visibility = View.VISIBLE
+        if (Motion.animationsEnabled(this)) {
+            skeletonAnimator?.cancel()
+            skeletonAnimator = android.animation.ObjectAnimator
+                .ofFloat(skeleton, View.ALPHA, 0.45f, 0.9f).apply {
+                    duration = 650
+                    repeatMode = android.animation.ValueAnimator.REVERSE
+                    repeatCount = android.animation.ValueAnimator.INFINITE
+                    start()
+                }
+        }
+    }
+
+    private fun hideSkeleton() {
+        skeletonAnimator?.cancel()
+        skeletonAnimator = null
+        skeletonView?.let {
+            it.alpha = 1f
+            it.visibility = View.GONE
+        }
+    }
+
+    /** Placeholder rows mirroring a server card: flag square + lines. */
+    private fun buildSkeleton(): View {
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        fun themeColor(attr: Int): Int {
+            val value = android.util.TypedValue()
+            theme.resolveAttribute(attr, value, true)
+            return if (value.resourceId != 0) {
+                ContextCompat.getColor(this, value.resourceId)
             } else {
-                "Updating servers…"
+                value.data
             }
         }
+        fun rounded(color: Int, radiusDp: Int) =
+            android.graphics.drawable.GradientDrawable().apply {
+                setColor(color)
+                cornerRadius = radiusDp * density
+            }
+        val cardColor = themeColor(android.R.attr.colorBackground)
+        val blockColor = themeColor(com.google.android.material.R.attr.colorSurfaceVariant)
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), 0)
+            visibility = View.GONE
+        }
+        repeat(5) {
+            val row = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                background = rounded(cardColor, 20)
+                setPadding(dp(16), dp(16), dp(16), dp(16))
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(80),
+                ).apply { bottomMargin = dp(12) }
+            }
+            row.addView(View(this).apply {
+                background = rounded(blockColor, 12)
+                layoutParams = android.widget.LinearLayout.LayoutParams(dp(44), dp(44))
+            })
+            val lines = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f,
+                ).apply { marginStart = dp(12) }
+            }
+            lines.addView(View(this).apply {
+                background = rounded(blockColor, 6)
+                layoutParams = android.widget.LinearLayout.LayoutParams(dp(150), dp(14))
+            })
+            lines.addView(View(this).apply {
+                background = rounded(blockColor, 6)
+                layoutParams = android.widget.LinearLayout.LayoutParams(dp(90), dp(11))
+                    .apply { topMargin = dp(8) }
+            })
+            row.addView(lines)
+            row.addView(View(this).apply {
+                background = rounded(blockColor, 10)
+                layoutParams = android.widget.LinearLayout.LayoutParams(dp(56), dp(24))
+            })
+            container.addView(row)
+        }
+        // Overlay the list area inside the coordinator layout.
+        findViewById<android.view.ViewGroup>(R.id.main_content)?.addView(
+            container,
+            android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        return container
     }
 
     override fun lockOrientation() {
