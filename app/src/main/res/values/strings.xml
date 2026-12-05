@@ -28,4 +28,25 @@
     <string name="stop">Stop</string>
     <string name="subscription">Subscription</string>
     <string name="traffic">Traffic : -</string>
+
+    <!-- In-app software update (GitHub Releases) -->
+    <string name="app_update_menu">به‌روزرسانی نرم‌افزار</string>
+    <string name="app_update_checking">در حال بررسی به‌روزرسانی...</string>
+    <string name="app_update_latest">آخرین نسخه نصب است</string>
+    <string name="app_update_available_title">نسخه جدید آماده است</string>
+    <string name="app_update_available_message">نسخه %1$s منتشر شده است.\nنسخه فعلی: %2$s\nحجم دانلود: %3$s\n\nدانلود داخل برنامه انجام می‌شود و بعد صفحه نصب باز خواهد شد.</string>
+    <string name="app_update_download">دانلود و نصب</string>
+    <string name="app_update_downloading">در حال دانلود به‌روزرسانی...</string>
+    <string name="app_update_download_size">%1$s از %2$s</string>
+    <string name="app_update_cancel">لغو</string>
+    <string name="app_update_cancelled">دانلود لغو شد</string>
+    <string name="app_update_failed">دانلود به‌روزرسانی ناموفق بود، دوباره تلاش کنید</string>
+    <string name="app_update_check_failed">بررسی به‌روزرسانی ناموفق بود، اتصال اینترنت را چک کنید</string>
+    <string name="app_update_ready_title">دانلود کامل شد</string>
+    <string name="app_update_ready_message">نسخه %1$s دانلود شد. برای نصب ادامه می‌دهید؟</string>
+    <string name="app_update_install">نصب</string>
+    <string name="app_update_permission_title">اجازه نصب لازم است</string>
+    <string name="app_update_permission_message">برای نصب نسخه جدید، در صفحه بعد اجازه نصب برنامه از V2PLUS را فعال کنید و برگردید؛ نصب خودکار ادامه پیدا می‌کند.</string>
+    <string name="app_update_permission_button">رفتن به تنظیمات</string>
+    <string name="app_update_install_failed">باز کردن صفحه نصب ناموفق بود</string>
 </resources>

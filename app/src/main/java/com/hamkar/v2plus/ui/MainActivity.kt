@@ -317,6 +317,7 @@ class MainActivity : AppCompatActivity(),
             R.id.nav_settings -> startActivity(Intent(this, SettingsActivity::class.java))
             R.id.nav_split -> startActivity(Intent(this, PerAppTunnelingActivity::class.java))
             R.id.nav_rmsub -> removeSubscription()
+            R.id.nav_app_update -> AppUpdater.check(this)
             R.id.nav_exit -> finishAffinity()
             R.id.nav_darkmode -> return false
         }

@@ -135,4 +135,7 @@ dependencies {
     // Go core: gomobile bindings + libv2ray.so (both ABIs), built from
     // core/ with Go 1.27.4 / sing-box v1.14.7 / xray-core v26.11.9.
     implementation(files("libs/libv2ray.aar"))
+
+    // JVM unit tests (in-app updater version/JSON logic).
+    testImplementation("junit:junit:4.13.2")
 }

@@ -11,6 +11,10 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- In-app updater: lets the user grant "install unknown apps"
+         for V2PLUS so a downloaded GitHub-release APK can be handed
+         to the system installer. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -115,6 +119,22 @@
         <activity
             android:name="com.hamkar.v2plus.ui.PerAppTunnelingActivity"
             android:exported="false" />
+
+        <!-- Shares only the downloaded update APK (cache/files
+             updates/ dirs, see res/xml/file_paths.xml) with the
+             system installer. The authority is the expanded
+             ${applicationId}.fileprovider so the manual sandbox
+             manifest merge, which does not expand placeholders in
+             the app manifest, produces the same value as Gradle. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.hamkar.v2plus.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <receiver
             android:name="com.hamkar.v2plus.bg.UpgradeReceiver"
