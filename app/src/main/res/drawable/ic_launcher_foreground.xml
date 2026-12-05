@@ -1,42 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- V2PLUS launcher foreground: geometric white V with a superscript plus
-     (the "PLUS" of V2PLUS). Round caps/joins match the Lucide icon system.
-     Mark bounds x 26..82.8, y 34.5..73.5 on the 108dp adaptive canvas:
-     centred optically and inside the 66dp safe-zone circle, so circle,
-     squircle and rounded-square masks never clip it. -->
+<!-- V2PLUS launcher foreground: security shield (Lucide shield geometry,
+     round joins) filled white-to-ice, with the V mark inside in deep
+     Telegram blue. Shield bounds approx x 34..74, y 30..78 on the 108dp
+     adaptive canvas: optically centred and inside the 66dp safe-zone
+     circle, so circle, squircle and rounded-square masks never clip it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- V -->
+    <!-- Shield, Lucide 24dp geometry scaled x2.5 and centred. -->
+    <group
+        android:scaleX="2.5"
+        android:scaleY="2.5"
+        android:translateX="24"
+        android:translateY="23.1">
+        <path android:pathData="M20,13c0,5 -3.5,7.5 -7.66,8.95a1,1 0 0,1 -0.67,-0.01C7.5,20.5 4,18 4,13V6a1,1 0,0 1,1 -1c2,0 4.5,-1.2 6.24,-2.72a1.17,1.17 0,0 1,1.52 0C14.51,3.81 17,5 19,5a1,1 0,0 1,1 1Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="12"
+                    android:startY="2"
+                    android:endX="12"
+                    android:endY="22">
+                    <item android:offset="0" android:color="#FFFFFF" />
+                    <item android:offset="1" android:color="#D9EEFC" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+    <!-- Inner hairline echo of the shield for depth. -->
+    <group
+        android:scaleX="2.18"
+        android:scaleY="2.18"
+        android:translateX="27.8"
+        android:translateY="27.1">
+        <path
+            android:pathData="M20,13c0,5 -3.5,7.5 -7.66,8.95a1,1 0 0,1 -0.67,-0.01C7.5,20.5 4,18 4,13V6a1,1 0,0 1,1 -1c2,0 4.5,-1.2 6.24,-2.72a1.17,1.17 0,0 1,1.52 0C14.51,3.81 17,5 19,5a1,1 0,0 1,1 1Z"
+            android:strokeColor="#2E2481CC"
+            android:strokeWidth="0.7"
+            android:strokeLineJoin="round" />
+    </group>
+    <!-- V mark inside the shield. -->
     <path
-        android:pathData="M30.5,39 L43.5,69 L56.5,39"
-        android:strokeWidth="9"
+        android:pathData="M45,46.5 L54,62.5 L63,46.5"
+        android:strokeColor="#1B6FB8"
+        android:strokeWidth="5.5"
         android:strokeLineCap="round"
-        android:strokeLineJoin="round">
-        <aapt:attr name="android:strokeColor">
-            <gradient
-                android:type="linear"
-                android:startX="43.5"
-                android:startY="34"
-                android:endX="43.5"
-                android:endY="74">
-                <item android:offset="0" android:color="#FFFFFF" />
-                <item android:offset="1" android:color="#DCEFFF" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <!-- Plus, top aligned with the V terminals. -->
-    <path
-        android:pathData="M65,46 H80"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="5.5"
-        android:strokeLineCap="round" />
-    <path
-        android:pathData="M72.5,38.5 V53.5"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="5.5"
-        android:strokeLineCap="round" />
+        android:strokeLineJoin="round" />
 </vector>
