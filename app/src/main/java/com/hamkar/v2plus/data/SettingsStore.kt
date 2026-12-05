@@ -47,6 +47,12 @@ object SettingsStore {
         kv?.decodeString(key) ?: memory[key] as? String
 
     private fun putString(key: String, value: String?) {
+        // Skip unchanged writes: several callers re-persist identical
+        // values on every launch/update/ping (blocked-apps mirror,
+        // config list after ping-all, traffic/expiry), and each MMKV
+        // encode dirties mmap pages that later flush to flash.
+        // Comparing first is a cheap in-memory read.
+        if (getString(key) == value) return
         val store = kv
         if (store != null) {
             if (value == null) store.removeValueForKey(key) else store.encode(key, value)
@@ -61,6 +67,8 @@ object SettingsStore {
         kv?.decodeInt(key, default) ?: (memory[key] as? Int) ?: default
 
     private fun putInt(key: String, value: Int) {
+        if (kv != null && kv!!.containsKey(key) && getInt(key, value) == value) return
+        if (kv == null && memory[key] == value) return
         val store = kv
         if (store != null) store.encode(key, value) else memory[key] = value
     }
@@ -69,6 +77,17 @@ object SettingsStore {
         kv?.decodeBool(key, default) ?: (memory[key] as? Boolean) ?: default
 
     private fun putBool(key: String, value: Boolean) {
+        if (kv != null && kv!!.containsKey(key) && getBool(key, value) == value) return
+        if (kv == null && memory[key] == value) return
+        val store = kv
+        if (store != null) store.encode(key, value) else memory[key] = value
+    }
+
+    private fun getLong(key: String, default: Long): Long =
+        kv?.decodeLong(key, default) ?: (memory[key] as? Long) ?: default
+
+    private fun putLong(key: String, value: Long) {
+        if (getLong(key, value) == value && (kv?.containsKey(key) == true || memory.containsKey(key))) return
         val store = kv
         if (store != null) store.encode(key, value) else memory[key] = value
     }

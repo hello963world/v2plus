@@ -58,11 +58,10 @@ class AppListAdapter : RecyclerView.Adapter<AppListAdapter.Holder>() {
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val app = apps.getOrNull(position) ?: return
+        // Cached colors: getColor() is a resource lookup and does
+        // not belong in the per-bind hot path.
         holder.body.setBackgroundColor(
-            ContextCompat.getColor(
-                holder.itemView.context,
-                if (AppState.isDarkMode) R.color.ConfBgDark else R.color.ConfBgLight,
-            )
+            if (AppState.isDarkMode) bgColorDark(holder) else bgColorLight(holder)
         )
         holder.name.text = app.appName
         holder.packageName.text = app.packageName
@@ -127,8 +126,28 @@ class AppListAdapter : RecyclerView.Adapter<AppListAdapter.Holder>() {
         }
     }
 
+    private var cachedBgDark: Int? = null
+    private var cachedBgLight: Int? = null
+
+    private fun bgColorDark(holder: Holder): Int = cachedBgDark
+        ?: ContextCompat.getColor(holder.itemView.context, R.color.ConfBgDark)
+            .also { cachedBgDark = it }
+
+    private fun bgColorLight(holder: Holder): Int = cachedBgLight
+        ?: ContextCompat.getColor(holder.itemView.context, R.color.ConfBgLight)
+            .also { cachedBgLight = it }
+
     companion object {
-        private val iconCache = LruCache<String, Drawable>(128)
+        // Byte-bounded (~4 MiB): a count bound of 128 full-size
+        // adaptive-icon drawables can hold far more bitmap memory
+        // than intended on high-density devices.
+        private val iconCache = object : LruCache<String, Drawable>(4 * 1024) {
+            override fun sizeOf(key: String, value: Drawable): Int {
+                val w = maxOf(1, value.intrinsicWidth)
+                val h = maxOf(1, value.intrinsicHeight)
+                return maxOf(1, w * h * 4 / 1024)
+            }
+        }
         private val iconExecutor = Executors.newFixedThreadPool(4)
         private val iconInFlight: MutableSet<String> =
             java.util.Collections.newSetFromMap(

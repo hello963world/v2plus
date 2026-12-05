@@ -44,9 +44,35 @@ class ConfigAdapter(
      * full notifyDataSetChanged() flash. Identity is name+outbounds;
      * ping/proto changes are content changes on the same row.
      */
+    private var diffGeneration = 0
+
     fun updateConfigs(newConfigs: List<ServerConfig>, newClickable: Boolean) {
         val oldConfigs = configs
-        val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+        // Large lists: DiffUtil on the main thread is a visible
+        // freeze during subscription update. Compute on a worker
+        // and dispatch on main; a generation guard drops stale
+        // results if a newer update lands meanwhile.
+        if (oldConfigs.size + newConfigs.size > 400) {
+            val generation = ++diffGeneration
+            Thread {
+                val diff = computeDiff(oldConfigs, newConfigs)
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    if (generation == diffGeneration) {
+                        applyDiff(newConfigs, newClickable, diff)
+                    }
+                }
+            }.start()
+            return
+        }
+        diffGeneration++
+        applyDiff(newConfigs, newClickable, computeDiff(oldConfigs, newConfigs))
+    }
+
+    private fun computeDiff(
+        oldConfigs: List<ServerConfig>,
+        newConfigs: List<ServerConfig>,
+    ): DiffUtil.DiffResult =
+        DiffUtil.calculateDiff(object : DiffUtil.Callback() {
             override fun getOldListSize(): Int = oldConfigs.size
             override fun getNewListSize(): Int = newConfigs.size
             override fun areItemsTheSame(oldPos: Int, newPos: Int): Boolean =
@@ -61,6 +87,12 @@ class ConfigAdapter(
 
             override fun getChangePayload(oldPos: Int, newPos: Int): Any = PAYLOAD_PING
         })
+
+    private fun applyDiff(
+        newConfigs: List<ServerConfig>,
+        newClickable: Boolean,
+        diff: DiffUtil.DiffResult,
+    ) {
         val clickableChanged = clickable != newClickable
         configs = newConfigs
         stableIds = computeStableIds(newConfigs)
@@ -112,10 +144,16 @@ class ConfigAdapter(
         // code points (four UTF-16 chars), not one surrogate pair.
         // FlagResolver also handles flags after prefixes/whitespace and
         // falls back to a country name/code in the server name.
-        val resolvedFlag = FlagResolver.resolve(config.name, AppState.countries)
-        holder.flagView.setImageResource(
-            resolvedFlag.country?.resource ?: R.drawable.unknown_country
-        )
+        // Cached per name: resolve() scans the name and, on the
+        // fallback path, matches against every country — per bind.
+        val resolvedFlag = flagCache.get(config.name)
+            ?: FlagResolver.resolve(config.name, AppState.countries)
+                .also { flagCache.put(config.name, it) }
+        val flagRes = resolvedFlag.country?.resource ?: R.drawable.unknown_country
+        if (holder.flagView.tag != flagRes) {
+            holder.flagView.tag = flagRes
+            holder.flagView.setImageResource(flagRes)
+        }
         applyFlagMatrix(holder.flagView)
         holder.nameView.text = resolvedFlag.displayName
 
@@ -155,10 +193,9 @@ class ConfigAdapter(
         if (viewPx <= 0 || intrinsic <= 0) return
         val scale = viewPx * 1.4143f / intrinsic
         val offset = (viewPx - intrinsic * scale) / 2f
-        flagView.imageMatrix = Matrix().apply {
-            setScale(scale, scale)
-            postTranslate(offset, offset)
-        }
+        flagMatrix.setScale(scale, scale)
+        flagMatrix.postTranslate(offset, offset)
+        flagView.imageMatrix = flagMatrix
     }
 
     private fun bindPing(holder: Holder, config: ServerConfig, dark: Boolean, animate: Boolean) {
@@ -208,19 +245,15 @@ class ConfigAdapter(
         val card = holder.bodyLayout.parent as? com.google.android.material.card.MaterialCardView
         if (position == AppState.selectedPos) {
             card?.setCardBackgroundColor(
-                ContextCompat.getColor(
-                    context, if (dark) R.color.selectedConfBgDark else R.color.selectedConfBgLight
-                )
+                cachedColor(if (dark) R.color.selectedConfBgDark else R.color.selectedConfBgLight)
             )
-            card?.strokeColor = ContextCompat.getColor(context, R.color.selectedConfStroke)
+            card?.strokeColor = cachedColor(R.color.selectedConfStroke)
             card?.strokeWidth = (2 * context.resources.displayMetrics.density).toInt()
         } else {
             card?.setCardBackgroundColor(
-                ContextCompat.getColor(context, if (dark) R.color.ConfBgDark else R.color.ConfBgLight)
+                cachedColor(if (dark) R.color.ConfBgDark else R.color.ConfBgLight)
             )
-            card?.strokeColor = ContextCompat.getColor(
-                context, if (dark) R.color.cardStrokeDark else R.color.cardStrokeLight
-            )
+            card?.strokeColor = cachedColor(if (dark) R.color.cardStrokeDark else R.color.cardStrokeLight)
             card?.strokeWidth = (1 * context.resources.displayMetrics.density).toInt()
         }
         if (animate) {
@@ -291,7 +324,16 @@ class ConfigAdapter(
         super.onViewRecycled(holder)
     }
 
+    // Cached selection colors (getColor per bind is a resource
+    // lookup in the scroll hot path) and a reusable flag matrix.
+    private val colorCache = HashMap<Int, Int>()
+    private fun cachedColor(res: Int): Int =
+        colorCache.getOrPut(res) { ContextCompat.getColor(context, res) }
+    private val flagMatrix = Matrix()
+
     companion object {
+        private val flagCache =
+            android.util.LruCache<String, FlagResolver.Result>(256)
         const val PAYLOAD_PING = "payload_ping"
         const val PAYLOAD_SELECTION = "payload_selection"
         const val PAYLOAD_STATE = "payload_state"

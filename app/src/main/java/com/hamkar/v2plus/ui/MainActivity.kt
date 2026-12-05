@@ -156,9 +156,9 @@ class MainActivity : AppCompatActivity(),
         fab.backgroundTintList = if (AppState.isConnected) connectedTint else disconnectedTint
         fab.contentDescription = if (AppState.isConnected) "Disconnect" else "Connect"
         fab.setOnClickListener { onFabClicked() }
-        with(Motion) {
         with(Motion) { fab.installPressFeedback() }
         if (AppState.isKillSwitchBlocking) showBlockedFab()
+        with(Motion) {
             fab.animateIn(delayMs = 80)
             AppState.layoutTest?.animateIn(delayMs = 40)
         }
@@ -238,9 +238,9 @@ class MainActivity : AppCompatActivity(),
         pingFlushHandler.removeCallbacks(pingFlushRunnable)
         if (::recyclerView.isInitialized) recyclerView.itemAnimator?.endAnimations()
         AppState.fab?.let { with(Motion) { it.cancelMotion() } }
-        AppState.fabProgressCircle?.hideProgress()
         toolbarActionView("Update sub")?.let { with(Motion) { it.cancelButtonMotion() } }
         toolbarActionView("Ping all")?.let { with(Motion) { it.cancelButtonMotion() } }
+        AppState.fabProgressCircle?.hideProgress()
         if (::connProgress.isInitialized) connProgress.animate().cancel()
         if (::progressOverlay.isInitialized) progressOverlay.animate().cancel()
         if (SubscriptionFlows.host === this) SubscriptionFlows.host = null
@@ -326,8 +326,9 @@ class MainActivity : AppCompatActivity(),
         AppState.tvTestState?.let {
             with(Motion) { it.setTextAnimated("Connected, tap to check connection") }
         }
-        setHeaderStatus(AppState.selectedConfig?.name?.let { "Connected \u00b7 $it" } ?: "Connected")
+        setHeaderStatus(AppState.selectedConfig?.name?.let { "Connected · $it" } ?: "Connected")
         AppState.fabProgressCircle?.beginFinalAnimation()
+        AppState.fab?.let { with(Motion) { it.stopLoopPulse() } }
         AppState.fab?.contentDescription = "Disconnect"
         AppState.fab?.let { with(Motion) { it.animateState(connectedTint, show = true) } }
         with(Motion) { connProgress.setVisibleAnimated(false) }
@@ -335,7 +336,6 @@ class MainActivity : AppCompatActivity(),
         setListClickable(false)
     }
 
-        AppState.fab?.let { with(Motion) { it.stopLoopPulse() } }
     private fun onVpnDisconnected() {
         try {
             AppState.xrayPoint.stop()
@@ -364,14 +364,6 @@ class MainActivity : AppCompatActivity(),
         setListClickable(true)
     }
 
-    // -- toolbar ------------------------------------------------------------------
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        // The options menu must be inflated here, not via app:menu in
-        // the layout: setSupportActionBar() hands the toolbar to
-        // AppCompat's menu panel, which replaces any layout-inflated
-        // menu with the activity options menu. Without this override
-        // that menu is empty, so Ping, Update and the overflow button
 
     // -- button animations ------------------------------------------------------
 
@@ -420,6 +412,14 @@ class MainActivity : AppCompatActivity(),
         with(Motion) { fab.startBlockedPulse() }
     }
 
+    // -- toolbar ------------------------------------------------------------------
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        // The options menu must be inflated here, not via app:menu in
+        // the layout: setSupportActionBar() hands the toolbar to
+        // AppCompat's menu panel, which replaces any layout-inflated
+        // menu with the activity options menu. Without this override
+        // that menu is empty, so Ping, Update and the overflow button
         // all disappear.
         menuInflater.inflate(
             if (AppState.isDarkMode) R.menu.toolbar_items_dark else R.menu.toolbar_items_white,
@@ -519,7 +519,7 @@ class MainActivity : AppCompatActivity(),
             // list and fetch the new subscription automatically.
             wipeSubscription()
             if (isOnline()) {
-                SubscriptionFlows.updateSubscription()
+                SubscriptionFlows.updateSubscription(explicit = true)
             } else {
                 toastLong("Please check your internet connection")
             }
@@ -540,12 +540,34 @@ class MainActivity : AppCompatActivity(),
         }
     }
 
+    // Ping-result batching: 16 parallel probes completing together
+    // used to fire 16 notifyItemChanged + row animations in one
+    // frame. Positions are coalesced and flushed every 80 ms.
+    private val pendingPingPositions = LinkedHashSet<Int>()
+    private val pingFlushHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var pingFlushScheduled = false
+    private val pingFlushRunnable = Runnable {
+        pingFlushScheduled = false
+        val current = adapter ?: return@Runnable
+        val positions = pendingPingPositions.toList()
+        pendingPingPositions.clear()
+        for (position in positions) {
+            if (position in 0 until current.itemCount) {
+                current.notifyItemChanged(position, ConfigAdapter.PAYLOAD_PING)
+            }
+        }
+    }
+
     override fun notifyConfigChanged(position: Int) {
         // A ping result can arrive after the list was replaced with a
         // shorter one; never notify outside the current adapter's range.
         val current = adapter ?: return
         if (position in 0 until current.itemCount) {
-            current.notifyItemChanged(position, ConfigAdapter.PAYLOAD_PING)
+            pendingPingPositions.add(position)
+            if (!pingFlushScheduled) {
+                pingFlushScheduled = true
+                pingFlushHandler.postDelayed(pingFlushRunnable, 80L)
+            }
         }
     }
 
@@ -606,7 +628,7 @@ class MainActivity : AppCompatActivity(),
             .setTitle("❗️ Update failed ❗️")
             .setPositiveButton("Retry") { _, _ ->
                 if (isOnline()) {
-                    SubscriptionFlows.updateSubscription()
+                    SubscriptionFlows.updateSubscription(explicit = true)
                 } else {
                     toastLong("Please check your internet connection")
                 }

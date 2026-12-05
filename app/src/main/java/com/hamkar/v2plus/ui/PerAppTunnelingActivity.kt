@@ -287,6 +287,9 @@ class PerAppTunnelingActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    /** Direct-set signature of the last actual persist (dedupe). */
+    private var lastPersistedSignature: Set<String>? = null
+
     private fun persist() {
         if (!loaded) return
         try {
@@ -296,11 +299,17 @@ class PerAppTunnelingActivity : AppCompatActivity() {
             for (serialized in AppState.blockedApps) {
                 modeByPackage[serialized.packageName]?.let { serialized.mode = it }
             }
-            SettingsStore.blockedApps = AppState.blockedApps
             val directSignature = AppState.blockedApps
                 .filter { it.mode == PerAppPolicy.MODE_DIRECT }
                 .map { it.packageName }
                 .toSet()
+            // Dedupe: save tap + onPause (and home + onPause) each
+            // called persist(), writing and logging twice per save
+            // with identical modes. Modes are the only persisted
+            // state, so an unchanged direct set means no work.
+            if (directSignature == lastPersistedSignature) return
+            lastPersistedSignature = directSignature
+            SettingsStore.blockedApps = AppState.blockedApps
             val previous = appliedDirectSignature
             appliedDirectSignature = directSignature
             if (previous != null && previous != directSignature &&

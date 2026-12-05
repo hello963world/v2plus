@@ -253,10 +253,19 @@ class MainApplication : Application() {
             }
         }
         AppState.blockedApps = rebuilt
-        try {
-            SettingsStore.blockedApps = rebuilt
-        } catch (e: Exception) {
-            // Persistence is best-effort here, as in the original.
+        // Skip the serialize + MMKV write when nothing changed
+        // (the common launch): the mirror was re-persisted whole
+        // on every startup even with identical apps/modes.
+        val unchanged = stored.size == rebuilt.size &&
+            stored.zip(rebuilt).all { (a, b) ->
+                a.appName == b.appName && a.packageName == b.packageName && a.mode == b.mode
+            }
+        if (!unchanged) {
+            try {
+                SettingsStore.blockedApps = rebuilt
+            } catch (e: Exception) {
+                // Persistence is best-effort here, as in the original.
+            }
         }
     }
 
@@ -346,7 +355,7 @@ class MainApplication : Application() {
                 if (assetSize > 0 && target.isFile && target.length() == assetSize) continue
                 assets.open(name).use { input ->
                     File(targetDir, name).outputStream().use { output ->
-                        val buffer = ByteArray(1024)
+                        val buffer = ByteArray(8192)
                         while (true) {
                             val read = input.read(buffer)
                             if (read <= 0) break

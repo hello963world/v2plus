@@ -51,7 +51,7 @@ class FABProgressCircle @JvmOverloads constructor(
         override fun run() {
             arcAngle = (arcAngle + 10f) % 360f
             invalidate()
-            if (progressVisible) postDelayed(this, 16L)
+            if (progressVisible) postOnAnimation(this)
         }
     }
 

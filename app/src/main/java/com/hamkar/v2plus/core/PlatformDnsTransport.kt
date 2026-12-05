@@ -17,7 +17,10 @@ import java.util.concurrent.Executors
  */
 object PlatformDnsTransport : LocalDNSTransport {
 
-    private val executor = Executors.newCachedThreadPool()
+    // Bounded: a cached pool grows one thread per concurrent DNS
+    // exchange burst and keeps them for 60 s; 8 is ample for
+    // resolver callbacks and caps thread/stack memory.
+    private val executor = Executors.newFixedThreadPool(8)
 
     override fun raw(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 

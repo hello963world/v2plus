@@ -42,20 +42,35 @@ class LogActivity : AppCompatActivity() {
     private var query: String = ""
     private var paused: Boolean = false
 
+    // Live-tail batching: while connected the core can emit many
+    // debug lines per second; one runOnUiThread + notify + smooth
+    // scroll per entry froze the UI. Entries are queued and flushed
+    // at most every 150 ms as a single range insert.
+    private val pendingEntries = ArrayList<LogEntry>()
+    private val flushHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var flushScheduled = false
+    private val flushRunnable = Runnable {
+        flushScheduled = false
+        if (pendingEntries.isEmpty()) return@Runnable
+        val batch = ArrayList(pendingEntries)
+        pendingEntries.clear()
+        val layoutManager = list.layoutManager as? LinearLayoutManager
+        val nearBottom = layoutManager == null ||
+            layoutManager.findLastVisibleItemPosition() >= adapter.itemCount - 3
+        adapter.addAll(batch)
+        updateEmptyState()
+        if (nearBottom && adapter.itemCount > 0) {
+            list.scrollToPosition(adapter.itemCount - 1)
+        }
+    }
+
     private val listener: (LogEntry) -> Unit = { entry ->
         if (!paused && matches(entry)) {
             runOnUiThread {
-                val layoutManager = list.layoutManager as? LinearLayoutManager
-                val nearBottom = layoutManager == null ||
-                    layoutManager.findLastVisibleItemPosition() >= adapter.itemCount - 3
-                adapter.add(entry)
-                updateEmptyState()
-                if (nearBottom && adapter.itemCount > 0) {
-                    if (Motion.animationsEnabled(this@LogActivity)) {
-                        list.smoothScrollToPosition(adapter.itemCount - 1)
-                    } else {
-                        list.scrollToPosition(adapter.itemCount - 1)
-                    }
+                pendingEntries.add(entry)
+                if (!flushScheduled) {
+                    flushScheduled = true
+                    flushHandler.postDelayed(flushRunnable, 150L)
                 }
             }
         }
@@ -98,7 +113,10 @@ class LogActivity : AppCompatActivity() {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {
                     query = s?.toString().orEmpty().trim().lowercase()
-                    refresh()
+                    // Debounce: refresh() filters the whole ring
+                    // buffer; per-keystroke was visible jank.
+                    flushHandler.removeCallbacks(searchRunnable)
+                    flushHandler.postDelayed(searchRunnable, 200L)
                 }
                 override fun afterTextChanged(s: Editable?) = Unit
             }
@@ -113,8 +131,15 @@ class LogActivity : AppCompatActivity() {
         }
 
         findViewById<MaterialButton>(R.id.log_copy_report).setOnClickListener {
-            copyToClipboard("V2PLUS diagnostic report", DiagnosticReport.build(this))
-            Toast.makeText(this, "Diagnostic report copied", Toast.LENGTH_SHORT).show()
+            // Report build reads/redacts the log tail; keep it off
+            // the main thread so the tap never freezes the UI.
+            Thread {
+                val report = DiagnosticReport.build(this)
+                runOnUiThread {
+                    copyToClipboard("V2PLUS diagnostic report", report)
+                    Toast.makeText(this, "Diagnostic report copied", Toast.LENGTH_SHORT).show()
+                }
+            }.start()
         }
 
         findViewById<MaterialButton>(R.id.log_share).setOnClickListener { shareReport() }
@@ -129,6 +154,7 @@ class LogActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        flushHandler.removeCallbacks(flushRunnable)
         AppLog.removeListener(listener)
         super.onDestroy()
     }
@@ -137,6 +163,8 @@ class LogActivity : AppCompatActivity() {
         finish()
         return true
     }
+
+    private val searchRunnable = Runnable { refresh() }
 
     private fun matches(entry: LogEntry): Boolean {
         if (entry.level.priority < minLevel.priority) return false
@@ -151,9 +179,11 @@ class LogActivity : AppCompatActivity() {
         if (adapter.itemCount > 0) list.scrollToPosition(adapter.itemCount - 1)
     }
 
+    private var emptyView: View? = null
+
     private fun updateEmptyState() {
-        findViewById<View>(R.id.log_empty).visibility =
-            if (adapter.itemCount == 0) View.VISIBLE else View.GONE
+        val view = emptyView ?: findViewById<View>(R.id.log_empty).also { emptyView = it }
+        view.visibility = if (adapter.itemCount == 0) View.VISIBLE else View.GONE
     }
 
     private fun copyToClipboard(label: String, text: String) {
@@ -162,6 +192,7 @@ class LogActivity : AppCompatActivity() {
     }
 
     private fun shareReport() {
+        Thread {
         try {
             val dir = File(cacheDir, "logs").apply { mkdirs() }
             val file = File(dir, "v2plus-diagnostic-report.txt")
@@ -173,11 +204,16 @@ class LogActivity : AppCompatActivity() {
                 putExtra(Intent.EXTRA_SUBJECT, "V2PLUS diagnostic report")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            startActivity(Intent.createChooser(intent, "Share diagnostic report"))
+            runOnUiThread {
+                startActivity(Intent.createChooser(intent, "Share diagnostic report"))
+            }
         } catch (e: Exception) {
             AppLog.e("Logs", "share report failed", e)
-            Toast.makeText(this, "Share failed: ${e.message}", Toast.LENGTH_LONG).show()
+            runOnUiThread {
+                Toast.makeText(this, "Share failed: ${e.message}", Toast.LENGTH_LONG).show()
+            }
         }
+        }.start()
     }
 
     private class LogAdapter(private val dark: Boolean) :
@@ -191,9 +227,21 @@ class LogActivity : AppCompatActivity() {
             notifyDataSetChanged()
         }
 
-        fun add(entry: LogEntry) {
-            items.add(entry)
-            notifyItemInserted(items.size - 1)
+        fun addAll(entries: List<LogEntry>) {
+            val start = items.size
+            items.addAll(entries)
+            notifyItemRangeInserted(start, entries.size)
+            // Cap the viewer list: unbounded growth made every
+            // layout/scroll pass more expensive the longer it ran.
+            if (items.size > MAX_ITEMS) {
+                val excess = items.size - MAX_ITEMS
+                items.subList(0, excess).clear()
+                notifyItemRangeRemoved(0, excess)
+            }
+        }
+
+        companion object {
+            private const val MAX_ITEMS = 1000
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
@@ -211,13 +259,16 @@ class LogActivity : AppCompatActivity() {
 
         override fun getItemCount(): Int = items.size
 
-        private fun colorFor(level: LogLevel): Int = when (level) {
-            LogLevel.VERBOSE -> if (dark) Color.parseColor("#9E9E9E") else Color.parseColor("#757575")
-            LogLevel.DEBUG -> if (dark) Color.parseColor("#90CAF9") else Color.parseColor("#1565C0")
-            LogLevel.INFO -> if (dark) Color.parseColor("#A5D6A7") else Color.parseColor("#2E7D32")
-            LogLevel.WARN -> if (dark) Color.parseColor("#FFCC80") else Color.parseColor("#E65100")
-            LogLevel.ERROR -> if (dark) Color.parseColor("#EF9A9A") else Color.parseColor("#C62828")
-        }
+        // Precomputed once: parseColor per bind (x2) is hot-path waste.
+        private val levelColors: IntArray = intArrayOf(
+            if (dark) 0xFF9E9E9E.toInt() else 0xFF757575.toInt(),
+            if (dark) 0xFF90CAF9.toInt() else 0xFF1565C0.toInt(),
+            if (dark) 0xFFA5D6A7.toInt() else 0xFF2E7D32.toInt(),
+            if (dark) 0xFFFFCC80.toInt() else 0xFFE65100.toInt(),
+            if (dark) 0xFFEF9A9A.toInt() else 0xFFC62828.toInt(),
+        )
+
+        private fun colorFor(level: LogLevel): Int = levelColors[level.ordinal]
 
         class Holder(view: View) : RecyclerView.ViewHolder(view) {
             val text: TextView = view.findViewById(R.id.log_entry_text)

@@ -26,13 +26,26 @@ data class LogEntry(
     val thread: String,
     val message: String,
 ) {
+    // Cached: the log viewer binds format() per row per scroll;
+    // re-running SimpleDateFormat for the same entry is pure waste.
+    @Transient
+    private var formattedCache: String? = null
+
     fun format(): String {
-        val stamp = synchronized(STAMP_FORMAT) { STAMP_FORMAT.format(Date(timeMs)) }
+        formattedCache?.let { return it }
+        val stamp = STAMP_FORMAT.get()!!.format(Date(timeMs))
         return "$stamp ${level.letter}/$tag [$thread] $message"
+            .also { formattedCache = it }
     }
 
     companion object {
-        private val STAMP_FORMAT = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
+        // ThreadLocal: format()/parse() run on every log line from
+        // many threads (incl. the sing-box debug callback); a single
+        // synchronized SimpleDateFormat serialized all of them.
+        private val STAMP_FORMAT = object : ThreadLocal<SimpleDateFormat>() {
+            override fun initialValue(): SimpleDateFormat =
+                SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
+        }
         private val LINE_REGEX = Regex(
             """^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}) ([VDIWE])/(\S+) \[([^\]]*)] (.*)$"""
         )
@@ -41,7 +54,7 @@ data class LogEntry(
         fun parse(line: String): LogEntry? {
             val m = LINE_REGEX.matchEntire(line) ?: return null
             val time = try {
-                synchronized(STAMP_FORMAT) { STAMP_FORMAT.parse(m.groupValues[1])?.time } ?: 0L
+                STAMP_FORMAT.get()!!.parse(m.groupValues[1])?.time ?: 0L
             } catch (e: Exception) {
                 0L
             }
@@ -186,7 +199,14 @@ object AppLog {
 
     /** Most recent uncaught-crash block from the stored log, if any. */
     fun lastCrashText(): String? {
-        val text = exportText()
+        // Bounded tail, not exportText(): reading + redacting both
+        // rotation files whole (~4 MiB, 7 regex passes) just to find
+        // the last crash block is wasteful; a crash worth reporting
+        // is in the recent tail by definition.
+        val text = store?.readTailLines(RESTORE_LINES)
+            ?.joinToString("\n")
+            ?.let { LogRedactor.redact(it) }
+            ?: snapshot().joinToString("\n") { it.format() }
         val marker = "UNCAUGHT"
         val idx = text.lastIndexOf(marker)
         if (idx < 0) return null
