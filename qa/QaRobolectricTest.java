@@ -166,7 +166,11 @@ public class QaRobolectricTest {
 
         ConfigAdapter adapter = new ConfigAdapter(configs, true, a);
         ViewGroup parent = new android.widget.FrameLayout(a);
-        String[] expectedPing = {"ping: 42ms", "ping: —", "ping: failed"};
+        // Design spec D16 (ExpressVPN locations grammar): outside the
+        // Fastest Servers section — including this flat presentation —
+        // rows show a plain grey ms value with no "ping:" pill prefix;
+        // the quality label + signal bars are Fastest-only.
+        String[] expectedPing = {"42 ms", "—", "failed"};
         String[] expectedName = {"Tehran", "Frankfurt", "Mystery"};
         for (int i = 0; i < configs.size(); i++) {
             ConfigAdapter.Holder holder = adapter.onCreateViewHolder(parent, 0);

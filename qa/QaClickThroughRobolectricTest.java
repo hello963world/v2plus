@@ -92,6 +92,26 @@ public class QaClickThroughRobolectricTest {
         idle();
     }
 
+    /**
+     * Click for the locations segmented tabs. These are checkable
+     * MaterialButtons inside a MaterialButtonToggleGroup with no
+     * OnClickListener of their own: MaterialButton.performClick()
+     * toggles the checked state (which is what switches the tab) but
+     * returns View.performClick()'s result — false when no listener is
+     * registered. So for tabs the click path is proven by the checked
+     * state flipping, not by the return value.
+     */
+    private void clickTab(com.google.android.material.button.MaterialButton b, String label) {
+        assertNotNull("view exists: " + label, b);
+        try {
+            b.performClick();
+        } catch (Throwable t) {
+            throw new AssertionError("CLICK CRASH at " + label + ": " + t, t);
+        }
+        idle();
+        assertTrue("tab became checked after click: " + label, b.isChecked());
+    }
+
     private void seedConfigs(MainActivity a) {
         HashMap<String, Country> countries = new HashMap<>();
         countries.put("🇩🇪", new Country(R.drawable.unknown_country, "Germany"));
@@ -341,12 +361,12 @@ public class QaClickThroughRobolectricTest {
                 recommendedCount >= 5);
 
         // Tab switch: Recommended -> All -> Recommended.
-        click(a.findViewById(R.id.tab_all), "tab_all");
+        clickTab(a.findViewById(R.id.tab_all), "tab_all");
         int allCount = adapter.getItemCount();
         assertTrue("all-tab rows built, count=" + allCount, allCount >= 5);
-        click(a.findViewById(R.id.tab_recommended), "tab_recommended");
+        clickTab(a.findViewById(R.id.tab_recommended), "tab_recommended");
         assertEquals("back to recommended rows", recommendedCount, adapter.getItemCount());
-        click(a.findViewById(R.id.tab_all), "tab_all again");
+        clickTab(a.findViewById(R.id.tab_all), "tab_all again");
 
         // Expand/collapse a country group in the All tab.
         ArrayList<ConfigAdapter.Holder> holders = bindAll(a, adapter);
