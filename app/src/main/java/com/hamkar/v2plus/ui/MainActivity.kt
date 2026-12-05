@@ -394,6 +394,7 @@ class MainActivity : AppCompatActivity(),
             val newValue = switch.isChecked
             SettingsStore.darkModeState = newValue
             AppState.isDarkMode = newValue
+            AppLog.i("Settings", "darkMode=$newValue")
             recreate()
         }
     }

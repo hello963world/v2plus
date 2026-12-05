@@ -90,6 +90,19 @@ object CoreBridge {
         broadcastConnectionState(context, VPNService.STATE_DISCONNECTED)
     }
 
+    /**
+     * Asks the running tunnel to regenerate its config from current
+     * AppState (IR-direct, proxy address, per-app exclusions).
+     * No-op when not connected: CoreDispatcher.serviceReload only
+     * acts in Started status, and the receiver only exists while
+     * the service runs.
+     */
+    fun reloadVpnService(context: Context) {
+        context.sendBroadcast(
+            Intent(VPNService.ACTION_SERVICE_RELOAD).setPackage(context.packageName)
+        )
+    }
+
     fun broadcastConnectionState(context: Context, state: String) {
         context.sendBroadcast(
             Intent(VPNService.ACTION_CONNECTION_INFO)

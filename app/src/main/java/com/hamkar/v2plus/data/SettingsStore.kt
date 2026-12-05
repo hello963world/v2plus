@@ -3,6 +3,7 @@ package com.hamkar.v2plus.data
 import android.content.Context
 import android.util.Log
 import com.hamkar.v2plus.core.CrashLog
+import com.hamkar.v2plus.core.SettingsValidation
 import com.hamkar.v2plus.types.InstalledAppSerialized
 import com.hamkar.v2plus.types.ServerConfig
 import com.hamkar.v2plus.types.WarpConfig
@@ -87,7 +88,9 @@ object SettingsStore {
         set(value) = putBool(KEY_FIRST_TIME_DONE, value)
 
     var irDirectState: Boolean
-        get() = getBool(KEY_IR_DIRECT, false)
+        // Default true everywhere (settings XML, AppState, first-run
+        // seed); a missing key must not silently flip it off.
+        get() = getBool(KEY_IR_DIRECT, true)
         set(value) = putBool(KEY_IR_DIRECT, value)
 
     var darkModeState: Boolean
@@ -104,12 +107,38 @@ object SettingsStore {
         set(value) = putBool(KEY_KILL_SWITCH, value)
 
     var proxyAddr: String
-        get() = getString(KEY_PROXY_ADDR) ?: DEFAULT_PROXY_ADDR
-        set(value) = putString(KEY_PROXY_ADDR, value)
+        // Self-healing read: a malformed value persisted by an older
+        // build (the settings screen used to save anything) falls
+        // back to the default instead of failing every connect.
+        get() = SettingsValidation.normalizeProxyAddr(getString(KEY_PROXY_ADDR))
+            ?: DEFAULT_PROXY_ADDR
+        set(value) {
+            val normalized = SettingsValidation.normalizeProxyAddr(value)
+            if (normalized == null) {
+                Log.w(TAG, "ignoring invalid proxy address")
+            } else {
+                putString(KEY_PROXY_ADDR, normalized)
+            }
+        }
+
+    /**
+     * DNS resolver for subscription fetches: 0=ISP/system,
+     * 1=Google 8.8.8.8, 2=Cloudflare 1.1.1.1 (core/subscription.go).
+     * Not part of the original schema; the Go seam existed but was
+     * never wired to the UI.
+     */
+    var dnsMode: Int
+        get() = SettingsValidation.sanitizeDnsMode(getInt(KEY_DNS_MODE, 0))
+        set(value) = putInt(KEY_DNS_MODE, SettingsValidation.sanitizeDnsMode(value))
 
     var updateSubHash: String
         get() = getString(KEY_UPDATE_HASH) ?: ""
         set(value) = putString(KEY_UPDATE_HASH, value)
+
+    /** Wall-clock ms of the last startup hash check (perf gate). */
+    var lastHashCheckMs: Long
+        get() = getLong(KEY_LAST_HASH_CHECK, 0L)
+        set(value) = putLong(KEY_LAST_HASH_CHECK, value)
 
     var updateInterval: Int
         get() = getInt(KEY_UPDATE_INTERVAL, 24)
@@ -167,6 +196,8 @@ object SettingsStore {
     const val KEY_END_DATE = "EndDate"
     const val KEY_MSG_HASH = "MsgHash"
     const val KEY_KILL_SWITCH = "IsKillSwitchEnabled"
+    const val KEY_LAST_HASH_CHECK = "LastHashCheckMs"
+    const val KEY_DNS_MODE = "DnsMode"
 
     const val DEFAULT_PROXY_ADDR = "0.0.0.0:20800"
 }

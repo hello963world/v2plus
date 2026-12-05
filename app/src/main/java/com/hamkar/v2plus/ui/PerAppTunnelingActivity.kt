@@ -20,6 +20,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.hamkar.v2plus.R
 import com.hamkar.v2plus.core.AppState
+import com.hamkar.v2plus.core.CoreBridge
 import com.hamkar.v2plus.core.CrashLog
 import com.hamkar.v2plus.core.PerAppPolicy
 import com.hamkar.v2plus.core.log.AppLog
@@ -64,6 +65,14 @@ class PerAppTunnelingActivity : AppCompatActivity() {
      */
     @Volatile
     private var loaded = false
+
+    /**
+     * Signature of the direct-app set as last persisted/applied.
+     * persist() runs on every pause; only a real change while
+     * connected should reload the tunnel (exclusions are baked
+     * into the TUN at connect time).
+     */
+    private var appliedDirectSignature: Set<String>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val dark = AppState.isDarkMode
@@ -120,6 +129,12 @@ class PerAppTunnelingActivity : AppCompatActivity() {
                 result.onSuccess { apps ->
                     allApps = apps
                     loaded = true
+                    // Baseline for change detection in persist():
+                    // the direct set as loaded, before any toggle.
+                    appliedDirectSignature = AppState.blockedApps
+                        .filter { it.mode == PerAppPolicy.MODE_DIRECT }
+                        .map { it.packageName }
+                        .toSet()
                     applyFilter()
                 }.onFailure {
                     allApps = emptyList()
@@ -282,6 +297,21 @@ class PerAppTunnelingActivity : AppCompatActivity() {
                 modeByPackage[serialized.packageName]?.let { serialized.mode = it }
             }
             SettingsStore.blockedApps = AppState.blockedApps
+            val directSignature = AppState.blockedApps
+                .filter { it.mode == PerAppPolicy.MODE_DIRECT }
+                .map { it.packageName }
+                .toSet()
+            val previous = appliedDirectSignature
+            appliedDirectSignature = directSignature
+            if (previous != null && previous != directSignature &&
+                AppState.isConnected
+            ) {
+                AppLog.i(
+                    "Settings",
+                    "per-app direct set changed while connected; reloading tunnel",
+                )
+                CoreBridge.reloadVpnService(this)
+            }
             AppLog.d(
                 "PerApp",
                 "persisted modes: total=${AppState.blockedApps.size} " +

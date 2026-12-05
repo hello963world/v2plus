@@ -131,6 +131,24 @@ class MainApplication : Application() {
         AppState.isDarkMode = SettingsStore.darkModeState
         SettingsStore.vpnMode // read for parity; the value is unused
         AppState.proxyAddr = SettingsStore.proxyAddr
+        // DNS mode for subscription fetches (Go seam existed but was
+        // never called; default ISP/system = original behavior).
+        if (AppState.coreAvailable) {
+            try {
+                Libv2ray.setDnsMode(SettingsStore.dnsMode.toLong())
+            } catch (t: Throwable) {
+                Log.e(TAG, "setDnsMode failed", t)
+                CrashLog.record("Libv2ray.setDnsMode failed", t)
+            }
+        }
+        AppLog.i(
+            "Settings",
+            "loaded: irDirect=${AppState.irDirectState} " +
+                "killSwitch=${AppState.killSwitchEnabled} " +
+                "proxyAddr=${AppState.proxyAddr} " +
+                "dnsMode=${SettingsStore.dnsMode} " +
+                "darkMode=${AppState.isDarkMode}",
+        )
 
         // 8: per-app modes. Hydrate synchronously from the store (one
         // MMKV read) so an immediate connect still applies per-app
