@@ -35,7 +35,11 @@ object CrashLog {
         logFile = File(context.filesDir, FILE_NAME)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            AppLog.e("Crash", "UNCAUGHT on thread ${thread.name}", throwable)
+            AppLog.e(
+                "Crash",
+                "UNCAUGHT on thread ${thread.name} | ${contextLine()}",
+                throwable,
+            )
             AppLog.flush()
             record("uncaught on thread ${thread.name}", throwable)
             if (previous != null) {
@@ -48,6 +52,29 @@ object CrashLog {
         }
     }
 
+    /**
+     * One-line state snapshot for a crash report: last screen, the
+     * breadcrumb trail of recent taps, and the connection flags, so
+     * a bare stack trace can be tied to what the user was doing.
+     * Reads only volatile in-memory state; never throws.
+     */
+    fun contextLine(): String = try {
+        "screen=${Breadcrumbs.currentScreen} " +
+            "last=${Breadcrumbs.latest()} " +
+            "trail=${Breadcrumbs.snapshot()} " +
+            "connected=${AppState.isConnected} " +
+            "connecting=${AppState.isConnecting} " +
+            "blocking=${AppState.isKillSwitchBlocking} " +
+            "updating=${AppState.isUpdating} " +
+            "pinging=${AppState.isPinging} " +
+            "coreAvailable=${AppState.coreAvailable} " +
+            "selectedPos=${AppState.selectedPos} " +
+            "configs=${AppState.configs.size} " +
+            "dark=${AppState.isDarkMode}"
+    } catch (e: Exception) {
+        "unavailable"
+    }
+
     /** Append one failure report; never throws. */
     fun record(what: String, throwable: Throwable) {
         AppLog.w("CrashLog", what, throwable)
@@ -57,6 +84,7 @@ object CrashLog {
             val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
             val entry = buildString {
                 append("==== ").append(stamp).append(' ').append(what).append('\n')
+                append("context: ").append(contextLine()).append('\n')
                 append("device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
                 append(" (").append(Build.DEVICE).append("), Android ")
                 append(Build.VERSION.RELEASE).append(" / API ").append(Build.VERSION.SDK_INT)
