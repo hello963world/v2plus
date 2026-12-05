@@ -83,7 +83,13 @@ class VPNService : VpnService(), PlatformInterface {
         val outbound = intent?.getStringExtra(EXTRA_OUTBOUND)
         val coreType = intent?.getStringExtra(EXTRA_CORE_TYPE)
         if (outbound.isNullOrEmpty()) {
-            onDestroy()
+            // Started via startForegroundService(): Android kills the
+            // process with ForegroundServiceDidNotStartInTimeException
+            // unless startForeground() is called promptly, even on
+            // this reject path. Never call onDestroy() directly.
+            Log.w("V2PLUS-Connect", "onStartCommand: empty outbound, stopping")
+            dispatcher.ensureForeground()
+            stopSelf()
             return START_NOT_STICKY
         }
         dispatcher.profileName = name ?: ""
@@ -230,7 +236,11 @@ class VPNService : VpnService(), PlatformInterface {
     override fun usePlatformAutoDetectInterfaceControl(): Boolean = true
 
     override fun autoDetectInterfaceControl(fd: Int) {
-        protect(fd)
+        // Go side has an error return here: report protect() failure
+        // instead of silently letting core sockets loop into the TUN.
+        if (!protect(fd)) {
+            throw IllegalStateException("android: protect($fd) failed")
+        }
     }
 
     override fun openTun(options: TunOptions): Int {
@@ -239,7 +249,9 @@ class VPNService : VpnService(), PlatformInterface {
         }
         val builder = Builder()
             .setSession(SESSION_NAME)
-            .setMtu(options.mtu)
+            // Builder.setMtu throws on non-positive values; the core
+            // template uses 9000, fall back instead of failing openTun.
+            .setMtu(if (options.mtu > 0) options.mtu else 1500)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setMetered(false)
         }
@@ -261,7 +273,15 @@ class VPNService : VpnService(), PlatformInterface {
             if (options.dnsMode?.value != Libbox.DNSModeDisabled) {
                 val dnsServerAddress = options.dnsServerAddress
                 while (dnsServerAddress.hasNext()) {
-                    builder.addDnsServer(dnsServerAddress.next())
+                    val server = dnsServerAddress.next()
+                    // addDnsServer throws IllegalArgumentException for
+                    // anything that is not an IP literal; skip bad
+                    // entries instead of failing the whole TUN.
+                    try {
+                        builder.addDnsServer(server)
+                    } catch (e: IllegalArgumentException) {
+                        Log.w("V2PLUS-Connect", "openTun: skipping invalid DNS server $server", e)
+                    }
                 }
             }
 
@@ -283,19 +303,31 @@ class VPNService : VpnService(), PlatformInterface {
                     )
                     routeAdded = true
                 }
+                // excludeRoute throws IllegalArgumentException when the
+                // excluded prefix is not a subset of an added route
+                // (can happen with the merged route_exclude_address
+                // list); skip those entries instead of failing openTun.
                 val inet4Exclude = options.inet4RouteExcludeAddress
                 while (inet4Exclude.hasNext()) {
                     val prefix = inet4Exclude.next()
-                    builder.excludeRoute(
-                        IpPrefix(InetAddress.getByName(prefix.address()), prefix.prefix())
-                    )
+                    try {
+                        builder.excludeRoute(
+                            IpPrefix(InetAddress.getByName(prefix.address()), prefix.prefix())
+                        )
+                    } catch (e: IllegalArgumentException) {
+                        Log.w("V2PLUS-Connect", "openTun: excludeRoute skipped ${prefix.address()}/${prefix.prefix()}", e)
+                    }
                 }
                 val inet6Exclude = options.inet6RouteExcludeAddress
                 while (inet6Exclude.hasNext()) {
                     val prefix = inet6Exclude.next()
-                    builder.excludeRoute(
-                        IpPrefix(InetAddress.getByName(prefix.address()), prefix.prefix())
-                    )
+                    try {
+                        builder.excludeRoute(
+                            IpPrefix(InetAddress.getByName(prefix.address()), prefix.prefix())
+                        )
+                    } catch (e: IllegalArgumentException) {
+                        Log.w("V2PLUS-Connect", "openTun: excludeRoute skipped ${prefix.address()}/${prefix.prefix()}", e)
+                    }
                 }
                 if (!routeAdded) {
                     builder.addRoute("0.0.0.0", 0)
@@ -325,22 +357,36 @@ class VPNService : VpnService(), PlatformInterface {
 
             // Per-app tunneling, fed by OverrideOptions in
             // CoreDispatcher (exclude) or the config (include).
+            // Android forbids mixing addAllowedApplication with
+            // addDisallowedApplication on one Builder
+            // (IllegalStateException at establish time), so collect
+            // both lists first and apply only one kind: an explicit
+            // include list wins, otherwise exclusions apply.
+            val includePackages = ArrayList<String>()
             val includePackage = options.includePackage
             while (includePackage.hasNext()) {
-                val pkg = includePackage.next()
-                try {
-                    builder.addAllowedApplication(pkg)
-                } catch (e: PackageManager.NameNotFoundException) {
-                    Log.w(TAG, "addAllowedApplication failed: $pkg", e)
-                }
+                includePackages.add(includePackage.next())
             }
+            val excludePackages = ArrayList<String>()
             val excludePackage = options.excludePackage
             while (excludePackage.hasNext()) {
-                val pkg = excludePackage.next()
-                try {
-                    builder.addDisallowedApplication(pkg)
-                } catch (e: PackageManager.NameNotFoundException) {
-                    Log.w(TAG, "addDisallowedApplication failed: $pkg", e)
+                excludePackages.add(excludePackage.next())
+            }
+            if (includePackages.isNotEmpty()) {
+                for (pkg in includePackages) {
+                    try {
+                        builder.addAllowedApplication(pkg)
+                    } catch (e: PackageManager.NameNotFoundException) {
+                        Log.w(TAG, "addAllowedApplication failed: $pkg", e)
+                    }
+                }
+            } else {
+                for (pkg in excludePackages) {
+                    try {
+                        builder.addDisallowedApplication(pkg)
+                    } catch (e: PackageManager.NameNotFoundException) {
+                        Log.w(TAG, "addDisallowedApplication failed: $pkg", e)
+                    }
                 }
             }
         }
@@ -389,29 +435,48 @@ class VPNService : VpnService(), PlatformInterface {
         destinationAddress: String,
         destinationPort: Int,
     ): ConnectionOwner {
-        val owner = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
-            val uid = cm.getConnectionOwnerUid(
-                ipProtocol,
-                InetSocketAddress(InetAddress.getByName(sourceAddress), sourcePort),
-                InetSocketAddress(InetAddress.getByName(destinationAddress), destinationPort),
-            )
-            if (uid == Process.INVALID_UID) {
-                throw IllegalStateException("android: connection owner not found")
+        // Go side has an error return: every failure must surface as
+        // IllegalStateException (converted to a Go error), never as
+        // an unexpected exception type escaping the callback.
+        try {
+            val owner = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val cm = getSystemService(CONNECTIVITY_SERVICE) as? ConnectivityManager
+                    ?: throw IllegalStateException("android: no connectivity service")
+                val uid = cm.getConnectionOwnerUid(
+                    ipProtocol,
+                    InetSocketAddress(
+                        InetAddress.getByName(sourceAddress.substringBefore('%')), sourcePort
+                    ),
+                    InetSocketAddress(
+                        InetAddress.getByName(destinationAddress.substringBefore('%')),
+                        destinationPort,
+                    ),
+                )
+                if (uid == Process.INVALID_UID) {
+                    throw IllegalStateException("android: connection owner not found")
+                }
+                ConnectionOwner().apply { userId = uid }
+            } else {
+                // API 26-28: procfs lookup inside the Go core.
+                Libbox.findConnectionOwner(
+                    ipProtocol, sourceAddress, sourcePort, destinationAddress, destinationPort
+                )
             }
-            ConnectionOwner().apply { userId = uid }
-        } else {
-            // API 26-28: procfs lookup inside the Go core.
-            Libbox.findConnectionOwner(
-                ipProtocol, sourceAddress, sourcePort, destinationAddress, destinationPort
+            val packages = try {
+                packageManager.getPackagesForUid(owner.userId)
+            } catch (e: Exception) {
+                null
+            }
+            owner.userName = packages?.firstOrNull() ?: ""
+            owner.setAndroidPackageNames(
+                StringArrayIterator(packages?.toList() ?: emptyList())
             )
+            return owner
+        } catch (e: IllegalStateException) {
+            throw e
+        } catch (e: Exception) {
+            throw IllegalStateException("android: connection owner lookup failed: ${e.message}", e)
         }
-        val packages = packageManager.getPackagesForUid(owner.userId)
-        owner.userName = packages?.firstOrNull() ?: ""
-        owner.setAndroidPackageNames(
-            StringArrayIterator(packages?.toList() ?: emptyList())
-        )
-        return owner
     }
 
     override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
@@ -423,66 +488,91 @@ class VPNService : VpnService(), PlatformInterface {
     }
 
     override fun getInterfaces(): NetworkInterfaceIterator {
-        val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        // The Go wrapper feeds every address string to
+        // netip.MustParsePrefix, which PANICS (native crash, app
+        // closes) on anything unparseable: IPv6 zone suffixes
+        // ("fe80::1%wlan0/64" from link-local addresses), null host
+        // addresses rendered as "null/24", or out-of-range prefix
+        // lengths. Strip zones and drop invalid entries here; this
+        // callback must never hand the core a string it can panic on.
+        fun cleanPrefix(host: String?, prefixLength: Int, maxPrefix: Int): String? {
+            val clean = host?.substringBefore('%')?.trim().orEmpty()
+            if (clean.isEmpty() || prefixLength < 0 || prefixLength > maxPrefix) return null
+            return "$clean/$prefixLength"
+        }
+        fun cleanAddr(host: String?): String? =
+            host?.substringBefore('%')?.trim()?.takeIf { it.isNotEmpty() }
+
+        val cm = getSystemService(CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return NetworkInterfaceArrayIterator(emptyList())
         val javaInterfaces = try {
             Collections.list(java.net.NetworkInterface.getNetworkInterfaces())
         } catch (e: Exception) {
             emptyList()
         }
         val result = ArrayList<NetworkInterface>()
-        for (network in cm.allNetworks) {
-            val linkProperties = cm.getLinkProperties(network) ?: continue
-            val capabilities = cm.getNetworkCapabilities(network) ?: continue
-            val javaInterface = javaInterfaces.find { it.name == linkProperties.interfaceName }
-                ?: continue
-            val out = NetworkInterface()
-            out.name = linkProperties.interfaceName
-            out.index = javaInterface.index
+        val networks = try {
+            cm.allNetworks
+        } catch (e: Exception) {
+            Log.w("V2PLUS-Connect", "getInterfaces: allNetworks failed", e)
+            emptyArray()
+        }
+        for (network in networks) {
             try {
-                out.mtu = javaInterface.mtu
-            } catch (e: Exception) {
-                // Some interfaces refuse MTU queries.
-            }
-            out.addresses = StringArrayIterator(
-                javaInterface.interfaceAddresses.map { address ->
-                    val host = if (address.address is Inet6Address) {
-                        Inet6Address.getByAddress(address.address.address).hostAddress
-                    } else {
-                        address.address.hostAddress
-                    }
-                    "$host/${address.networkPrefixLength}"
+                val linkProperties = cm.getLinkProperties(network) ?: continue
+                val capabilities = cm.getNetworkCapabilities(network) ?: continue
+                val javaInterface = javaInterfaces.find { it.name == linkProperties.interfaceName }
+                    ?: continue
+                val out = NetworkInterface()
+                out.name = linkProperties.interfaceName ?: continue
+                out.index = javaInterface.index
+                try {
+                    out.mtu = javaInterface.mtu
+                } catch (e: Exception) {
+                    // Some interfaces refuse MTU queries.
                 }
-            )
-            out.dnsServer = StringArrayIterator(
-                linkProperties.dnsServers.mapNotNull { it.hostAddress }
-            )
-            out.gateway = StringArrayIterator(
-                linkProperties.routes
-                    .filter { it.destination.prefixLength == 0 }
-                    .mapNotNull { it.gateway }
-                    .filterNot { it.isAnyLocalAddress }
-                    .mapNotNull { it.hostAddress }
-            )
-            out.type = when {
-                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ->
-                    Libbox.InterfaceTypeWIFI
-                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ->
-                    Libbox.InterfaceTypeCellular
-                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ->
-                    Libbox.InterfaceTypeEthernet
-                else -> Libbox.InterfaceTypeOther
+                out.addresses = StringArrayIterator(
+                    javaInterface.interfaceAddresses.mapNotNull { address ->
+                        val inet = address.address ?: return@mapNotNull null
+                        val maxPrefix = if (inet is Inet6Address) 128 else 32
+                        cleanPrefix(inet.hostAddress, address.networkPrefixLength.toInt(), maxPrefix)
+                    }
+                )
+                out.dnsServer = StringArrayIterator(
+                    linkProperties.dnsServers.mapNotNull { cleanAddr(it.hostAddress) }
+                )
+                out.gateway = StringArrayIterator(
+                    linkProperties.routes
+                        .filter { it.destination.prefixLength == 0 }
+                        .mapNotNull { it.gateway }
+                        .filterNot { it.isAnyLocalAddress }
+                        .mapNotNull { cleanAddr(it.hostAddress) }
+                )
+                out.type = when {
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ->
+                        Libbox.InterfaceTypeWIFI
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ->
+                        Libbox.InterfaceTypeCellular
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ->
+                        Libbox.InterfaceTypeEthernet
+                    else -> Libbox.InterfaceTypeOther
+                }
+                var flags = 0
+                if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                    flags = flags or OsConstants.IFF_UP or OsConstants.IFF_RUNNING
+                }
+                if (javaInterface.isLoopback) flags = flags or OsConstants.IFF_LOOPBACK
+                if (javaInterface.isPointToPoint) flags = flags or OsConstants.IFF_POINTOPOINT
+                if (javaInterface.supportsMulticast()) flags = flags or OsConstants.IFF_MULTICAST
+                out.flags = flags
+                out.metered =
+                    !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+                result.add(out)
+            } catch (e: Exception) {
+                // One bad interface must not fail the whole callback
+                // (the Go side treats an error here as fatal to start).
+                Log.w("V2PLUS-Connect", "getInterfaces: skipping interface", e)
             }
-            var flags = 0
-            if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
-                flags = flags or OsConstants.IFF_UP or OsConstants.IFF_RUNNING
-            }
-            if (javaInterface.isLoopback) flags = flags or OsConstants.IFF_LOOPBACK
-            if (javaInterface.isPointToPoint) flags = flags or OsConstants.IFF_POINTOPOINT
-            if (javaInterface.supportsMulticast()) flags = flags or OsConstants.IFF_MULTICAST
-            out.flags = flags
-            out.metered =
-                !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-            result.add(out)
         }
         return NetworkInterfaceArrayIterator(result)
     }
@@ -492,7 +582,19 @@ class VPNService : VpnService(), PlatformInterface {
     override fun includeAllNetworks(): Boolean = false
 
     override fun readWIFIState(): WIFIState? {
-        val wifi = applicationContext.getSystemService(WIFI_SERVICE) as WifiManager
+        // No error return on the Go side: a Java exception escaping
+        // this callback becomes a Go panic (native crash). Never throw.
+        return try {
+            readWIFIStateInternal()
+        } catch (e: Exception) {
+            Log.w("V2PLUS-Connect", "readWIFIState failed", e)
+            null
+        }
+    }
+
+    private fun readWIFIStateInternal(): WIFIState? {
+        val wifi = applicationContext.getSystemService(WIFI_SERVICE) as? WifiManager
+            ?: return null
         if (!wifi.isWifiEnabled) return null
         @Suppress("DEPRECATION")
         val info = wifi.connectionInfo ?: return null
@@ -515,7 +617,11 @@ class VPNService : VpnService(), PlatformInterface {
     override fun sendNotification(notification: Notification) {
         // The original discarded core notifications; keep that
         // behavior (no tailscale/SSH surface in this app).
-        Log.d(TAG, "core notification: ${notification.title}")
+        try {
+            Log.d(TAG, "core notification: ${notification.title}")
+        } catch (e: Exception) {
+            // Never let a notification callback kill the core.
+        }
     }
 
     override fun cancelNotification(identifier: String, typeID: Int) {

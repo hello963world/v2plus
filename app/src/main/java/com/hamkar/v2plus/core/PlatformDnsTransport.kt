@@ -21,15 +21,25 @@ object PlatformDnsTransport : LocalDNSTransport {
 
     override fun raw(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 
+    // ExchangeContext callbacks run on resolver/executor threads with
+    // no error return into Go: an exception there crashes the process.
+    private fun safeError(ctx: ExchangeContext) {
+        try {
+            ctx.errorCode(-1)
+        } catch (ignored: Exception) {
+            // Context already completed/cancelled.
+        }
+    }
+
     override fun exchange(ctx: ExchangeContext, message: ByteArray) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            ctx.errorCode(-1)
+            safeError(ctx)
             return
         }
         val network = try {
             DefaultNetworkMonitor.requireNetwork()
         } catch (e: Exception) {
-            ctx.errorCode(-1)
+            safeError(ctx)
             return
         }
         val signal = CancellationSignal()
@@ -38,14 +48,18 @@ object PlatformDnsTransport : LocalDNSTransport {
             network, message, DnsResolver.FLAG_NO_RETRY, executor, signal,
             object : DnsResolver.Callback<ByteArray> {
                 override fun onAnswer(answer: ByteArray, rcode: Int) {
-                    ctx.rawSuccess(answer)
+                    try {
+                        ctx.rawSuccess(answer)
+                    } catch (ignored: Exception) {
+                        // Context already completed/cancelled.
+                    }
                 }
 
                 override fun onError(error: DnsResolver.DnsException) {
                     try {
                         ctx.errorCode(error.code)
                     } catch (e: Exception) {
-                        ctx.errorCode(-1)
+                        safeError(ctx)
                     }
                 }
             }
@@ -64,7 +78,7 @@ object PlatformDnsTransport : LocalDNSTransport {
         val net = try {
             DefaultNetworkMonitor.requireNetwork()
         } catch (e: Exception) {
-            ctx.errorCode(-1)
+            safeError(ctx)
             return
         }
         val signal = CancellationSignal()
@@ -72,14 +86,21 @@ object PlatformDnsTransport : LocalDNSTransport {
         val resolver = DnsResolver.getInstance()
         val callback = object : DnsResolver.Callback<Collection<InetAddress>> {
             override fun onAnswer(answer: Collection<InetAddress>, rcode: Int) {
-                ctx.success(answer.joinToString("\n") { it.hostAddress ?: "" })
+                try {
+                    ctx.success(
+                        answer.mapNotNull { it.hostAddress?.substringBefore('%') }
+                            .joinToString("\n")
+                    )
+                } catch (ignored: Exception) {
+                    // Context already completed/cancelled.
+                }
             }
 
             override fun onError(error: DnsResolver.DnsException) {
                 try {
                     ctx.errorCode(error.code)
                 } catch (e: Exception) {
-                    ctx.errorCode(-1)
+                    safeError(ctx)
                 }
             }
         }
@@ -98,9 +119,12 @@ object PlatformDnsTransport : LocalDNSTransport {
             try {
                 val net = DefaultNetworkMonitor.requireNetwork()
                 val addresses = net.getAllByName(domain)
-                ctx.success(addresses.joinToString("\n") { it.hostAddress ?: "" })
+                ctx.success(
+                    addresses.mapNotNull { it.hostAddress?.substringBefore('%') }
+                        .joinToString("\n")
+                )
             } catch (e: Exception) {
-                ctx.errorCode(-1)
+                safeError(ctx)
             }
         }
     }

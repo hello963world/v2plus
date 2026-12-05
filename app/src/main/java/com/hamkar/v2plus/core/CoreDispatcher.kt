@@ -102,6 +102,47 @@ class CoreDispatcher(
 
     private var reconnectJob: kotlinx.coroutines.Job? = null
 
+    /**
+     * True while WE are intentionally closing the core service
+     * (server switch, teardown, reconnect re-block). closeService()
+     * can synchronously re-enter [serviceStop]; without this guard
+     * that callback looks like an unexpected drop and races the
+     * in-flight start into the kill-switch path.
+     */
+    @Volatile
+    private var suppressDropCallback = false
+
+    /**
+     * Go foreground NOW (see [start]). Safe to call repeatedly;
+     * failures are logged, never thrown into onStartCommand.
+     */
+    fun ensureForeground(blocked: Boolean = false) {
+        try {
+            startForegroundNotification(blocked)
+        } catch (e: Exception) {
+            Log.e("V2PLUS-Connect", "startForeground failed", e)
+            CrashLog.record("startForeground failed", e)
+        }
+    }
+
+    /** English user-facing connect error, shown once per failure. */
+    private fun toastConnectError(message: String) {
+        try {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                try {
+                    android.widget.Toast.makeText(
+                        service, "Connection failed: $message",
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                } catch (ignored: Exception) {
+                    // No UI to toast on; the log already has it.
+                }
+            }
+        } catch (ignored: Exception) {
+            // Looper unavailable; ignore.
+        }
+    }
+
     private val serviceReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
@@ -128,6 +169,13 @@ class CoreDispatcher(
      * connected and connecting out of the kill-switch blocked state.
      */
     fun start() {
+        // The service was started with startForegroundService():
+        // Android requires startForeground() within ~5 seconds or it
+        // kills the process (ForegroundServiceDidNotStartInTime).
+        // Core bootstrap + startOrReloadService run async and can
+        // take longer (or fail), so go foreground synchronously here,
+        // before any async work or early return.
+        ensureForeground()
         if (!AppState.coreAvailable) {
             // Guarded startup: the UI already refuses to connect in
             // this state; never let a stray start intent crash here.
@@ -271,7 +319,7 @@ class CoreDispatcher(
             teardown()
             return
         }
-        startForegroundNotification(blocked = true)
+        ensureForeground(blocked = true)
         scheduleReconnect(generation)
     }
 
@@ -339,7 +387,11 @@ class CoreDispatcher(
     override fun serviceStop() {
         // Blocked: we are already handling the drop (closing the
         // core service ourselves can re-trigger this callback).
-        if (status == Status.Stopped || status == Status.Stopping ||
+        // suppressDropCallback covers intentional closes during
+        // server switch / reconnect, where status is Starting and
+        // this callback would otherwise race the in-flight start.
+        if (suppressDropCallback ||
+            status == Status.Stopped || status == Status.Stopping ||
             status == Status.Blocked
         ) {
             return
@@ -385,8 +437,13 @@ class CoreDispatcher(
 
     override fun writeDebugMessage(message: String?) {
         if (message == null) return
-        Log.d(TAG, message)
-        writeLog(message)
+        // No error return on the Go side: never throw from here.
+        try {
+            Log.d(TAG, message)
+            writeLog(message)
+        } catch (ignored: Exception) {
+            // Logging must never kill the core.
+        }
     }
 
     override fun connectSSHAgent(): Int = -1
@@ -415,7 +472,19 @@ class CoreDispatcher(
         if (commandServer != null) return
         setupLibboxOnce()
         val server = CommandServer(this, platformInterface)
-        server.start()
+        try {
+            server.start()
+        } catch (e: Exception) {
+            // Do not leak a half-started command server into the
+            // next attempt (its unix socket / gRPC listener would
+            // make every retry fail the same way).
+            try {
+                server.close()
+            } catch (ignored: Exception) {
+                // Already closed.
+            }
+            throw IllegalStateException("command server failed to start: ${e.message}", e)
+        }
         commandServer = server
     }
 
@@ -462,26 +531,65 @@ class CoreDispatcher(
     private suspend fun startService(reload: Boolean) {
         val parts = AppState.proxyAddr.split(":")
         if (parts.size != 2) {
-            throw IllegalStateException("invalid proxy addr")
+            throw IllegalStateException("invalid proxy address: ${AppState.proxyAddr}")
         }
-        val host = parts[0]
+        val host = parts[0].trim()
         val port = parts[1].toIntOrNull() ?: 0
+        if (host.isEmpty() || port !in 1..65535) {
+            throw IllegalStateException("invalid proxy address: ${AppState.proxyAddr}")
+        }
+        if (outboundJson.isBlank()) {
+            throw IllegalStateException("empty outbound config")
+        }
+        // The local SOCKS upstream listens on $host (default
+        // 0.0.0.0), but sing-box must DIAL it via loopback: dialing
+        // 0.0.0.0 with auto_route + override_android_vpn can route
+        // into the TUN instead of the local listener.
+        val dialHost = if (host == "0.0.0.0" || host == "::") "127.0.0.1" else host
 
+        Log.i("V2PLUS-Connect", "startService: core=$coreType proxy=$host:$port reload=$reload")
         val configJson = when (coreType) {
             "singbox" -> Libv2ray.genSingBoxConnJson(
                 outboundJson, host, port.toLong(), AppState.irDirectState
             )
             "xray" -> {
                 AppState.xrayPoint.run(outboundJson, host, port.toLong())
-                Libv2ray.genSingBoxTunToSocks(host, port.toLong(), AppState.irDirectState)
+                // Run() reports failure only via isRunning/lastError;
+                // ignoring it started a TUN pointing at a dead SOCKS.
+                if (!AppState.xrayPoint.isRunning) {
+                    throw IllegalStateException(
+                        "xray core failed to start: ${AppState.xrayPoint.lastError()}"
+                    )
+                }
+                Libv2ray.genSingBoxTunToSocks(dialHost, port.toLong(), AppState.irDirectState)
             }
             "wireguard" -> {
+                // Blocking Warp registration/scan: this runs on the
+                // dispatcher coroutine (Dispatchers.Default), never
+                // the main thread.
                 AppState.warpToSPoint.run(outboundJson, host, port.toLong())
-                Libv2ray.genSingBoxTunToSocks(host, port.toLong(), AppState.irDirectState)
+                if (!AppState.warpToSPoint.isRunning) {
+                    throw IllegalStateException(
+                        "Warp core failed to start: ${AppState.warpToSPoint.lastError()}"
+                    )
+                }
+                Libv2ray.genSingBoxTunToSocks(dialHost, port.toLong(), AppState.irDirectState)
             }
             else -> Libv2ray.genSingBoxConnJson(
                 outboundJson, host, port.toLong(), AppState.irDirectState
             )
+        }
+        if (configJson.isNullOrBlank()) {
+            throw IllegalStateException("core generated an empty sing-box config")
+        }
+        // Decode-check with the exact libbox parser before handing
+        // the config to startOrReloadService, so a legacy/unknown
+        // field in a server outbound surfaces as a readable error
+        // here instead of a half-started service.
+        try {
+            Libbox.parseConfig(configJson)
+        } catch (e: Exception) {
+            throw IllegalStateException("invalid sing-box config: ${e.message}", e)
         }
 
         DefaultNetworkMonitor.start(service)
@@ -508,7 +616,7 @@ class CoreDispatcher(
         CoreBridge.broadcastConnectionState(service, VPNService.STATE_CONNECTED)
         status = Status.Started
         AppState.isConnected = true
-        startForegroundNotification()
+        ensureForeground()
     }
 
     /** Own package plus per-app tunneling exclusions (mode 0 = bypass). */
@@ -526,7 +634,9 @@ class CoreDispatcher(
     private fun onStartError(e: Exception) {
         Log.w(TAG, "service start failed", e)
         CrashLog.record("CoreDispatcher start failed", e)
+        Log.e("V2PLUS-Connect", "connect failed: ${e.message}", e)
         writeLog(e.message ?: "start failed")
+        toastConnectError(e.message ?: "unknown core error")
         // A failed start/reload while the user wants the tunnel is
         // a drop: block + bounded reconnect if the kill switch is
         // on, clean teardown if it is off.
@@ -534,6 +644,7 @@ class CoreDispatcher(
     }
 
     private fun closeServiceGuarded() {
+        suppressDropCallback = true
         try {
             commandServer?.closeService()
         } catch (e: Exception) {
@@ -543,6 +654,8 @@ class CoreDispatcher(
             } catch (ignored: Exception) {
                 // Command server already gone.
             }
+        } finally {
+            suppressDropCallback = false
         }
     }
 

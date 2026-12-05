@@ -420,6 +420,15 @@ object SubscriptionFlows {
         Thread {
             try {
                 val result = CoreBridge.analyze(selected.outbounds)
+                // sco() returns a sentinel (empty outbound/core,
+                // delay -1) when no entry could be converted; starting
+                // the VPN service with that only produced a dead TUN
+                // or a foreground-service crash. Fail clearly instead.
+                if (result.outbound.isNullOrBlank() || result.core.isNullOrBlank()) {
+                    throw IllegalStateException(
+                        "server config could not be converted (core=${result.core})"
+                    )
+                }
                 selected.proto = formatProto(result, tileStyle = fromTile)
                 selected.pingVal = if (result.delay > 0) result.delay else -1L
                 CoreBridge.startVpnService(
@@ -439,27 +448,53 @@ object SubscriptionFlows {
                     AppState.isConnecting = false
                     AppState.isAutoConnecting = false
                 } else {
-                    toast("Connection failed, please try again")
+                    toast("Connection failed: ${e.message ?: "unknown error"}")
                 }
+                AppState.isConnecting = false
                 CoreBridge.stopVpn(AppState.appCtx)
             }
         }.start()
     }
 
     private fun autoConnect(fromTile: Boolean) {
+        val selected = AppState.selectedConfig ?: run {
+            AppState.isConnecting = false
+            toast("Connection failed: no server selected")
+            return
+        }
         AppState.isAutoConnecting = true
-        val selected = AppState.selectedConfig ?: return
         // Exactly one candidate may win and start the VPN; the old
         // check-then-set on isAutoConnecting let several staggered
         // threads pass the check together and race startVpnService.
         val winnerClaimed = AtomicBoolean(false)
-        for (config in AppState.configs) {
-            if (config.name == MainApplication.AUTO_CONNECT_NAME) continue
+        val candidates = AppState.configs.filter {
+            it.name != MainApplication.AUTO_CONNECT_NAME
+        }
+        val remaining = java.util.concurrent.atomic.AtomicInteger(candidates.size)
+        if (candidates.isEmpty()) {
+            AppState.isAutoConnecting = false
+            AppState.isConnecting = false
+            toast("Connection failed: no servers available")
+            return
+        }
+        for (config in candidates) {
             Thread {
-                if (!AppState.isAutoConnecting) return@Thread
+                var claimedWin = false
                 try {
+                    if (!AppState.isAutoConnecting) return@Thread
                     val result = CoreBridge.analyze(config.outbounds)
+                    // sco() returns the first entry with delay -1 when
+                    // nothing is reachable; that must not "win" and
+                    // start a dead tunnel. Only a measured, converted
+                    // outbound may claim the win.
+                    if (result.delay < 0 || result.outbound.isNullOrBlank() ||
+                        result.core.isNullOrBlank()
+                    ) {
+                        config.pingVal = -1L
+                        return@Thread
+                    }
                     if (!winnerClaimed.compareAndSet(false, true)) return@Thread
+                    claimedWin = true
                     AppState.isAutoConnecting = false
                     config.proto = formatProto(result, tileStyle = fromTile)
                     config.pingVal = if (result.delay > 0) result.delay else -1L
@@ -474,7 +509,21 @@ object SubscriptionFlows {
                     }
                 } catch (e: Exception) {
                     config.pingVal = -1L
+                    if (claimedWin) {
+                        // Winner failed to start the VPN: release the
+                        // claim so the all-failed path below can fire.
+                        winnerClaimed.set(false)
+                        AppState.isAutoConnecting = false
+                        toast("Connection failed: ${e.message ?: "unknown error"}")
+                    }
                     // Another candidate may still win the race.
+                } finally {
+                    if (remaining.decrementAndGet() == 0 && !winnerClaimed.get()) {
+                        AppState.isAutoConnecting = false
+                        AppState.isConnecting = false
+                        toast("Connection failed: no reachable server")
+                        CoreBridge.stopVpn(AppState.appCtx)
+                    }
                 }
             }.start()
             try {
