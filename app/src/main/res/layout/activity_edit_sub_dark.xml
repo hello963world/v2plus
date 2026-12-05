@@ -81,7 +81,7 @@
                 </LinearLayout>
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/subedit_token_layout"
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                    style="@style/Widget.V2PLUS.TextField.Outlined"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_16"
@@ -117,7 +117,7 @@
                     android:layout_marginTop="@dimen/space_16">
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/subedit_paste"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        style="@style/Widget.V2PLUS.Button.Outlined"
                         android:layout_width="0dp"
                         android:layout_weight="1"
                         android:layout_height="wrap_content"
@@ -125,8 +125,7 @@
                         android:text="@string/token_paste"
                         app:icon="@drawable/ic_clipboard"
                         app:iconSize="@dimen/button_icon_size"
-                        app:iconPadding="@dimen/button_icon_padding"
-                        app:cornerRadius="@dimen/corner_medium" />
+                        app:iconPadding="@dimen/button_icon_padding" />
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/subedit_save"
                         android:layout_width="0dp"
@@ -137,8 +136,7 @@
                         android:text="@string/token_save"
                         app:icon="@drawable/ic_check"
                         app:iconSize="@dimen/button_icon_size"
-                        app:iconPadding="@dimen/button_icon_padding"
-                        app:cornerRadius="@dimen/corner_medium" />
+                        app:iconPadding="@dimen/button_icon_padding" />
                 </LinearLayout>
             </LinearLayout>
             <TextView

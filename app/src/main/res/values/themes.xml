@@ -55,6 +55,18 @@
         <item name="actionOverflowButtonStyle">@style/Widget.V2PLUS.Overflow</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
         <item name="alertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.V2PLUS.BottomSheet</item>
+        <item name="materialButtonStyle">@style/Widget.V2PLUS.Button</item>
+        <item name="textInputStyle">@style/Widget.V2PLUS.TextField</item>
+        <item name="materialSwitchStyle">@style/Widget.V2PLUS.Switch</item>
+        <item name="switchStyle">@style/Widget.V2PLUS.SwitchCompat</item>
+        <item name="checkboxStyle">@style/Widget.V2PLUS.CheckBox</item>
+        <item name="radioButtonStyle">@style/Widget.V2PLUS.RadioButton</item>
+        <item name="circularProgressIndicatorStyle">@style/Widget.V2PLUS.CircularProgress</item>
+        <item name="linearProgressIndicatorStyle">@style/Widget.V2PLUS.LinearProgress</item>
+        <item name="snackbarStyle">@style/Widget.V2PLUS.Snackbar</item>
+        <item name="colorControlActivated">?attr/colorPrimary</item>
+        <item name="colorControlNormal">?attr/colorOnSurfaceVariant</item>
     </style>
 
     <style name="Theme.V2PLUS.Dark" parent="Theme.Material3.Dark.NoActionBar">
@@ -106,6 +118,18 @@
         <item name="actionOverflowButtonStyle">@style/Widget.V2PLUS.Overflow</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
         <item name="alertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.V2PLUS.BottomSheet</item>
+        <item name="materialButtonStyle">@style/Widget.V2PLUS.Button</item>
+        <item name="textInputStyle">@style/Widget.V2PLUS.TextField</item>
+        <item name="materialSwitchStyle">@style/Widget.V2PLUS.Switch</item>
+        <item name="switchStyle">@style/Widget.V2PLUS.SwitchCompat</item>
+        <item name="checkboxStyle">@style/Widget.V2PLUS.CheckBox</item>
+        <item name="radioButtonStyle">@style/Widget.V2PLUS.RadioButton</item>
+        <item name="circularProgressIndicatorStyle">@style/Widget.V2PLUS.CircularProgress</item>
+        <item name="linearProgressIndicatorStyle">@style/Widget.V2PLUS.LinearProgress</item>
+        <item name="snackbarStyle">@style/Widget.V2PLUS.Snackbar</item>
+        <item name="colorControlActivated">?attr/colorPrimary</item>
+        <item name="colorControlNormal">?attr/colorOnSurfaceVariant</item>
     </style>
 
     <style name="Shape.V2PLUS.Small" parent="ShapeAppearance.Material3.SmallComponent">
@@ -121,9 +145,166 @@
         <item name="cornerSize">@dimen/corner_xlarge</item>
     </style>
 
+    <!-- Telegram-style dialogs: 16dp radius, flat blue text actions,
+         17sp medium title / 15sp body, generous side padding. -->
     <style name="ThemeOverlay.V2PLUS.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
-        <item name="shapeAppearanceMediumComponent">@style/Shape.V2PLUS.Large</item>
+        <item name="shapeAppearanceMediumComponent">@style/Shape.V2PLUS.Dialog</item>
+        <item name="buttonBarButtonStyle">@style/Widget.V2PLUS.Button.Dialog</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.V2PLUS.Button.Dialog</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.V2PLUS.Button.Dialog</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.V2PLUS.Button.Dialog</item>
+        <item name="android:windowAnimationStyle">@style/Animation.V2PLUS.Dialog</item>
     </style>
+    <style name="Shape.V2PLUS.Dialog" parent="ShapeAppearance.Material3.MediumComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/corner_dialog</item>
+    </style>
+
+    <!-- Telegram bottom sheet: top corners only, surface background. -->
+    <style name="ThemeOverlay.V2PLUS.BottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.V2PLUS.BottomSheet</item>
+    </style>
+    <style name="Widget.V2PLUS.BottomSheet" parent="Widget.Material3.BottomSheet">
+        <item name="shapeAppearanceOverlay">@style/Shape.V2PLUS.Sheet</item>
+        <item name="backgroundTint">?attr/colorSurface</item>
+    </style>
+    <style name="Shape.V2PLUS.Sheet" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">@dimen/corner_sheet</item>
+        <item name="cornerSizeTopRight">@dimen/corner_sheet</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+    <style name="Widget.V2PLUS.SheetHandle" parent="Widget.Material3.BottomSheet.DragHandle">
+        <item name="android:layout_width">@dimen/sheet_handle_width</item>
+        <item name="android:layout_height">@dimen/sheet_handle_height</item>
+        <item name="backgroundTint">?attr/colorOutlineVariant</item>
+    </style>
+
+    <!-- Telegram buttons: filled primary, flat blue text, quiet outline.
+         Sentence case, medium weight, 10dp radius, no elevation. -->
+    <style name="TextAppearance.V2PLUS.Button" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="Widget.V2PLUS.Button" parent="Widget.Material3.Button">
+        <item name="android:minHeight">@dimen/button_height</item>
+        <item name="android:paddingStart">@dimen/button_padding_h</item>
+        <item name="android:paddingEnd">@dimen/button_padding_h</item>
+        <item name="android:textAppearance">@style/TextAppearance.V2PLUS.Button</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="cornerRadius">@dimen/corner_button</item>
+        <item name="elevation">0dp</item>
+        <item name="backgroundTint">?attr/colorPrimary</item>
+        <item name="android:textColor">?attr/colorOnPrimary</item>
+        <item name="iconTint">?attr/colorOnPrimary</item>
+        <item name="rippleColor">?attr/colorPrimaryContainer</item>
+    </style>
+    <style name="Widget.V2PLUS.Button.Text" parent="Widget.Material3.Button.TextButton">
+        <item name="android:minHeight">@dimen/button_height</item>
+        <item name="android:paddingStart">@dimen/button_padding_h</item>
+        <item name="android:paddingEnd">@dimen/button_padding_h</item>
+        <item name="android:textAppearance">@style/TextAppearance.V2PLUS.Button</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="cornerRadius">@dimen/corner_button</item>
+        <item name="android:textColor">?attr/colorPrimary</item>
+        <item name="iconTint">?attr/colorPrimary</item>
+        <item name="rippleColor">?attr/colorPrimaryContainer</item>
+    </style>
+    <style name="Widget.V2PLUS.Button.Dialog" parent="Widget.V2PLUS.Button.Text">
+        <item name="android:minWidth">64dp</item>
+        <item name="android:paddingStart">@dimen/dialog_button_padding_h</item>
+        <item name="android:paddingEnd">@dimen/dialog_button_padding_h</item>
+    </style>
+    <style name="Widget.V2PLUS.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:minHeight">@dimen/button_height</item>
+        <item name="android:paddingStart">@dimen/button_padding_h</item>
+        <item name="android:paddingEnd">@dimen/button_padding_h</item>
+        <item name="android:textAppearance">@style/TextAppearance.V2PLUS.Button</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="cornerRadius">@dimen/corner_button</item>
+        <item name="android:textColor">?attr/colorPrimary</item>
+        <item name="iconTint">?attr/colorPrimary</item>
+        <item name="strokeColor">?attr/colorOutlineVariant</item>
+        <item name="rippleColor">?attr/colorPrimaryContainer</item>
+    </style>
+
+    <!-- Telegram text field: filled surface, blue underline on focus,
+         rounded top corners, square bottom (underline grammar). -->
+    <style name="Widget.V2PLUS.TextField" parent="Widget.Material3.TextInputLayout.FilledBox">
+        <item name="boxBackgroundColor">?attr/colorSurfaceContainerLow</item>
+        <item name="boxCornerRadiusTopStart">@dimen/corner_field</item>
+        <item name="boxCornerRadiusTopEnd">@dimen/corner_field</item>
+        <item name="boxCornerRadiusBottomStart">0dp</item>
+        <item name="boxCornerRadiusBottomEnd">0dp</item>
+        <item name="boxStrokeColor">?attr/colorPrimary</item>
+        <item name="boxStrokeWidth">1dp</item>
+        <item name="boxStrokeWidthFocused">2dp</item>
+        <item name="hintTextColor">?attr/colorOnSurfaceVariant</item>
+        <item name="hintTextAppearance">@style/TextAppearance.V2PLUS.Caption</item>
+        <item name="errorTextAppearance">@style/TextAppearance.V2PLUS.Caption</item>
+        <item name="startIconTint">?attr/colorOnSurfaceVariant</item>
+        <item name="endIconTint">?attr/colorOnSurfaceVariant</item>
+    </style>
+    <style name="Widget.V2PLUS.TextField.Outlined" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusTopStart">@dimen/corner_field</item>
+        <item name="boxCornerRadiusTopEnd">@dimen/corner_field</item>
+        <item name="boxCornerRadiusBottomStart">@dimen/corner_field</item>
+        <item name="boxCornerRadiusBottomEnd">@dimen/corner_field</item>
+        <item name="boxStrokeColor">?attr/colorPrimary</item>
+        <item name="hintTextColor">?attr/colorOnSurfaceVariant</item>
+        <item name="startIconTint">?attr/colorOnSurfaceVariant</item>
+        <item name="endIconTint">?attr/colorOnSurfaceVariant</item>
+    </style>
+
+    <!-- Telegram selection controls -->
+    <style name="Widget.V2PLUS.Switch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="trackTint">@color/switch_track_tint</item>
+        <item name="thumbTint">@color/switch_thumb_tint</item>
+        <item name="trackDecorationTint">@android:color/transparent</item>
+    </style>
+    <style name="Widget.V2PLUS.SwitchCompat" parent="Widget.AppCompat.CompoundButton.Switch">
+        <item name="trackTint">@color/switch_track_tint</item>
+        <item name="thumbTint">@color/switch_thumb_tint</item>
+        <item name="switchMinWidth">@dimen/switch_track_width</item>
+    </style>
+    <style name="Widget.V2PLUS.CheckBox" parent="Widget.Material3.CompoundButton.CheckBox">
+        <item name="buttonTint">@color/control_tint</item>
+        <item name="android:textAppearance">@style/TextAppearance.V2PLUS.Body</item>
+    </style>
+    <style name="Widget.V2PLUS.RadioButton" parent="Widget.Material3.CompoundButton.RadioButton">
+        <item name="buttonTint">@color/control_tint</item>
+        <item name="android:textAppearance">@style/TextAppearance.V2PLUS.Body</item>
+    </style>
+
+    <!-- Telegram progress: thin blue indicator on a quiet track -->
+    <style name="Widget.V2PLUS.CircularProgress" parent="Widget.Material3.CircularProgressIndicator">
+        <item name="indicatorColor">?attr/colorPrimary</item>
+        <item name="trackColor">?attr/colorSurfaceContainerHighest</item>
+        <item name="trackThickness">@dimen/progress_thickness</item>
+        <item name="trackCornerRadius">@dimen/space_2</item>
+    </style>
+    <style name="Widget.V2PLUS.LinearProgress" parent="Widget.Material3.LinearProgressIndicator">
+        <item name="indicatorColor">?attr/colorPrimary</item>
+        <item name="trackColor">?attr/colorSurfaceContainerHighest</item>
+        <item name="trackThickness">@dimen/progress_thickness</item>
+        <item name="trackCornerRadius">@dimen/space_2</item>
+    </style>
+
+    <!-- Snackbar / toast surface: dark pill, blue action (Telegram undo bar) -->
+    <style name="Widget.V2PLUS.Snackbar" parent="Widget.Material3.Snackbar">
+        <item name="backgroundTint">?attr/colorOnSurface</item>
+        <item name="android:textColor">?attr/colorSurface</item>
+        <item name="snackbarButtonStyle">@style/Widget.V2PLUS.Button.Text</item>
+        <item name="shapeAppearanceOverlay">@style/Shape.V2PLUS.Snackbar</item>
+        <item name="elevation">0dp</item>
+    </style>
+    <style name="Shape.V2PLUS.Snackbar" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/corner_button</item>
+    </style>
+
 
     <style name="Widget.V2PLUS.AppBar" parent="Widget.Material3.AppBarLayout">
         <item name="android:background">?attr/colorSurface</item>

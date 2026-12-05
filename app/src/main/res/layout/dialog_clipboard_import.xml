@@ -5,14 +5,14 @@
     android:orientation="vertical"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?attr/colorSurface"
-    android:paddingStart="@dimen/dialog_padding"
-    android:paddingEnd="@dimen/dialog_padding"
+    android:background="@android:color/transparent"
+    android:paddingStart="@dimen/sheet_padding_h"
+    android:paddingEnd="@dimen/sheet_padding_h"
     android:paddingTop="@dimen/space_12"
     android:paddingBottom="@dimen/dialog_padding">
     <View
-        android:layout_width="@dimen/space_32"
-        android:layout_height="@dimen/space_4"
+        android:layout_width="@dimen/sheet_handle_width"
+        android:layout_height="@dimen/sheet_handle_height"
         android:layout_gravity="center_horizontal"
         android:background="@drawable/bg_sheet_handle" />
     <LinearLayout
@@ -84,15 +84,13 @@
         android:text="@string/clipboard_import_action"
         app:icon="@drawable/ic_check"
         app:iconSize="@dimen/button_icon_size"
-        app:iconPadding="@dimen/button_icon_padding"
-        app:cornerRadius="@dimen/corner_medium" />
+        app:iconPadding="@dimen/button_icon_padding" />
     <com.google.android.material.button.MaterialButton
         android:id="@+id/clipboard_import_cancel"
-        style="@style/Widget.Material3.Button.TextButton"
+        style="@style/Widget.V2PLUS.Button.Text"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:minHeight="@dimen/touch_target"
         android:layout_marginTop="@dimen/space_4"
-        android:text="@string/clipboard_import_cancel"
-        app:cornerRadius="@dimen/corner_medium" />
+        android:text="@string/clipboard_import_cancel" />
 </LinearLayout>

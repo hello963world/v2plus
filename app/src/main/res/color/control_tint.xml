@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Telegram selection controls: blue when checked, muted outline otherwise. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true" android:state_enabled="true" android:color="?attr/colorPrimary" />
+    <item android:state_enabled="false" android:color="?attr/colorOutline" />
+    <item android:color="?attr/colorOnSurfaceVariant" />
+</selector>

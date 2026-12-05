@@ -108,7 +108,7 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="@dimen/screen_padding_h"
         android:layout_marginEnd="@dimen/screen_padding_h"
-        style="@style/Widget.Material3.TextInputLayout.FilledBox"
+        style="@style/Widget.V2PLUS.TextField"
         android:hint="Search tag or message"
         app:boxBackgroundColor="?attr/bottomBarBackground"
         app:boxStrokeWidth="0dp"
@@ -182,7 +182,7 @@
         android:paddingBottom="@dimen/space_12">
         <com.google.android.material.button.MaterialButton
             android:id="@+id/log_pause"
-            style="@style/Widget.Material3.Button.OutlinedButton"
+            style="@style/Widget.V2PLUS.Button.Outlined"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:minHeight="@dimen/touch_target"
@@ -206,7 +206,7 @@
             app:iconPadding="@dimen/button_icon_padding" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/log_share"
-            style="@style/Widget.Material3.Button.OutlinedButton"
+            style="@style/Widget.V2PLUS.Button.Outlined"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:minHeight="@dimen/touch_target"
@@ -219,7 +219,7 @@
             app:iconPadding="@dimen/button_icon_padding" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/log_clear"
-            style="@style/Widget.Material3.Button.TextButton"
+            style="@style/Widget.V2PLUS.Button.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:minHeight="@dimen/touch_target"

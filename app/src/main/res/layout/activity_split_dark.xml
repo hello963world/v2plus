@@ -28,7 +28,7 @@
         android:paddingEnd="@dimen/screen_padding_h"
         android:paddingTop="@dimen/space_16">
         <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Material3.TextInputLayout.FilledBox"
+            style="@style/Widget.V2PLUS.TextField"
             app:boxBackgroundColor="?attr/bottomBarBackground"
             app:boxStrokeWidth="0dp"
             app:boxStrokeWidthFocused="0dp"

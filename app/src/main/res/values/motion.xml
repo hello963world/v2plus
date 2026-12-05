@@ -21,7 +21,7 @@
         <item name="android:windowExitAnimation">@anim/dialog_exit</item>
     </style>
 
-    <style name="ThemeOverlay.V2PLUS.DialogMotion" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+    <style name="ThemeOverlay.V2PLUS.DialogMotion" parent="ThemeOverlay.V2PLUS.Dialog">
         <item name="android:windowAnimationStyle">@style/Animation.V2PLUS.Dialog</item>
     </style>
 </resources>

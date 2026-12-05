@@ -213,7 +213,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_8"
             android:minHeight="@dimen/touch_target"
-            style="@style/Widget.Material3.Button.OutlinedButton" />
+            style="@style/Widget.V2PLUS.Button.Outlined" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/update_tertiary"
@@ -222,6 +222,6 @@
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="@dimen/space_4"
             android:minHeight="@dimen/touch_target"
-            style="@style/Widget.Material3.Button.TextButton" />
+            style="@style/Widget.V2PLUS.Button.Text" />
     </LinearLayout>
 </ScrollView>
