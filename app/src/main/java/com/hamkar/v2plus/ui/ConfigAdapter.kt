@@ -210,7 +210,7 @@ class ConfigAdapter(
                     dark -> Color.rgb(10, 207, 131)
                     else -> Color.rgb(0, 108, 68)
                 }) to
-                    "ping: ${config.pingVal}ms"
+                    if (config.pingVal > 999) "ping: 999+ms" else "ping: ${config.pingVal}ms"
             config.pingVal < 0 ->
                 (when {
                     dark && holder.bindingAdapterPosition == AppState.selectedPos -> Color.rgb(255, 208, 208)

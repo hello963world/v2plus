@@ -124,8 +124,8 @@ public class QaRobolectricTest {
             "switch_layout_theme",
         };
         int[] themes = {
-            com.google.android.material.R.style.Theme_Material3_Light_NoActionBar,
-            com.google.android.material.R.style.Theme_Material3_Dark_NoActionBar,
+            com.hamkar.v2plus.R.style.Theme_V2PLUS,
+            com.hamkar.v2plus.R.style.Theme_V2PLUS_Dark,
         };
         List<String> failures = new ArrayList<>();
         for (int theme : themes) {
