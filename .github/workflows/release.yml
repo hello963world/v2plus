@@ -1,0 +1,89 @@
+# V2PLUS signed release
+# Triggered by pushing a version tag (e.g. v1.1.0). Builds the release APK
+# signed with the owner's key, verifies the signature, and publishes a
+# GitHub Release with the APK attached as V2PLUS-<version>.apk.
+#
+# Required repository secrets (Settings -> Secrets and variables -> Actions):
+#   RELEASE_KEYSTORE_BASE64   base64 of wetasks-release.jks
+#   RELEASE_KEYSTORE_PASSWORD keystore/key password (same value for both,
+#                             per the project's signing config)
+# The keystore itself must NEVER be committed to the repo.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, sign and publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK platform 37 and build-tools
+        run: |
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" "platform-tools"
+
+      - name: Set up Gradle (with cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore signing keystore from secrets
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ] || [ -z "$RELEASE_KEYSTORE_PASSWORD" ]; then
+            echo "::error::RELEASE_KEYSTORE_BASE64 / RELEASE_KEYSTORE_PASSWORD secrets are not set."
+            exit 1
+          fi
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > wetasks-release.jks
+          printf '%s' "$RELEASE_KEYSTORE_PASSWORD" > wetasks-keystore.pw
+          chmod 600 wetasks-release.jks wetasks-keystore.pw
+
+      - name: Build signed release APK
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Verify signature and package
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK" || { echo "::error::Signed APK not found (signing config did not activate?)"; ls -R app/build/outputs/apk/release/; exit 1; }
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "$APK" | head -5
+
+      - name: Name the release asset
+        id: asset
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          ASSET="V2PLUS-${VERSION}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$ASSET"
+          ls -lh "$ASSET"
+          echo "asset=$ASSET" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "${{ steps.asset.outputs.asset }}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "V2PLUS ${{ steps.asset.outputs.version }}" \
+            --generate-notes
+
+      - name: Remove signing material
+        if: always()
+        run: rm -f wetasks-release.jks wetasks-keystore.pw

@@ -1,0 +1,78 @@
+# DRAFT — Go core build (gomobile)
+# Placeholder sketch for building libv2ray.so (sing-box Libbox + xray-core +
+# proxylibv2ray glue) with the latest Go and the Android NDK, once the Go
+# core source lands in the repo (expected under core/ or similar).
+# Manual trigger only. The bind commands below are TODOs to fill in with the
+# real package paths and build tags from the core source; do not enable on
+# push until the source exists and a manual run has succeeded.
+name: Go core (draft)
+
+on:
+  workflow_dispatch:
+    inputs:
+      go-version:
+        description: 'Go version (blank = latest stable)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  build-core:
+    name: Build libv2ray.so (arm64 + v7a)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Go (latest)
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ inputs.go-version || 'stable' }}
+          cache-dependency-path: core/go.sum
+
+      - name: Set up JDK 21 (gomobile needs a JDK)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK + NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK
+        run: |
+          sdkmanager --install "ndk;27.2.12479018" "platform-tools"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Install gomobile
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      # TODO(core): replace with the real module path, packages and tags
+      # from the landed core source. Expected shape:
+      #   cd core
+      #   gomobile init
+      #   gomobile bind -target=android/arm64,android/arm \
+      #     -androidapi 26 -o ../libv2ray.aar \
+      #     -tags "<sing-box/xray build tags>" \
+      #     ./proxylibv2ray github.com/sagernet/sing-box/experimental/libbox
+      # Then unzip the .aar and collect jni/arm64-v8a/libv2ray.so and
+      # jni/armeabi-v7a/libv2ray.so (exact .so name depends on bind setup).
+      - name: Build core (TODO — pending core source)
+        run: |
+          echo "::warning::Draft workflow: Go core source not landed yet; nothing built."
+          echo "Fill in the gomobile bind step once core/ exists."
+          exit 0
+
+      - name: Upload native libs
+        if: hashFiles('libv2ray.aar') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: libv2ray-native-libs
+          path: |
+            libv2ray.aar
+          if-no-files-found: ignore
+          retention-days: 30
