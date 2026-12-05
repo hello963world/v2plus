@@ -5,6 +5,9 @@
     android:gravity="center_vertical"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
+    <!-- F7: the drawer row is the single accessibility target for the
+         dark-mode toggle; the switch itself stays out of the
+         accessibility tree so TalkBack does not stop on it twice. -->
     <androidx.appcompat.widget.SwitchCompat
         style="@style/Widget.V2PLUS.SwitchCompat"
         android:id="@+id/nav_theme_switch"
@@ -12,5 +15,5 @@
         android:layout_height="wrap_content"
         android:minHeight="@dimen/touch_target"
         android:text=""
-        android:contentDescription="Dark mode" />
+        android:importantForAccessibility="no" />
 </LinearLayout>

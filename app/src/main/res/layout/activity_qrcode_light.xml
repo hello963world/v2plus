@@ -18,8 +18,8 @@
             android:id="@+id/qrcode_toolbar_light"
             android:layout_width="match_parent"
             android:layout_height="@dimen/toolbar_height"
-            app:title="QR code"
-            app:subtitle="Scan a token QR code" />
+            app:title="@string/qr_toolbar_title"
+            app:subtitle="@string/qr_toolbar_subtitle" />
         <View android:layout_width="match_parent" android:layout_height="@dimen/hairline" android:background="?attr/colorOutlineVariant" />
     </com.google.android.material.appbar.AppBarLayout>
     <LinearLayout
@@ -62,14 +62,14 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Scan subscription QR"
+                android:text="@string/qr_title"
                 android:textAppearance="@style/TextAppearance.V2PLUS.SectionHeader"
                 android:textColor="?attr/colorOnSurface" />
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_2"
-                android:text="Point the camera at the code, or pick an image from the gallery"
+                android:text="@string/qr_subtitle"
                 android:textAppearance="@style/TextAppearance.V2PLUS.RowSubtitle" />
         </LinearLayout>
     </LinearLayout>

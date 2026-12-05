@@ -726,7 +726,7 @@ class MainActivity : AppCompatActivity(),
     override fun showProgressOverlay(visible: Boolean, autoConnectStyle: Boolean) {
         if (autoConnectStyle) {
             with(Motion) { progressOverlay.setVisibleAnimated(visible) }
-            if (visible) overlayText.text = "Connecting to the best server…"
+            if (visible) overlayText.text = getString(R.string.progress_connecting_best)
             return
         }
         // Subscription update: no blocking overlay over/behind the

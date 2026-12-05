@@ -117,7 +117,7 @@ class QrCodeActivity : AppCompatActivity() {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 startCamera()
             } else {
-                toast("Camera permission denied — use the gallery icon to import a QR image")
+                toast(getString(R.string.qr_camera_permission_denied))
             }
         }
     }
@@ -140,7 +140,7 @@ class QrCodeActivity : AppCompatActivity() {
                 val intent = Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*" }
                 @Suppress("DEPRECATION")
                 startActivityForResult(
-                    Intent.createChooser(intent, "Select QR code image"), REQUEST_GALLERY
+                    Intent.createChooser(intent, getString(R.string.qr_select_image)), REQUEST_GALLERY
                 )
                 return true
             }
@@ -158,7 +158,7 @@ class QrCodeActivity : AppCompatActivity() {
             Thread {
                 val bitmap = loadBitmapSampled(uri)
                 if (bitmap == null) {
-                    runOnUiThread { toast("Couldn't read that image") }
+                    runOnUiThread { toast(getString(R.string.qr_read_image_failed)) }
                     return@Thread
                 }
                 val text = decodeBitmap(bitmap)
@@ -166,7 +166,7 @@ class QrCodeActivity : AppCompatActivity() {
                     handleScannedText(text)
                 } else {
                     // Previously this failure was completely silent.
-                    runOnUiThread { toast("No QR code found in that image") }
+                    runOnUiThread { toast(getString(R.string.qr_no_code_in_image)) }
                 }
             }.start()
         }
@@ -238,7 +238,7 @@ class QrCodeActivity : AppCompatActivity() {
                     this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis
                 )
             } catch (e: Exception) {
-                toast("Couldn't start the camera: ${e.message}")
+                toast(getString(R.string.qr_camera_start_failed, e.message))
             }
         }, ContextCompat.getMainExecutor(this))
     }
@@ -375,32 +375,32 @@ class QrCodeActivity : AppCompatActivity() {
         // link, or surrounding text — TokenParser handles all three.
         val token = TokenParser.extract(text)
         if (token.isEmpty()) {
-            rejectOnce(text, "QR code does not contain a subscription token")
+            rejectOnce(text, getString(R.string.qr_no_token))
             return
         }
         if (!isOnline()) {
-            rejectOnce(text, "Please check your internet connection")
+            rejectOnce(text, getString(R.string.qr_check_connection))
             return
         }
         lastRejectedText = null
         importInFlight = true
         Thread {
-            runOnUiThread { toast("Checking subscription…") }
+            runOnUiThread { toast(getString(R.string.token_checking)) }
             when (CoreBridge.validateToken(token)) {
                 CoreBridge.INVALID -> runOnUiThread {
                     importInFlight = false
                     lastRejectedText = text
-                    toast("Invalid subscription token")
+                    toast(getString(R.string.qr_invalid_token))
                 }
                 CoreBridge.SERVER_ERROR -> runOnUiThread {
                     importInFlight = false
                     lastRejectedText = text
-                    toast("Couldn't reach the subscription server. Try again.")
+                    toast(getString(R.string.qr_server_unreachable))
                 }
                 else -> {
                     if (token.equals(AppState.subToken, ignoreCase = true)) {
                         runOnUiThread {
-                            toast("This subscription is already saved")
+                            toast(getString(R.string.qr_already_saved))
                             finish()
                         }
                     } else {
@@ -408,7 +408,7 @@ class QrCodeActivity : AppCompatActivity() {
                         SettingsStore.subToken = token
                         runOnUiThread {
                             // MainActivity wipes + auto-updates on RESULT_OK.
-                            toast("Subscription saved")
+                            toast(getString(R.string.qr_saved))
                             setResult(Activity.RESULT_OK, Intent())
                             finish()
                         }
