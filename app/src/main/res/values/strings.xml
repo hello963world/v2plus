@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- App-authored strings only (recovered verbatim from the original APK).
-     Library strings are provided by the AndroidX/Material dependencies.
-     NOTE: the original also had a string named "token" whose value embedded a
-     credential-like default — it is intentionally NOT restored (see REBUILD_NOTES.md). -->
+<!-- App-authored strings only.
+     Library strings are provided by the AndroidX/Material dependencies. -->
 <resources>
     <string name="app_name">V2PLUS</string>
     <string name="app_name_ver">V2PLUS</string>

@@ -6,9 +6,9 @@ import android.content.Intent
 import java.io.File
 
 /**
- * On PACKAGE_REPLACED for this app, the original wiped the whole app data
- * directory (the user re-enters the token after every update). That shipped
- * behavior is preserved deliberately — see REBUILD_NOTES.md.
+ * On PACKAGE_REPLACED for this app, wipes the whole app data
+ * directory (the user re-enters the token after every update).
+ * This behavior is deliberate.
  */
 class UpgradeReceiver : BroadcastReceiver() {
 

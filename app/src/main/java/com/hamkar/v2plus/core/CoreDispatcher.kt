@@ -50,8 +50,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Owns the sing-box service lifecycle for one VPNService instance.
  *
- * Ported to the sing-box v1.14.7 Libbox API (see REBUILD_NOTES.md,
- * "Libbox API port"): BoxService/newService no longer exist — the
+ * Uses the sing-box v1.14.7 Libbox API: the
  * [CommandServer] owns the service, started/reloaded with
  * [CommandServer.startOrReloadService] and stopped with
  * [CommandServer.closeService]. Bootstrap is a one-time

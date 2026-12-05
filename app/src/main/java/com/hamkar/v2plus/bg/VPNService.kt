@@ -49,10 +49,9 @@ import java.util.Collections
  * sing-box lifecycle to [CoreDispatcher] and implements the libbox
  * [PlatformInterface].
  *
- * Ported to the sing-box v1.14.7 Libbox API (see REBUILD_NOTES.md,
- * "Libbox API port"), mirroring sing-box-for-android's
- * PlatformInterfaceWrapper/VPNService where the old app had no
- * equivalent: local DNS is returned from [localDNSTransport],
+ * Uses the sing-box v1.14.7 Libbox API, mirroring
+ * sing-box-for-android's PlatformInterfaceWrapper/VPNService:
+ * local DNS is returned from [localDNSTransport],
  * connection-owner lookup returns a [ConnectionOwner], per-app
  * include/exclude comes from TunOptions (fed by
  * OverrideOptions.excludePackage in CoreDispatcher), and the

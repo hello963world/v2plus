@@ -36,12 +36,6 @@ Cloudflare WARP (WireGuard) support.
 | Core | Go 1.27 · sing-box v1.14.7 · Xray-core v26.11.9 |
 | License | [GPL-3.0](LICENSE) |
 
-> **Project history.** The original app's source code was lost, so this
-> repository is a clean-room rewrite recovered from the shipped APK: a
-> new Kotlin app layer and a rebuilt Go core on current upstream
-> versions. See [REBUILD_NOTES.md](REBUILD_NOTES.md) for the recovery
-> story and every deliberate deviation from the original.
-
 ## Features
 
 - **Token subscription** — server list, traffic, and expiry are fetched

@@ -148,8 +148,7 @@ kotlin {
 }
 
 dependencies {
-    // Newest stable releases that still support minSdk 26
-    // (see REBUILD_NOTES.md for the full before/after table).
+    // Newest stable releases that still support minSdk 26.
     implementation("androidx.core:core-ktx:1.19.1")
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("com.google.android.material:material:1.14.0")
@@ -177,7 +176,7 @@ dependencies {
     implementation("com.google.zxing:core:3.5.4")
 
     // FABProgressCircle is vendored in-source (com.github.jorgecastilloprz):
-    // the JitPack artifact is no longer published. See REBUILD_NOTES.md.
+    // the JitPack artifact is no longer published.
 
     // Go core: gomobile bindings + libv2ray.so (both ABIs), built from
     // core/ with Go 1.27.4 / sing-box v1.14.7 / xray-core v26.11.9.

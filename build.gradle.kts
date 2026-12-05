@@ -1,4 +1,4 @@
-// Top-level build file — modernized toolchain (see REBUILD_NOTES.md):
+// Top-level build file:
 // AGP 9.4.1 / Gradle 9.8.1 / Kotlin 2.5.0, compileSdk 37, minSdk 26.
 //
 // AGP 9 has built-in Kotlin support: the org.jetbrains.kotlin.android
