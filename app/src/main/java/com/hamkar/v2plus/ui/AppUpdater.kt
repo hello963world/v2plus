@@ -5,6 +5,8 @@ import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.Application
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.Signature
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -15,9 +17,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.google.android.material.progressindicator.LinearProgressIndicator
@@ -29,29 +32,38 @@ import java.io.IOException
 import java.lang.ref.WeakReference
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * In-app software update from the owner's GitHub Releases.
  *
- * Flow: query the latest release of hello963world/v2plus, compare it
- * with the installed version, ask before downloading, download the APK
- * inside the app with an animated progress dialog, then hand the file
- * to the system installer through a FileProvider URI.
+ * The whole flow is one explicit state machine ([AppUpdateState] /
+ * [AppUpdateStateMachine]) rendered as a single update sheet: every
+ * outcome — up to date, available (with release notes), downloading
+ * (speed + ETA), paused, ready, permission required, failed — is a
+ * visible state with a way forward. Nothing ends in a disappearing
+ * toast, and every transition is logged (AppLog tag "Updater") so a
+ * shared diagnostic report pinpoints where an update stopped.
  *
- * State lives in this object (not in the activity) so a rotation
- * mid-download does not lose the transfer: the dialog is dismissed
- * with the old activity and re-attached to the new one on resume.
- * A network drop retries automatically and resumes from the .part
- * file with a Range request; the .part also survives process death,
- * so tapping update again resumes instead of restarting. Only an
- * explicit cancel discards it. The downloaded asset is the per-ABI
- * split for this device when the release provides one.
+ * Robustness details:
+ * - State lives in this object, so rotation mid-download keeps the
+ *   transfer and re-attaches the sheet on resume.
+ * - A downloaded APK is rediscovered from disk on the next check, so
+ *   process death (e.g. while granting install permission) never
+ *   forces a re-download or a network check to install it.
+ * - The APK is verified before install (package, newer version,
+ *   signing certificate); a corrupt file routes to re-download
+ *   instead of looping in the system installer.
+ * - Downloads resume from the .part file (Range) across pauses,
+ *   failures and process death; only explicit Discard deletes it.
+ * - Returning from install-permission Settings re-checks the grant
+ *   once: granted continues to the installer, denied shows an
+ *   explanation instead of re-prompting in a loop.
  */
 object AppUpdater {
-
-    private enum class Phase { IDLE, CHECKING, AWAITING_CONFIRMATION, DOWNLOADING, READY }
 
     private const val MAX_REDIRECTS = 5
     private const val MAX_RELEASE_JSON_BYTES = 2 * 1024 * 1024
@@ -66,39 +78,53 @@ object AppUpdater {
     }
 
     @Volatile
-    private var phase = Phase.IDLE
+    private var state: AppUpdateState = AppUpdateState.Idle
 
     @Volatile
-    private var release: AppRelease? = null
+    private var installedVersion: String = "0"
 
-    @Volatile
-    private var downloadedFile: File? = null
-
-    @Volatile
-    private var downloadedBytes = 0L
-
-    @Volatile
-    private var totalBytes = 0L
-
-    @Volatile
-    private var awaitingInstallPermission = false
+    /** Incremented to invalidate stale check/download callbacks. */
+    private val generation = AtomicInteger(0)
 
     private val cancelRequested = AtomicBoolean(false)
+    private val discardRequested = AtomicBoolean(false)
 
     @Volatile
     private var activeConnection: HttpURLConnection? = null
 
+    @Volatile
+    private var awaitingInstallPermission = false
+
+    @Volatile
+    private var installerWasInFront = false
+
+    /** True while the user wants the sheet visible (re-shown on resume). */
+    @Volatile
+    private var sheetWanted = false
+
     private var foregroundActivity: WeakReference<Activity>? = null
     private var callbacksRegistered = false
 
-    // Dialog state; touched on the main thread only.
+    // Sheet views; touched on the main thread only.
     private var dialog: AlertDialog? = null
     private var dialogActivity: WeakReference<Activity>? = null
+    private var badgeIcon: ImageView? = null
     private var circularProgress: CircularProgressIndicator? = null
     private var linearProgress: LinearProgressIndicator? = null
     private var percentText: TextView? = null
-    private var statusText: TextView? = null
+    private var titleText: TextView? = null
+    private var subtitleText: TextView? = null
+    private var versionRow: View? = null
+    private var currentVersionText: TextView? = null
+    private var newVersionText: TextView? = null
+    private var notesCard: MaterialCardView? = null
+    private var notesText: TextView? = null
+    private var progressSection: View? = null
     private var sizeText: TextView? = null
+    private var speedText: TextView? = null
+    private var primaryButton: MaterialButton? = null
+    private var secondaryButton: MaterialButton? = null
+    private var tertiaryButton: MaterialButton? = null
     private var badgeAnimators: List<ObjectAnimator> = emptyList()
 
     private val lifecycleCallbacks = object : Application.ActivityLifecycleCallbacks {
@@ -108,88 +134,160 @@ object AppUpdater {
             mainHandler.post { onMainActivityResumed(activity) }
         }
 
+        override fun onActivityPaused(activity: Activity) {
+            if (activity is MainActivity && state is AppUpdateState.Installing) {
+                installerWasInFront = true
+            }
+        }
+
         override fun onActivityDestroyed(activity: Activity) {
-            if (dialogActivity?.get() === activity) dismissDialog()
+            if (dialogActivity?.get() === activity) dismissSheet()
             if (foregroundActivity?.get() === activity) foregroundActivity = null
         }
 
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
         override fun onActivityStarted(activity: Activity) = Unit
-        override fun onActivityPaused(activity: Activity) = Unit
         override fun onActivityStopped(activity: Activity) = Unit
         override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
     }
 
     /** Entry point from the drawer "Software update" item. */
     fun check(activity: Activity) {
-        AppLog.i("Updater", "software update check requested")
+        AppLog.i("Updater", "software update opened (state=${state.logName})")
         ensureLifecycleCallbacks(activity)
         foregroundActivity = WeakReference(activity)
-        when (phase) {
-            Phase.CHECKING -> showProgressDialog(activity, checking = true)
-            Phase.AWAITING_CONFIRMATION -> release?.let { showConfirmationDialog(activity, it) }
-                ?: startCheck(activity)
-            Phase.DOWNLOADING -> showProgressDialog(activity, checking = false)
-            Phase.READY -> {
-                val file = downloadedFile
-                val currentRelease = release
-                if (file != null && currentRelease != null && file.isFile &&
-                    file.length() == currentRelease.sizeBytes
-                ) {
-                    showReadyDialog(activity, currentRelease)
+        installedVersion = installedVersionName(activity)
+        sheetWanted = true
+        when (val current = state) {
+            AppUpdateState.Idle, is AppUpdateState.UpToDate,
+            is AppUpdateState.Failed -> {
+                // An already-downloaded newer APK installs without
+                // any network check (offline / rate-limit proof).
+                val rediscovered = rediscoverDownloadedUpdate(activity)
+                if (rediscovered != null) {
+                    transitionTo(AppUpdateState.Ready(rediscovered), "rediscovered")
+                    showSheet(activity)
                 } else {
-                    resetToIdle()
                     startCheck(activity)
                 }
             }
-            Phase.IDLE -> startCheck(activity)
+            else -> showSheet(activity)
         }
     }
 
-    // -- check ---------------------------------------------------------------
+    // -- state transitions -----------------------------------------------------
+
+    private fun transition(event: AppUpdateEvent) {
+        val before = state
+        val after = AppUpdateStateMachine.reduce(before, event)
+        if (after !== before) {
+            state = after
+            AppLog.i("Updater", "state: ${before.logName} -> ${after.logName}")
+        }
+        render()
+    }
+
+    private fun transitionTo(next: AppUpdateState, reason: String) {
+        val before = state
+        state = next
+        AppLog.i("Updater", "state: ${before.logName} -> ${next.logName} ($reason)")
+        render()
+    }
+
+    private fun render() {
+        val activity = liveActivity() ?: return
+        if (sheetWanted) showSheet(activity) else bindSheet(activity)
+    }
+
+    // -- check -------------------------------------------------------------------
 
     private fun startCheck(activity: Activity) {
-        phase = Phase.CHECKING
-        release = null
-        downloadedFile = null
-        showProgressDialog(activity, checking = true)
+        installedVersion = installedVersionName(activity)
+        transition(AppUpdateEvent.CheckRequested)
+        if (state != AppUpdateState.Checking) {
+            showSheet(activity)
+            return
+        }
+        showSheet(activity)
+        val gen = generation.incrementAndGet()
+        val version = installedVersion
         val appContext = activity.applicationContext
-        val installedVersion = installedVersionName(activity)
+        AppLog.i("Updater", "checking GitHub Releases (installed=$version)")
         executor.execute {
-            val result = runCatching { fetchLatestRelease(installedVersion) }
+            val result = runCatching { fetchLatestRelease(version) }
             mainHandler.post {
-                dismissDialog()
-                val currentActivity = liveActivity()
+                if (gen != generation.get()) {
+                    AppLog.i("Updater", "ignoring stale check result")
+                    return@post
+                }
                 result.fold(
                     onSuccess = { latest ->
-                        if (latest == null) {
-                            phase = Phase.IDLE
-                            toast(appContext, checkErrorMessageRes(UpdateCheckError.GENERIC))
-                        } else if (!AppUpdateLogic.isNewerVersion(
-                                latest.versionName, installedVersion
-                            )
-                        ) {
-                            phase = Phase.IDLE
-                            toast(appContext, R.string.app_update_latest)
-                        } else {
-                            release = latest
-                            phase = Phase.AWAITING_CONFIRMATION
-                            // If the activity rotated away mid-check, the
-                            // confirmation is shown when MainActivity
-                            // next resumes (see onMainActivityResumed).
-                            currentActivity?.let { showConfirmationDialog(it, latest) }
+                        when {
+                            latest == null -> {
+                                AppLog.w(
+                                    "Updater",
+                                    "check returned no usable release asset",
+                                )
+                                transition(
+                                    AppUpdateEvent.CheckFailed(UpdateCheckError.GENERIC),
+                                )
+                            }
+                            !AppUpdateLogic.isNewerVersion(
+                                latest.versionName, version,
+                            ) -> {
+                                AppLog.i(
+                                    "Updater",
+                                    "up to date (installed=$version " +
+                                        "latest=${latest.versionName})",
+                                )
+                                transition(AppUpdateEvent.CheckUpToDate(version))
+                            }
+                            else -> {
+                                val part = partFile(appContext, latest)
+                                val resumable = if (part.isFile) {
+                                    part.length().coerceIn(0L, latest.sizeBytes)
+                                } else {
+                                    0L
+                                }
+                                AppLog.i(
+                                    "Updater",
+                                    "update available: ${latest.versionName} " +
+                                        "asset=${latest.assetName} " +
+                                        "size=${latest.sizeBytes} resumable=$resumable",
+                                )
+                                transition(
+                                    AppUpdateEvent.CheckAvailable(
+                                        latest, version, resumable,
+                                    ),
+                                )
+                            }
                         }
                     },
                     onFailure = { error ->
-                        phase = Phase.IDLE
                         val checkError = (error as? UpdateCheckException)?.error
                             ?: UpdateCheckError.GENERIC
-                        AppLog.w("Updater", "update check failed: $checkError (${error.message})")
-                        toast(appContext, checkErrorMessageRes(checkError))
+                        AppLog.w(
+                            "Updater",
+                            "check failed: $checkError (${error.message})",
+                        )
+                        transition(AppUpdateEvent.CheckFailed(checkError))
                     },
                 )
             }
         }
+    }
+
+    private fun cancelCheck() {
+        generation.incrementAndGet()
+        try {
+            activeConnection?.disconnect()
+        } catch (e: Exception) {
+            // Worker will observe the generation change.
+        }
+        AppLog.i("Updater", "check cancelled by user")
+        transition(AppUpdateEvent.CheckCancelled)
+        sheetWanted = false
+        dismissSheet()
     }
 
     private class UpdateCheckException(
@@ -197,19 +295,13 @@ object AppUpdater {
         message: String,
     ) : IOException(message)
 
-    private fun checkErrorMessageRes(error: UpdateCheckError): Int = when (error) {
-        UpdateCheckError.RATE_LIMITED -> R.string.app_update_rate_limited
-        UpdateCheckError.NOT_FOUND -> R.string.app_update_check_not_found
-        UpdateCheckError.SERVER_ERROR -> R.string.app_update_check_server_error
-        UpdateCheckError.GENERIC -> R.string.app_update_check_failed
-    }
-
     private fun fetchLatestRelease(installedVersion: String): AppRelease? {
         val connection = openConnection(
             AppUpdateLogic.LATEST_RELEASE_API_URL,
             installedVersion,
             initialAssetUrl = false,
         )
+        activeConnection = connection
         try {
             val status = connection.responseCode
             AppUpdateLogic.checkErrorForHttpStatus(
@@ -229,8 +321,6 @@ object AppUpdater {
                 }
                 output.toString(Charsets.UTF_8.name())
             }
-            // Prefer the per-ABI split for this device (~37 MB)
-            // over the universal APK (~63 MB) when the release has one.
             val release = AppUpdateLogic.parseLatestRelease(
                 body,
                 Build.SUPPORTED_ABIS.toList(),
@@ -245,111 +335,104 @@ object AppUpdater {
             return release
         } finally {
             connection.disconnect()
+            if (activeConnection === connection) activeConnection = null
         }
     }
 
-    private fun showConfirmationDialog(activity: Activity, latest: AppRelease) {
-        if (!isUsable(activity) || dialog?.isShowing == true) return
-        dialog = MaterialAlertDialogBuilder(activity)
-            .setTitle(R.string.app_update_available_title)
-            .setMessage(
-                activity.getString(
-                    R.string.app_update_available_message,
-                    latest.versionName,
-                    installedVersionName(activity),
-                    AppUpdateLogic.formatBytes(latest.sizeBytes),
-                )
-            )
-            .setPositiveButton(R.string.app_update_download) { _, _ ->
-                startDownload(activity, latest)
-            }
-            .setNegativeButton(R.string.app_update_cancel) { _, _ ->
-                resetToIdle()
-            }
-            .setOnCancelListener { resetToIdle() }
-            .show()
-        dialogActivity = WeakReference(activity)
-    }
+    // -- download ------------------------------------------------------------------
 
-    // -- download --------------------------------------------------------------
-
-    private fun startDownload(activity: Activity, latest: AppRelease) {
-        val updateDir = updateDirectory(activity)
-        val finalFile = File(updateDir, sanitizeAssetName(latest.assetName))
-        if (finalFile.isFile && finalFile.length() == latest.sizeBytes) {
-            // Already downloaded (e.g. installer was cancelled before).
-            release = latest
-            downloadedFile = finalFile
-            downloadedBytes = latest.sizeBytes
-            totalBytes = latest.sizeBytes
-            phase = Phase.READY
-            promptInstall(activity, latest)
+    private fun beginDownload(activity: Activity, release: AppRelease) {
+        if (release.downloadUrl.isBlank()) {
+            // Rediscovered on-disk APK without release metadata: a
+            // fresh check is the only safe source for a download URL.
+            AppLog.i("Updater", "no download URL for rediscovered APK; re-checking")
+            transitionTo(AppUpdateState.Idle, "rediscovered without URL")
+            startCheck(activity)
+            return
+        }
+        val finalFile = finalFile(activity, release)
+        if (finalFile.isFile && finalFile.length() == release.sizeBytes) {
+            AppLog.i("Updater", "APK already downloaded: ${release.assetName}")
+            transitionTo(AppUpdateState.Ready(release), "already downloaded")
+            verifyAndPromptInstall(activity, release)
             return
         }
 
-        phase = Phase.DOWNLOADING
-        release = latest
-        downloadedFile = null
-        // A leftover .part from an interrupted download resumes.
-        val existingPart = File(
-            updateDir,
-            sanitizeAssetName(latest.assetName) + ".part",
-        )
-        downloadedBytes = if (existingPart.isFile) {
-            existingPart.length().coerceIn(0L, latest.sizeBytes)
-        } else {
-            0L
+        transition(AppUpdateEvent.DownloadRequested)
+        val downloading = state as? AppUpdateState.Downloading ?: run {
+            showSheet(activity)
+            return
         }
-        totalBytes = latest.sizeBytes
+        sheetWanted = true
+        showSheet(activity)
         cancelRequested.set(false)
-        showProgressDialog(activity, checking = false)
-        updateProgressViews()
-
+        discardRequested.set(false)
+        val gen = generation.incrementAndGet()
         val appContext = activity.applicationContext
-        val installedVersion = installedVersionName(activity)
+        val version = installedVersion
+        AppLog.i(
+            "Updater",
+            "download started: ${release.assetName} " +
+                "from=${downloading.downloadedBytes} total=${release.sizeBytes}",
+        )
         executor.execute {
-            val partFile = File(updateDir, sanitizeAssetName(latest.assetName) + ".part")
+            val part = partFile(appContext, release)
             try {
-                downloadApk(latest, partFile, installedVersion)
+                downloadApk(release, part, version, gen)
+                if (gen != generation.get()) return@execute
                 if (cancelRequested.get()) throw DownloadCancelledException()
-                if (!partFile.isFile || partFile.length() != latest.sizeBytes) {
-                    throw IOException("Downloaded size mismatch")
+                if (!part.isFile || part.length() != release.sizeBytes) {
+                    throw IOException(
+                        "Downloaded size mismatch: ${part.length()} " +
+                            "of ${release.sizeBytes}",
+                    )
                 }
-                if (finalFile.exists()) finalFile.delete()
-                if (!partFile.renameTo(finalFile)) {
-                    partFile.copyTo(finalFile, overwrite = true)
-                    partFile.delete()
+                val target = finalFile(appContext, release)
+                if (target.exists()) target.delete()
+                if (!part.renameTo(target)) {
+                    part.copyTo(target, overwrite = true)
+                    part.delete()
                 }
-                downloadedFile = finalFile
-                downloadedBytes = latest.sizeBytes
-                phase = Phase.READY
+                AppLog.i("Updater", "download complete: ${release.assetName}")
                 mainHandler.post {
-                    dismissDialog()
-                    liveActivity()?.let { promptInstall(it, latest) }
-                        ?: toast(appContext, R.string.app_update_ready_title)
+                    if (gen != generation.get()) return@post
+                    transition(AppUpdateEvent.DownloadCompleted)
+                    liveActivity()?.let { verifyAndPromptInstall(it, release) }
+                        ?: run { sheetWanted = true }
                 }
             } catch (e: DownloadCancelledException) {
-                partFile.delete()
-                resetToIdle()
                 mainHandler.post {
-                    dismissDialog()
-                    toast(appContext, R.string.app_update_cancelled)
+                    if (gen != generation.get()) return@post
+                    if (discardRequested.get()) {
+                        part.delete()
+                        AppLog.i("Updater", "download discarded by user")
+                        transition(AppUpdateEvent.DownloadDiscarded)
+                    } else {
+                        AppLog.i(
+                            "Updater",
+                            "download paused at ${part.length()} bytes",
+                        )
+                        transition(AppUpdateEvent.DownloadPaused)
+                    }
                 }
             } catch (e: Exception) {
-                // Keep the .part file: the next attempt (automatic
-                // retry already exhausted, or the user tapping update
-                // again) resumes from where this one stopped. Only an
-                // explicit cancel discards it (handled above).
                 val wasCancelled = cancelRequested.get()
-                if (wasCancelled) partFile.delete()
-                resetToIdle()
                 mainHandler.post {
-                    dismissDialog()
-                    toast(
-                        appContext,
-                        if (wasCancelled) R.string.app_update_cancelled
-                        else R.string.app_update_failed,
-                    )
+                    if (gen != generation.get()) return@post
+                    if (wasCancelled) {
+                        if (discardRequested.get()) {
+                            part.delete()
+                            transition(AppUpdateEvent.DownloadDiscarded)
+                        } else {
+                            transition(AppUpdateEvent.DownloadPaused)
+                        }
+                    } else {
+                        AppLog.w(
+                            "Updater",
+                            "download failed at ${part.length()} bytes: ${e.message}",
+                        )
+                        transition(AppUpdateEvent.DownloadFailed(part.length()))
+                    }
                 }
             } finally {
                 activeConnection = null
@@ -366,18 +449,22 @@ object AppUpdater {
      * the transfer restarts from zero. Final size is verified by
      * the caller against the release asset size.
      */
-    private fun downloadApk(latest: AppRelease, partFile: File, installedVersion: String) {
+    private fun downloadApk(
+        latest: AppRelease,
+        partFile: File,
+        installedVersion: String,
+        gen: Int,
+    ) {
         partFile.parentFile?.mkdirs()
         if (partFile.isFile && partFile.length() > latest.sizeBytes) {
             partFile.delete()
         }
-        totalBytes = latest.sizeBytes
 
         var lastError: IOException? = null
         for (attempt in 1..MAX_DOWNLOAD_ATTEMPTS) {
             if (cancelRequested.get()) throw DownloadCancelledException()
             try {
-                downloadApkOnce(latest, partFile, installedVersion)
+                downloadApkOnce(latest, partFile, installedVersion, gen)
                 if (partFile.length() == latest.sizeBytes) return
                 throw IOException(
                     "Incomplete download: ${partFile.length()} of ${latest.sizeBytes}",
@@ -392,7 +479,6 @@ object AppUpdater {
                         "at ${partFile.length()} bytes: ${e.message}",
                 )
                 if (attempt == MAX_DOWNLOAD_ATTEMPTS) break
-                // Short backoff, still responsive to cancel.
                 var waitedMs = 0L
                 val backoffMs = 1_000L shl (attempt - 1)
                 while (waitedMs < backoffMs) {
@@ -409,6 +495,7 @@ object AppUpdater {
         latest: AppRelease,
         partFile: File,
         installedVersion: String,
+        gen: Int,
     ) {
         val resumeFrom = if (partFile.isFile) partFile.length() else 0L
         if (resumeFrom == latest.sizeBytes) return
@@ -424,7 +511,6 @@ object AppUpdater {
             val status = connection.responseCode
             val append = when {
                 status == HttpURLConnection.HTTP_PARTIAL && resumeFrom > 0L -> {
-                    // Verify the server resumed where we asked.
                     val contentRange = connection.getHeaderField("Content-Range")
                     val rangeStart = contentRange
                         ?.substringAfter("bytes ", "")
@@ -438,7 +524,6 @@ object AppUpdater {
                 }
                 status == HttpURLConnection.HTTP_OK -> false // Range ignored
                 status == 416 && resumeFrom > 0L -> {
-                    // Stale .part the server cannot resume; restart.
                     partFile.delete()
                     throw IOException("Range not satisfiable, restarting")
                 }
@@ -468,8 +553,10 @@ object AppUpdater {
                 FileOutputStream(partFile, append).use { output ->
                     val buffer = ByteArray(64 * 1024)
                     var downloaded = if (append) resumeFrom else 0L
-                    downloadedBytes = downloaded
                     var lastProgressPost = 0L
+                    var lastSampleBytes = downloaded
+                    var lastSampleTime = System.currentTimeMillis()
+                    var rateEma = 0.0
                     while (true) {
                         if (cancelRequested.get()) throw DownloadCancelledException()
                         val read = input.read(buffer)
@@ -479,11 +566,34 @@ object AppUpdater {
                             throw IOException("Download larger than release asset")
                         }
                         output.write(buffer, 0, read)
-                        downloadedBytes = downloaded
                         val now = System.currentTimeMillis()
-                        if (now - lastProgressPost >= 100L || downloaded == latest.sizeBytes) {
+                        if (now - lastProgressPost >= 250L ||
+                            downloaded == latest.sizeBytes
+                        ) {
+                            val elapsedMs = (now - lastSampleTime).coerceAtLeast(1L)
+                            val instantRate =
+                                (downloaded - lastSampleBytes) * 1000.0 / elapsedMs
+                            rateEma = if (rateEma == 0.0) {
+                                instantRate
+                            } else {
+                                rateEma * 0.7 + instantRate * 0.3
+                            }
+                            lastSampleBytes = downloaded
+                            lastSampleTime = now
                             lastProgressPost = now
-                            mainHandler.post { updateProgressViews() }
+                            val snapshotBytes = downloaded
+                            val snapshotRate = rateEma.toLong()
+                            mainHandler.post {
+                                if (gen == generation.get()) {
+                                    transition(
+                                        AppUpdateEvent.DownloadProgress(
+                                            snapshotBytes,
+                                            latest.sizeBytes,
+                                            snapshotRate,
+                                        ),
+                                    )
+                                }
+                            }
                         }
                     }
                     output.flush()
@@ -527,12 +637,10 @@ object AppUpdater {
             connection.setRequestProperty("User-Agent", "V2PLUS/$installedVersion Android")
             connection.setRequestProperty("Accept", "application/vnd.github+json")
             if (rangeStart > 0L) {
-                // Kept on every redirect hop so the CDN can resume.
                 connection.setRequestProperty("Range", "bytes=$rangeStart-")
             }
             if (redirects == 0 && !initialAssetUrl) {
                 connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-                // Always see the newest release, never a cached one.
                 connection.setRequestProperty("Cache-Control", "no-cache")
                 connection.setRequestProperty("Pragma", "no-cache")
             }
@@ -557,10 +665,10 @@ object AppUpdater {
         }
     }
 
-    private fun cancelDownload() {
+    private fun pauseDownload(discard: Boolean) {
+        discardRequested.set(discard)
         cancelRequested.set(true)
-        // Disconnecting unblocks a stalled read immediately instead of
-        // waiting for the read timeout.
+        AppLog.i("Updater", if (discard) "discard requested" else "pause requested")
         try {
             activeConnection?.disconnect()
         } catch (e: Exception) {
@@ -568,41 +676,119 @@ object AppUpdater {
         }
     }
 
-    // -- install ---------------------------------------------------------------
+    // -- verify + install ------------------------------------------------------------
 
-    private fun showReadyDialog(activity: Activity, latest: AppRelease) {
-        if (!isUsable(activity) || dialog?.isShowing == true) return
-        dialog = MaterialAlertDialogBuilder(activity)
-            .setTitle(R.string.app_update_ready_title)
-            .setMessage(
-                activity.getString(R.string.app_update_ready_message, latest.versionName)
-            )
-            .setPositiveButton(R.string.app_update_install) { _, _ ->
-                promptInstall(activity, latest)
-            }
-            .setNegativeButton(R.string.app_update_cancel, null)
-            .show()
-        dialogActivity = WeakReference(activity)
+    /**
+     * Verify the downloaded APK, then either show the Ready sheet or
+     * route to re-download. Never hands an unverified file to the
+     * system installer.
+     */
+    private fun verifyAndPromptInstall(activity: Activity, release: AppRelease) {
+        val file = finalFile(activity, release)
+        val verification = verifyApk(activity, file)
+        AppLog.i("Updater", "APK verification: $verification (${release.assetName})")
+        if (verification != AppUpdateLogic.ApkVerification.OK) {
+            file.delete()
+            transition(AppUpdateEvent.VerifyFailed)
+            showSheet(activity)
+            return
+        }
+        if (state !is AppUpdateState.Ready) {
+            transitionTo(AppUpdateState.Ready(release), "verified")
+        }
+        sheetWanted = true
+        showSheet(activity)
     }
 
-    private fun promptInstall(activity: Activity, latest: AppRelease) {
-        if (!isUsable(activity)) return
+    private fun verifyApk(
+        activity: Activity,
+        file: File,
+    ): AppUpdateLogic.ApkVerification {
+        if (!file.isFile || file.length() <= 0L) {
+            return AppUpdateLogic.ApkVerification.UNREADABLE
+        }
+        val pm = activity.packageManager
+        val archive = try {
+            @Suppress("DEPRECATION")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                pm.getPackageArchiveInfo(
+                    file.absolutePath,
+                    PackageManager.GET_SIGNING_CERTIFICATES,
+                )
+            } else {
+                pm.getPackageArchiveInfo(
+                    file.absolutePath,
+                    PackageManager.GET_SIGNATURES,
+                )
+            }
+        } catch (e: Exception) {
+            null
+        }
+        val signatureMatches = archive?.let {
+            val archiveDigests = signatureDigests(archiveSignatures(it))
+            val installedDigests = signatureDigests(installedSignatures(activity))
+            if (archiveDigests.isEmpty() || installedDigests.isEmpty()) {
+                null
+            } else {
+                archiveDigests.intersect(installedDigests).isNotEmpty()
+            }
+        }
+        return AppUpdateLogic.verifyDownloadedApk(
+            archivePackageName = archive?.packageName,
+            archiveVersionName = archive?.versionName,
+            expectedPackageName = activity.packageName,
+            installedVersionName = installedVersion,
+            signatureMatchesInstalled = signatureMatches,
+        )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun archiveSignatures(
+        info: android.content.pm.PackageInfo,
+    ): List<Signature> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.signingInfo?.apkContentsSigners?.toList().orEmpty()
+        } else {
+            info.signatures?.toList().orEmpty()
+        }
+
+    @Suppress("DEPRECATION")
+    private fun installedSignatures(activity: Activity): List<Signature> = try {
+        val pm = activity.packageManager
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pm.getPackageInfo(
+                activity.packageName,
+                PackageManager.GET_SIGNING_CERTIFICATES,
+            )
+        } else {
+            pm.getPackageInfo(activity.packageName, PackageManager.GET_SIGNATURES)
+        }
+        archiveSignatures(info)
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    private fun signatureDigests(signatures: List<Signature>): Set<String> =
+        signatures.mapNotNull { signature ->
+            try {
+                MessageDigest.getInstance("SHA-256")
+                    .digest(signature.toByteArray())
+                    .joinToString("") { "%02x".format(it) }
+            } catch (e: Exception) {
+                null
+            }
+        }.toSet()
+
+    private fun promptInstall(activity: Activity, release: AppRelease) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !activity.packageManager.canRequestPackageInstalls()
         ) {
-            dialog = MaterialAlertDialogBuilder(activity)
-                .setTitle(R.string.app_update_permission_title)
-                .setMessage(R.string.app_update_permission_message)
-                .setPositiveButton(R.string.app_update_permission_button) { _, _ ->
-                    awaitingInstallPermission = true
-                    openUnknownSourcesSettings(activity)
-                }
-                .setNegativeButton(R.string.app_update_cancel, null)
-                .show()
-            dialogActivity = WeakReference(activity)
+            AppLog.i("Updater", "install permission missing; showing explanation")
+            transition(AppUpdateEvent.PermissionMissing)
+            showSheet(activity)
             return
         }
-        launchInstaller(activity, latest)
+        launchInstaller(activity, release)
     }
 
     private fun openUnknownSourcesSettings(activity: Activity) {
@@ -619,6 +805,8 @@ object AppUpdater {
         )
         for (intent in intents) {
             try {
+                awaitingInstallPermission = true
+                AppLog.i("Updater", "opening install-permission settings")
                 activity.startActivity(intent)
                 return
             } catch (e: Exception) {
@@ -626,14 +814,25 @@ object AppUpdater {
             }
         }
         awaitingInstallPermission = false
-        toast(activity, R.string.app_update_install_failed)
+        AppLog.w("Updater", "could not open install-permission settings")
+        transitionTo(
+            AppUpdateState.Failed(AppUpdateState.Stage.INSTALL, release = releaseOf(state)),
+            "settings unavailable",
+        )
+        showSheet(activity)
     }
 
-    private fun launchInstaller(activity: Activity, latest: AppRelease) {
-        val file = downloadedFile
-        if (file == null || !file.isFile || file.length() != latest.sizeBytes) {
-            resetToIdle()
-            toast(activity, R.string.app_update_failed)
+    private fun launchInstaller(activity: Activity, release: AppRelease) {
+        val file = finalFile(activity, release)
+        if (!file.isFile || file.length() != release.sizeBytes) {
+            AppLog.w("Updater", "installer launch aborted: file missing/size mismatch")
+            transitionTo(
+                AppUpdateState.Failed(
+                    AppUpdateState.Stage.VERIFY, release = release,
+                ),
+                "file missing at install",
+            )
+            showSheet(activity)
             return
         }
         try {
@@ -645,40 +844,109 @@ object AppUpdater {
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+            AppLog.i("Updater", "launching system installer for ${release.versionName}")
+            installerWasInFront = false
+            transition(AppUpdateEvent.InstallerLaunched)
+            sheetWanted = true
             activity.startActivity(intent)
-            // Phase stays READY: if the user cancels the installer,
-            // tapping update again re-offers this same download
-            // instead of fetching it a second time. Nothing is
-            // relaunched automatically on resume.
         } catch (e: Exception) {
-            toast(activity, R.string.app_update_install_failed)
+            AppLog.w("Updater", "installer launch failed: ${e.message}")
+            transitionTo(
+                AppUpdateState.Failed(
+                    AppUpdateState.Stage.INSTALL, release = release,
+                ),
+                "installer launch failed",
+            )
+            showSheet(activity)
         }
     }
 
-    // -- progress dialog (the download effect) --------------------------------
+    private fun releaseOf(state: AppUpdateState): AppRelease? = when (state) {
+        is AppUpdateState.Available -> state.release
+        is AppUpdateState.Downloading -> state.release
+        is AppUpdateState.Paused -> state.release
+        is AppUpdateState.Ready -> state.release
+        is AppUpdateState.PermissionRequired -> state.release
+        is AppUpdateState.Installing -> state.release
+        is AppUpdateState.Failed -> state.release
+        else -> null
+    }
 
-    private fun showProgressDialog(activity: Activity, checking: Boolean) {
+    /**
+     * Find a previously downloaded newer APK on disk (process death,
+     * installer cancelled, permission granted in another session).
+     * Stale or invalid files are removed so they cannot loop.
+     */
+    private fun rediscoverDownloadedUpdate(activity: Activity): AppRelease? {
+        val dir = updateDirectory(activity)
+        val candidates = dir.listFiles()
+            ?.filter { it.isFile && it.name.endsWith(".apk", ignoreCase = true) }
+            .orEmpty()
+        for (file in candidates.sortedByDescending { it.lastModified() }) {
+            val version = AppUpdateLogic.versionFromAssetFileName(file.name)
+            if (version == null ||
+                !AppUpdateLogic.isNewerVersion(version, installedVersion)
+            ) {
+                AppLog.i("Updater", "removing stale downloaded APK ${file.name}")
+                file.delete()
+                continue
+            }
+            val release = AppRelease(
+                tagName = "v$version",
+                versionName = version,
+                assetName = file.name,
+                downloadUrl = "",
+                sizeBytes = file.length(),
+            )
+            val verification = verifyApk(activity, file)
+            if (verification == AppUpdateLogic.ApkVerification.OK) {
+                AppLog.i(
+                    "Updater",
+                    "rediscovered downloaded update $version (${file.name})",
+                )
+                return release
+            }
+            AppLog.w(
+                "Updater",
+                "removing unverifiable downloaded APK ${file.name}: $verification",
+            )
+            file.delete()
+        }
+        return null
+    }
+
+    // -- update sheet ------------------------------------------------------------------
+
+    private fun showSheet(activity: Activity) {
         if (!isUsable(activity)) return
         if (dialog?.isShowing == true && dialogActivity?.get() === activity) {
-            updateProgressViews(checking)
+            bindSheet(activity)
             return
         }
-        dismissDialog()
-
+        dismissSheet()
         val view = LayoutInflater.from(activity)
-            .inflate(R.layout.dialog_app_update_download, null)
+            .inflate(R.layout.dialog_app_update, null)
+        badgeIcon = view.findViewById(R.id.update_badge_icon)
         circularProgress = view.findViewById(R.id.update_circular_progress)
         linearProgress = view.findViewById(R.id.update_linear_progress)
         percentText = view.findViewById(R.id.update_percent)
-        statusText = view.findViewById(R.id.update_status)
+        titleText = view.findViewById(R.id.update_title)
+        subtitleText = view.findViewById(R.id.update_subtitle)
+        versionRow = view.findViewById(R.id.update_version_row)
+        currentVersionText = view.findViewById(R.id.update_current_version)
+        newVersionText = view.findViewById(R.id.update_new_version)
+        notesCard = view.findViewById(R.id.update_notes_card)
+        notesText = view.findViewById(R.id.update_notes)
+        progressSection = view.findViewById(R.id.update_progress_section)
         sizeText = view.findViewById(R.id.update_size)
+        speedText = view.findViewById(R.id.update_speed)
+        primaryButton = view.findViewById(R.id.update_primary)
+        secondaryButton = view.findViewById(R.id.update_secondary)
+        tertiaryButton = view.findViewById(R.id.update_tertiary)
 
         val badge = view.findViewById<View>(R.id.update_badge)
-        val badgeIcon = view.findViewById<ImageView>(R.id.update_badge_icon)
         badgeAnimators = listOf(
-            // Gentle pulse on the badge…
             ObjectAnimator.ofFloat(badge, View.SCALE_X, 1f, 1.04f).apply {
                 duration = 650L
                 repeatMode = ValueAnimator.REVERSE
@@ -689,67 +957,410 @@ object AppUpdater {
                 repeatMode = ValueAnimator.REVERSE
                 repeatCount = ValueAnimator.INFINITE
             },
-            // …with the download arrow bobbing inside it.
             ObjectAnimator.ofFloat(badgeIcon, View.TRANSLATION_Y, -3f, 3f).apply {
                 duration = 550L
                 repeatMode = ValueAnimator.REVERSE
                 repeatCount = ValueAnimator.INFINITE
             },
         )
-
         circularProgress?.max = PROGRESS_MAX
         linearProgress?.max = PROGRESS_MAX
 
         dialog = MaterialAlertDialogBuilder(activity)
             .setView(view)
-            .setCancelable(false)
-            .setNegativeButton(R.string.app_update_cancel) { _, _ ->
-                if (phase == Phase.DOWNLOADING) {
-                    cancelDownload()
-                } else {
-                    // Checking is short; let it finish in the
-                    // background and report by toast.
-                    dismissDialog()
-                }
-            }
+            .setCancelable(true)
+            .setOnCancelListener { onSheetCancelled(activity) }
             .create()
         dialogActivity = WeakReference(activity)
         dialog?.show()
-        badgeAnimators.forEach { it.start() }
-        updateProgressViews(checking)
+        bindSheet(activity)
     }
 
-    private fun updateProgressViews(checking: Boolean = phase == Phase.CHECKING) {
-        val circular = circularProgress ?: return
-        val linear = linearProgress ?: return
-        if (checking) {
-            circular.setIndeterminate(true)
-            linear.setIndeterminate(true)
-            percentText?.text = "…"
-            statusText?.setText(R.string.app_update_checking)
-            sizeText?.text = ""
-            return
+    /** Back / outside tap: hide in-flight work, "Later" otherwise. */
+    private fun onSheetCancelled(activity: Activity) {
+        when (state) {
+            AppUpdateState.Checking -> cancelCheck()
+            is AppUpdateState.Downloading, is AppUpdateState.Installing -> {
+                // Work continues; drawer tap re-opens the sheet.
+                sheetWanted = false
+                AppLog.i("Updater", "sheet hidden while ${state.logName}")
+            }
+            else -> dismissToIdle()
         }
-        circular.setIndeterminate(false)
-        linear.setIndeterminate(false)
-        val total = totalBytes
-        val downloaded = downloadedBytes.coerceIn(0L, if (total > 0L) total else Long.MAX_VALUE)
-        val fraction = if (total > 0L) downloaded.toDouble() / total.toDouble() else 0.0
-        val progress = (fraction * PROGRESS_MAX).toInt().coerceIn(0, PROGRESS_MAX)
-        // Animated interpolation keeps both indicators smooth even
-        // though network progress arrives in chunks.
-        circular.setProgressCompat(progress, true)
-        linear.setProgressCompat(progress, true)
-        percentText?.text = "${(fraction * 100).toInt()}%"
-        statusText?.setText(R.string.app_update_downloading)
-        sizeText?.text = sizeText?.context?.getString(
-            R.string.app_update_download_size,
-            AppUpdateLogic.formatBytes(downloaded),
-            AppUpdateLogic.formatBytes(total),
-        )
     }
 
-    private fun dismissDialog() {
+    private fun dismissToIdle() {
+        sheetWanted = false
+        transition(AppUpdateEvent.Dismissed)
+        dismissSheet()
+    }
+
+    private fun bindSheet(activity: Activity) {
+        if (dialog?.isShowing != true) return
+        val current = state
+        val release = releaseOf(current)
+        val downloading = current is AppUpdateState.Downloading
+        val checking = current == AppUpdateState.Checking
+
+        // Badge + ring
+        badgeIcon?.setImageResource(
+            when (current) {
+                AppUpdateState.Checking -> R.drawable.ic_app_update_refresh
+                is AppUpdateState.UpToDate, is AppUpdateState.Ready,
+                is AppUpdateState.PermissionRequired,
+                is AppUpdateState.Installing -> R.drawable.ic_app_update_check
+                is AppUpdateState.Failed -> R.drawable.ic_app_update_alert
+                else -> R.drawable.ic_app_update_download
+            },
+        )
+        circularProgress?.visibility =
+            if (checking || downloading || current is AppUpdateState.Paused) {
+                View.VISIBLE
+            } else {
+                View.INVISIBLE
+            }
+        percentText?.visibility =
+            if (downloading || current is AppUpdateState.Paused) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+        if (checking || downloading) {
+            badgeAnimators.forEach { if (!it.isStarted) it.start() }
+        } else {
+            badgeAnimators.forEach { it.cancel() }
+        }
+
+        // Title + subtitle
+        when (current) {
+            AppUpdateState.Idle -> dismissSheet()
+            AppUpdateState.Checking -> {
+                titleText?.setText(R.string.app_update_checking)
+                subtitleText?.setText(R.string.app_update_checking_subtitle)
+            }
+            is AppUpdateState.UpToDate -> {
+                titleText?.setText(R.string.app_update_latest_title)
+                subtitleText?.text = activity.getString(
+                    R.string.app_update_latest_message, current.installedVersion,
+                )
+            }
+            is AppUpdateState.Available -> {
+                titleText?.setText(R.string.app_update_available_title)
+                subtitleText?.text = if (current.resumableBytes > 0L) {
+                    activity.getString(
+                        R.string.app_update_resume_subtitle,
+                        AppUpdateLogic.formatBytes(current.resumableBytes),
+                        AppUpdateLogic.formatBytes(current.release.sizeBytes),
+                    )
+                } else {
+                    activity.getString(
+                        R.string.app_update_available_subtitle,
+                        AppUpdateLogic.formatBytes(current.release.sizeBytes),
+                    )
+                }
+            }
+            is AppUpdateState.Downloading -> {
+                titleText?.setText(R.string.app_update_downloading)
+                subtitleText?.text =
+                    activity.getString(
+                        R.string.app_update_available_subtitle,
+                        AppUpdateLogic.formatBytes(current.totalBytes),
+                    )
+            }
+            is AppUpdateState.Paused -> {
+                titleText?.setText(R.string.app_update_paused_title)
+                subtitleText?.text = activity.getString(
+                    R.string.app_update_paused_message,
+                    AppUpdateLogic.formatBytes(current.downloadedBytes),
+                    AppUpdateLogic.formatBytes(current.totalBytes),
+                )
+            }
+            is AppUpdateState.Ready -> {
+                titleText?.setText(R.string.app_update_ready_title)
+                subtitleText?.text = activity.getString(
+                    R.string.app_update_ready_subtitle, current.release.versionName,
+                )
+            }
+            is AppUpdateState.PermissionRequired -> {
+                titleText?.setText(R.string.app_update_permission_title)
+                subtitleText?.setText(
+                    if (current.returnedFromSettings) {
+                        R.string.app_update_permission_denied_message
+                    } else {
+                        R.string.app_update_permission_message
+                    },
+                )
+            }
+            is AppUpdateState.Installing -> {
+                titleText?.setText(R.string.app_update_ready_title)
+                subtitleText?.text = activity.getString(
+                    R.string.app_update_ready_subtitle, current.release.versionName,
+                )
+            }
+            is AppUpdateState.Failed -> {
+                titleText?.setText(R.string.app_update_error_title)
+                subtitleText?.text = when (current.stage) {
+                    AppUpdateState.Stage.CHECK ->
+                        activity.getString(checkErrorMessageRes(current.error))
+                    AppUpdateState.Stage.DOWNLOAD -> activity.getString(
+                        R.string.app_update_error_download,
+                        AppUpdateLogic.formatBytes(current.downloadedBytes),
+                        AppUpdateLogic.formatBytes(current.release?.sizeBytes ?: 0L),
+                    )
+                    AppUpdateState.Stage.VERIFY ->
+                        activity.getString(R.string.app_update_error_verify)
+                    AppUpdateState.Stage.INSTALL ->
+                        activity.getString(R.string.app_update_error_install)
+                }
+            }
+        }
+
+        // Version row + notes
+        versionRow?.visibility = if (release != null) View.VISIBLE else View.GONE
+        if (release != null) {
+            currentVersionText?.text = "v$installedVersion"
+            newVersionText?.text = "v${release.versionName}"
+        }
+        val notes = release?.notesExcerpt.orEmpty()
+        val showNotes = notes.isNotBlank() &&
+            (current is AppUpdateState.Available || current is AppUpdateState.Ready)
+        notesCard?.visibility = if (showNotes) View.VISIBLE else View.GONE
+        if (showNotes) notesText?.text = notes
+
+        // Progress
+        val showProgress = downloading || current is AppUpdateState.Paused ||
+            (current is AppUpdateState.Failed &&
+                current.stage == AppUpdateState.Stage.DOWNLOAD)
+        progressSection?.visibility = if (showProgress) View.VISIBLE else View.GONE
+        when (current) {
+            AppUpdateState.Checking -> {
+                circularProgress?.setIndeterminate(true)
+                linearProgress?.setIndeterminate(true)
+            }
+            is AppUpdateState.Downloading -> {
+                circularProgress?.setIndeterminate(false)
+                linearProgress?.setIndeterminate(false)
+                val progress = (current.fraction * PROGRESS_MAX).toInt()
+                    .coerceIn(0, PROGRESS_MAX)
+                circularProgress?.setProgressCompat(progress, true)
+                linearProgress?.setProgressCompat(progress, true)
+                percentText?.text = "${(current.fraction * 100).toInt()}%"
+                sizeText?.text = activity.getString(
+                    R.string.app_update_download_size,
+                    AppUpdateLogic.formatBytes(current.downloadedBytes),
+                    AppUpdateLogic.formatBytes(current.totalBytes),
+                )
+                val rate = AppUpdateLogic.formatRate(current.bytesPerSecond)
+                val eta = AppUpdateLogic.formatEta(current.etaSeconds)
+                speedText?.text = when {
+                    rate.isNotEmpty() && eta.isNotEmpty() ->
+                        activity.getString(R.string.app_update_speed_eta, rate, eta)
+                    rate.isNotEmpty() -> rate
+                    else -> ""
+                }
+                speedText?.visibility =
+                    if (speedText?.text.isNullOrEmpty()) View.GONE else View.VISIBLE
+            }
+            is AppUpdateState.Paused -> {
+                circularProgress?.setIndeterminate(false)
+                linearProgress?.setIndeterminate(false)
+                val fraction = if (current.totalBytes > 0L) {
+                    current.downloadedBytes.toDouble() / current.totalBytes
+                } else {
+                    0.0
+                }
+                val progress = (fraction * PROGRESS_MAX).toInt()
+                    .coerceIn(0, PROGRESS_MAX)
+                circularProgress?.setProgressCompat(progress, false)
+                linearProgress?.setProgressCompat(progress, false)
+                percentText?.text = "${(fraction * 100).toInt()}%"
+                sizeText?.text = activity.getString(
+                    R.string.app_update_download_size,
+                    AppUpdateLogic.formatBytes(current.downloadedBytes),
+                    AppUpdateLogic.formatBytes(current.totalBytes),
+                )
+                speedText?.visibility = View.GONE
+            }
+            is AppUpdateState.Failed -> {
+                if (showProgress && current.release != null) {
+                    circularProgress?.setIndeterminate(false)
+                    linearProgress?.setIndeterminate(false)
+                    val fraction = if (current.release.sizeBytes > 0L) {
+                        current.downloadedBytes.toDouble() /
+                            current.release.sizeBytes
+                    } else {
+                        0.0
+                    }
+                    val progress = (fraction * PROGRESS_MAX).toInt()
+                        .coerceIn(0, PROGRESS_MAX)
+                    linearProgress?.setProgressCompat(progress, false)
+                    sizeText?.text = activity.getString(
+                        R.string.app_update_download_size,
+                        AppUpdateLogic.formatBytes(current.downloadedBytes),
+                        AppUpdateLogic.formatBytes(current.release.sizeBytes),
+                    )
+                    speedText?.visibility = View.GONE
+                }
+            }
+            else -> Unit
+        }
+
+        bindButtons(activity, current)
+    }
+
+    private fun bindButtons(activity: Activity, current: AppUpdateState) {
+        fun button(
+            view: MaterialButton?,
+            textRes: Int?,
+            action: (() -> Unit)? = null,
+        ) {
+            if (view == null) return
+            if (textRes == null || action == null) {
+                view.visibility = View.GONE
+                view.setOnClickListener(null)
+            } else {
+                view.visibility = View.VISIBLE
+                view.setText(textRes)
+                view.setOnClickListener { action() }
+            }
+        }
+
+        when (current) {
+            AppUpdateState.Idle -> {
+                button(primaryButton, null)
+                button(secondaryButton, null)
+                button(tertiaryButton, null)
+            }
+            AppUpdateState.Checking -> {
+                button(primaryButton, R.string.app_update_cancel) { cancelCheck() }
+                button(secondaryButton, null)
+                button(tertiaryButton, null)
+            }
+            is AppUpdateState.UpToDate -> {
+                button(primaryButton, R.string.app_update_ok) { dismissToIdle() }
+                button(secondaryButton, R.string.app_update_check_again) {
+                    startCheck(activity)
+                }
+                button(tertiaryButton, null)
+            }
+            is AppUpdateState.Available -> {
+                button(
+                    primaryButton,
+                    if (current.resumableBytes > 0L) {
+                        R.string.app_update_resume
+                    } else {
+                        R.string.app_update_download
+                    },
+                ) { beginDownload(activity, current.release) }
+                button(secondaryButton, R.string.app_update_later) { dismissToIdle() }
+                button(tertiaryButton, null)
+            }
+            is AppUpdateState.Downloading -> {
+                button(primaryButton, R.string.app_update_pause) {
+                    pauseDownload(discard = false)
+                }
+                button(secondaryButton, null)
+                button(tertiaryButton, R.string.app_update_discard) {
+                    pauseDownload(discard = true)
+                }
+            }
+            is AppUpdateState.Paused -> {
+                button(primaryButton, R.string.app_update_resume) {
+                    beginDownload(activity, current.release)
+                }
+                button(secondaryButton, R.string.app_update_later) { dismissToIdle() }
+                button(tertiaryButton, R.string.app_update_discard) {
+                    partFile(activity, current.release).delete()
+                    AppLog.i("Updater", "paused download discarded")
+                    transition(AppUpdateEvent.DownloadDiscarded)
+                }
+            }
+            is AppUpdateState.Ready -> {
+                button(primaryButton, R.string.app_update_install) {
+                    promptInstall(activity, current.release)
+                }
+                button(secondaryButton, R.string.app_update_later) { dismissToIdle() }
+                button(tertiaryButton, R.string.app_update_redownload) {
+                    finalFile(activity, current.release).delete()
+                    partFile(activity, current.release).delete()
+                    AppLog.i("Updater", "re-download requested from Ready")
+                    if (current.release.downloadUrl.isBlank()) {
+                        transitionTo(AppUpdateState.Idle, "re-download rediscovered")
+                        startCheck(activity)
+                    } else {
+                        transition(AppUpdateEvent.DownloadRequested)
+                        beginDownload(activity, current.release)
+                    }
+                }
+            }
+            is AppUpdateState.PermissionRequired -> {
+                button(primaryButton, R.string.app_update_permission_button) {
+                    openUnknownSourcesSettings(activity)
+                }
+                button(secondaryButton, R.string.app_update_later) { dismissToIdle() }
+                button(tertiaryButton, null)
+            }
+            is AppUpdateState.Installing -> {
+                button(primaryButton, R.string.app_update_install) {
+                    promptInstall(activity, current.release)
+                }
+                button(secondaryButton, R.string.app_update_later) { dismissToIdle() }
+                button(tertiaryButton, null)
+            }
+            is AppUpdateState.Failed -> {
+                button(
+                    primaryButton,
+                    if (current.stage == AppUpdateState.Stage.VERIFY) {
+                        R.string.app_update_redownload
+                    } else {
+                        R.string.app_update_retry
+                    },
+                ) { retry(activity, current) }
+                button(secondaryButton, R.string.app_update_cancel) { dismissToIdle() }
+                button(tertiaryButton, null)
+            }
+        }
+    }
+
+    private fun retry(activity: Activity, failed: AppUpdateState.Failed) {
+        AppLog.i("Updater", "retry requested from Failed(${failed.stage.name})")
+        when (failed.stage) {
+            AppUpdateState.Stage.CHECK -> startCheck(activity)
+            AppUpdateState.Stage.DOWNLOAD, AppUpdateState.Stage.VERIFY -> {
+                val release = failed.release
+                if (release == null || release.downloadUrl.isBlank()) {
+                    transitionTo(AppUpdateState.Idle, "retry without release")
+                    startCheck(activity)
+                } else {
+                    if (failed.stage == AppUpdateState.Stage.VERIFY) {
+                        finalFile(activity, release).delete()
+                        partFile(activity, release).delete()
+                    }
+                    transition(AppUpdateEvent.RetryRequested)
+                    beginDownload(activity, release)
+                }
+            }
+            AppUpdateState.Stage.INSTALL -> {
+                val release = failed.release
+                if (release == null) {
+                    transitionTo(AppUpdateState.Idle, "retry install without release")
+                    startCheck(activity)
+                } else {
+                    transition(AppUpdateEvent.RetryRequested)
+                    promptInstall(activity, release)
+                }
+            }
+        }
+    }
+
+    private fun checkErrorMessageRes(error: UpdateCheckError): Int = when (error) {
+        UpdateCheckError.RATE_LIMITED -> R.string.app_update_rate_limited
+        UpdateCheckError.NOT_FOUND -> R.string.app_update_check_not_found
+        UpdateCheckError.SERVER_ERROR -> R.string.app_update_check_server_error
+        UpdateCheckError.GENERIC -> R.string.app_update_check_failed
+    }
+
+    private fun dismissSheet() {
         badgeAnimators.forEach { it.cancel() }
         badgeAnimators = emptyList()
         try {
@@ -759,29 +1370,56 @@ object AppUpdater {
         }
         dialog = null
         dialogActivity = null
+        badgeIcon = null
         circularProgress = null
         linearProgress = null
         percentText = null
-        statusText = null
+        titleText = null
+        subtitleText = null
+        versionRow = null
+        currentVersionText = null
+        newVersionText = null
+        notesCard = null
+        notesText = null
+        progressSection = null
         sizeText = null
+        speedText = null
+        primaryButton = null
+        secondaryButton = null
+        tertiaryButton = null
     }
 
     // -- lifecycle / helpers -----------------------------------------------------
 
     private fun onMainActivityResumed(activity: Activity) {
         if (!isUsable(activity)) return
+        installedVersion = installedVersionName(activity)
         when {
-            phase == Phase.READY && awaitingInstallPermission -> {
+            state is AppUpdateState.PermissionRequired && awaitingInstallPermission -> {
                 awaitingInstallPermission = false
-                release?.let { promptInstall(activity, it) }
+                val release = (state as AppUpdateState.PermissionRequired).release
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+                    activity.packageManager.canRequestPackageInstalls()
+                ) {
+                    AppLog.i("Updater", "install permission granted; continuing")
+                    transition(AppUpdateEvent.PermissionGranted)
+                    sheetWanted = true
+                    launchInstaller(activity, release)
+                } else {
+                    AppLog.i("Updater", "install permission still denied")
+                    transition(AppUpdateEvent.PermissionStillDenied)
+                    sheetWanted = true
+                    showSheet(activity)
+                }
             }
-            phase == Phase.CHECKING -> showProgressDialog(activity, checking = true)
-            phase == Phase.DOWNLOADING -> {
-                showProgressDialog(activity, checking = false)
-                updateProgressViews(checking = false)
+            state is AppUpdateState.Installing && installerWasInFront -> {
+                installerWasInFront = false
+                AppLog.i("Updater", "returned from installer; re-offering update")
+                transition(AppUpdateEvent.InstallerCancelled)
+                sheetWanted = true
+                showSheet(activity)
             }
-            phase == Phase.AWAITING_CONFIRMATION ->
-                release?.let { showConfirmationDialog(activity, it) }
+            sheetWanted && state != AppUpdateState.Idle -> showSheet(activity)
             else -> Unit
         }
     }
@@ -802,16 +1440,6 @@ object AppUpdater {
     private fun isUsable(activity: Activity): Boolean =
         !activity.isFinishing && !activity.isDestroyed
 
-    private fun resetToIdle() {
-        phase = Phase.IDLE
-        release = null
-        downloadedFile = null
-        downloadedBytes = 0L
-        totalBytes = 0L
-        awaitingInstallPermission = false
-        cancelRequested.set(false)
-    }
-
     private fun installedVersionName(activity: Activity): String = try {
         @Suppress("DEPRECATION")
         activity.packageManager.getPackageInfo(activity.packageName, 0).versionName
@@ -821,18 +1449,20 @@ object AppUpdater {
         "0"
     }
 
-    private fun updateDirectory(activity: Activity): File {
-        val cacheDir = File(activity.cacheDir, "updates")
+    private fun updateDirectory(context: android.content.Context): File {
+        val cacheDir = File(context.cacheDir, "updates")
         if (cacheDir.isDirectory || cacheDir.mkdirs()) return cacheDir
-        return File(activity.filesDir, "updates").apply { mkdirs() }
+        return File(context.filesDir, "updates").apply { mkdirs() }
     }
+
+    private fun finalFile(context: android.content.Context, release: AppRelease): File =
+        File(updateDirectory(context), sanitizeAssetName(release.assetName))
+
+    private fun partFile(context: android.content.Context, release: AppRelease): File =
+        File(updateDirectory(context), sanitizeAssetName(release.assetName) + ".part")
 
     private fun sanitizeAssetName(name: String): String {
         val cleaned = name.replace(Regex("[^A-Za-z0-9._-]"), "_")
         return if (cleaned.lowercase().endsWith(".apk")) cleaned else "$cleaned.apk"
-    }
-
-    private fun toast(context: android.content.Context, messageRes: Int) {
-        Toast.makeText(context, messageRes, Toast.LENGTH_LONG).show()
     }
 }

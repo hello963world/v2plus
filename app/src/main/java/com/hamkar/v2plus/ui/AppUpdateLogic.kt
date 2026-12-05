@@ -11,6 +11,12 @@ internal data class AppRelease(
     val assetName: String,
     val downloadUrl: String,
     val sizeBytes: Long,
+    /** Release title from GitHub (may be blank). */
+    val releaseName: String = "",
+    /** Plain-text excerpt of the release notes for the update sheet. */
+    val notesExcerpt: String = "",
+    /** ISO-8601 publish timestamp from GitHub (may be blank). */
+    val publishedAt: String = "",
 )
 
 /**
@@ -148,12 +154,21 @@ internal object AppUpdateLogic {
                 .maxByOrNull { it.size }
             ?: return null
 
+        fun stringField(name: String): String = root.get(name)
+            ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
+            ?.asString
+            ?.trim()
+            .orEmpty()
+
         return AppRelease(
             tagName = tagName,
             versionName = versionName,
             assetName = chosen.name,
             downloadUrl = chosen.url,
             sizeBytes = chosen.size,
+            releaseName = stringField("name"),
+            notesExcerpt = notesExcerpt(stringField("body")),
+            publishedAt = stringField("published_at"),
         )
     }
 
@@ -283,6 +298,103 @@ internal object AppUpdateLogic {
             unitIndex++
         }
         return String.format(Locale.US, "%.1f %s", value, units[unitIndex])
+    }
+
+    /**
+     * Turn GitHub release-notes Markdown into a short plain-text
+     * excerpt for the update sheet: headings, emphasis, links and
+     * images are unwrapped, blank runs collapse, and the result is
+     * capped so a long changelog cannot blow up the dialog.
+     */
+    fun notesExcerpt(body: String, maxChars: Int = 600, maxLines: Int = 8): String {
+        if (body.isBlank()) return ""
+        val lines = body.lineSequence()
+            .map { raw ->
+                raw.trim()
+                    .replace(Regex("^#{1,6}\\s+"), "")
+                    .replace(Regex("!\\[([^]]*)]\\([^)]*\\)"), "$1")
+                    .replace(Regex("\\[([^]]+)]\\([^)]*\\)"), "$1")
+                    .replace("**", "")
+                    .replace("__", "")
+                    .replace("`", "")
+                    .trim()
+            }
+            .filter { it.isNotEmpty() }
+            .take(maxLines)
+            .toList()
+        var excerpt = lines.joinToString("\n")
+        if (excerpt.length > maxChars) {
+            excerpt = excerpt.take(maxChars).substringBeforeLast(' ').trimEnd() + "…"
+        }
+        return excerpt
+    }
+
+    /** Download rate for the progress sheet, e.g. "3.2 MB/s". */
+    fun formatRate(bytesPerSecond: Long): String =
+        if (bytesPerSecond <= 0L) "" else "${formatBytes(bytesPerSecond)}/s"
+
+    /** Seconds remaining, or -1 when the rate is not known yet. */
+    fun etaSeconds(downloadedBytes: Long, totalBytes: Long, bytesPerSecond: Long): Long {
+        if (bytesPerSecond <= 0L || totalBytes <= 0L) return -1L
+        val remaining = (totalBytes - downloadedBytes).coerceAtLeast(0L)
+        if (remaining == 0L) return 0L
+        return (remaining + bytesPerSecond - 1L) / bytesPerSecond
+    }
+
+    /** Compact ETA label: "45s left", "2m 10s left", "1h 5m left". */
+    fun formatEta(etaSeconds: Long): String = when {
+        etaSeconds < 0L -> ""
+        etaSeconds < 60L -> "${etaSeconds}s left"
+        etaSeconds < 3600L -> "${etaSeconds / 60}m ${etaSeconds % 60}s left"
+        else -> "${etaSeconds / 3600}h ${(etaSeconds % 3600) / 60}m left"
+    }
+
+    /**
+     * Version embedded in a downloaded asset file name
+     * (V2PLUS-<version>.apk / V2PLUS-<version>-<abi>.apk), or null.
+     * Lets the updater rediscover an already-downloaded update after
+     * process death instead of forcing a fresh network check.
+     */
+    fun versionFromAssetFileName(fileName: String): String? {
+        val match = Regex(
+            "^V2PLUS-([0-9][0-9A-Za-z.+-]*?)(?:-(?:arm64-v8a|armeabi-v7a))?\\.apk$",
+            RegexOption.IGNORE_CASE,
+        ).matchEntire(fileName.trim()) ?: return null
+        return match.groupValues[1].takeIf { it.isNotEmpty() }
+    }
+
+    /** Outcome of verifying a downloaded APK before offering install. */
+    enum class ApkVerification {
+        OK,
+        UNREADABLE,
+        WRONG_PACKAGE,
+        NOT_NEWER,
+        SIGNATURE_MISMATCH,
+    }
+
+    /**
+     * Decide whether a downloaded APK may be handed to the installer.
+     * A file whose size matches can still be corrupt or for another
+     * app; offering it anyway strands the user in an installer error
+     * loop, so anything but [ApkVerification.OK] routes to a
+     * re-download error state instead.
+     */
+    fun verifyDownloadedApk(
+        archivePackageName: String?,
+        archiveVersionName: String?,
+        expectedPackageName: String,
+        installedVersionName: String,
+        signatureMatchesInstalled: Boolean?,
+    ): ApkVerification = when {
+        archivePackageName.isNullOrBlank() || archiveVersionName.isNullOrBlank() ->
+            ApkVerification.UNREADABLE
+        archivePackageName != expectedPackageName ->
+            ApkVerification.WRONG_PACKAGE
+        !isNewerVersion(archiveVersionName, installedVersionName) ->
+            ApkVerification.NOT_NEWER
+        signatureMatchesInstalled == false ->
+            ApkVerification.SIGNATURE_MISMATCH
+        else -> ApkVerification.OK
     }
 
     private fun parseHttpsUri(url: String): URI? = try {

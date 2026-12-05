@@ -116,7 +116,7 @@ public class QaRobolectricTest {
             "activity_edit_sub_light", "activity_edit_sub_dark",
             "activity_qrcode_light", "activity_qrcode_dark",
             "activity_split_light", "activity_split_dark",
-            "dialog_app_update_download",
+            "dialog_app_update",
             "installedapp_item", "nav_drawer_header",
             "server_item_light", "server_item_dark",
             "layout_progress_bar_with_text_light", "layout_progress_bar_with_text_dark",

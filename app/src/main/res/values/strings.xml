@@ -57,4 +57,26 @@
     <string name="app_update_permission_message">To install the new version, allow V2PLUS to install apps on the next screen, then return here. Installation will continue automatically.</string>
     <string name="app_update_permission_button">Open settings</string>
     <string name="app_update_install_failed">Could not open the installer</string>
+    <string name="app_update_latest_title">You\'re up to date</string>
+    <string name="app_update_latest_message">V2PLUS %1$s is the latest version.</string>
+    <string name="app_update_check_again">Check again</string>
+    <string name="app_update_ok">OK</string>
+    <string name="app_update_later">Later</string>
+    <string name="app_update_available_subtitle">Download size: %1$s. The update downloads in the app, then the installer opens.</string>
+    <string name="app_update_resume">Resume download</string>
+    <string name="app_update_resume_subtitle">%1$s of %2$s already downloaded. Resume where it stopped?</string>
+    <string name="app_update_pause">Pause</string>
+    <string name="app_update_paused_title">Download paused</string>
+    <string name="app_update_paused_message">%1$s of %2$s downloaded. Resume anytime — it continues where it stopped.</string>
+    <string name="app_update_discard">Discard download</string>
+    <string name="app_update_speed_eta">%1$s · %2$s</string>
+    <string name="app_update_ready_subtitle">Version %1$s is downloaded and verified. Install it now?</string>
+    <string name="app_update_redownload">Download again</string>
+    <string name="app_update_retry">Try again</string>
+    <string name="app_update_error_title">Update failed</string>
+    <string name="app_update_error_download">The download stopped at %1$s of %2$s. Check your connection and try again — it resumes where it stopped.</string>
+    <string name="app_update_error_verify">The downloaded file could not be verified, so it was not installed. Download it again.</string>
+    <string name="app_update_error_install">The installer could not be opened. The downloaded update is kept — try again.</string>
+    <string name="app_update_permission_denied_message">Install permission is still off, so the update cannot be installed yet. Allow V2PLUS to install apps, then return here.</string>
+    <string name="app_update_checking_subtitle">Contacting GitHub Releases…</string>
 </resources>
