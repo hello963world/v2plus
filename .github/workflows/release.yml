@@ -1,7 +1,9 @@
 # V2PLUS signed release
-# Triggered by pushing a version tag (e.g. v1.1.0). Builds the release APK
-# signed with the owner's key, verifies the signature, and publishes a
-# GitHub Release with the APK attached as V2PLUS-<version>.apk.
+# Triggered by pushing a version tag (e.g. v1.1.0, or v1.2.6-beta.1 for
+# the beta channel). Builds the release APK signed with the owner's key,
+# verifies the signature, and publishes a GitHub Release with the APK
+# attached as V2PLUS-<version>.apk. Beta tags (-beta.N) publish as
+# prereleases and prune older betas; see docs/releasing.md.
 #
 # Required repository secrets (Settings -> Secrets and variables -> Actions):
 #   RELEASE_KEYSTORE_BASE64   base64 of wetasks-release.jks
@@ -78,6 +80,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          PRERELEASE_FLAG=""
+          case "$GITHUB_REF_NAME" in
+            *-beta.*) PRERELEASE_FLAG="--prerelease" ;;
+          esac
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "Release $GITHUB_REF_NAME already exists; uploading asset (clobber)."
             gh release upload "$GITHUB_REF_NAME" "${{ steps.asset.outputs.asset }}" \
@@ -86,8 +92,23 @@ jobs:
             gh release create "$GITHUB_REF_NAME" "${{ steps.asset.outputs.asset }}" \
               --repo "$GITHUB_REPOSITORY" \
               --title "V2PLUS ${{ steps.asset.outputs.version }}" \
-              --generate-notes
+              --generate-notes $PRERELEASE_FLAG
           fi
+
+      - name: Prune older beta prereleases
+        if: contains(github.ref_name, '-beta.')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 50 \
+            --json tagName,isPrerelease \
+            --jq '.[] | select(.isPrerelease and .tagName != env.GITHUB_REF_NAME) | .tagName' \
+            | while read -r OLD_BETA; do
+                [ -n "$OLD_BETA" ] || continue
+                echo "Deleting previous beta $OLD_BETA"
+                gh release delete "$OLD_BETA" --repo "$GITHUB_REPOSITORY" \
+                  --cleanup-tag --yes
+              done
 
       - name: Remove signing material
         if: always()
