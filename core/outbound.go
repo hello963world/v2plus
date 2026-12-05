@@ -209,8 +209,8 @@ func intOf(v any) int {
 }
 
 // probeFunc measures one entry's delay in milliseconds; -1 means
-// unreachable.
-type probeFunc func(e OutboundEntry) int64
+// unreachable, with a redacted failure category (see probeReason).
+type probeFunc func(e OutboundEntry) (int64, string)
 
 // outboundProbe is the probe used by Sco. Tests replace it.
 var outboundProbe probeFunc = throughOutboundProbe
@@ -224,57 +224,63 @@ var probeTimeout = 5 * time.Second
 // original binary. Tests override it with a local 204 server.
 var probeURL = "https://www.google.com/generate_204"
 
-// throughOutboundProbe implements the recovered delay measurement: spin
-// up an ephemeral core instance for the candidate outbound behind a
-// loopback SOCKS inbound, then time an HTTPS GET generate_204 (expect
-// 204) through it. Core start time is excluded from the measurement.
+// throughOutboundProbe implements the delay measurement: spin up an
+// ephemeral core instance for the candidate outbound behind a loopback
+// SOCKS inbound, then measure the warm proxied round trip to the probe
+// target (measureSocksConnectDelay: untimed warmup CONNECT + min of
+// timed CONNECTs). The original binary probed
+// https://www.google.com/generate_204 through the outbound and
+// displayed single-RTT values (~100 ms max on the owner's servers);
+// timing a whole cold HTTPS GET instead stacked 3+ RTTs and inflated
+// every number several-fold, so the timed leg is the CONNECT round
+// trip to the same target. Core start/conversion time is excluded.
 //   - core "xray": ephemeral xray-core instance
 //   - core "singbox": ephemeral sing-box instance (mixed inbound)
 //   - core "wireguard": sing-box WireGuard endpoint; requires key
 //     material in the outbound (probing never registers a Warp identity)
-func throughOutboundProbe(e OutboundEntry) int64 {
+func throughOutboundProbe(e OutboundEntry) (int64, string) {
 	converted, err := convertOutbound(e)
 	if err != nil {
-		return -1
+		return -1, "other"
 	}
 	port := GetFreePort()
 	if port <= 0 {
-		return -1
+		return -1, "other"
 	}
 	var stop func()
 	switch e.Core {
 	case "xray":
 		cfg := GenXrayJson(converted, "127.0.0.1", port)
 		if cfg == "" {
-			return -1
+			return -1, "other"
 		}
 		instance, err := startXray(cfg)
 		if err != nil {
-			return -1
+			return -1, "other"
 		}
 		stop = func() { _ = instance.Close() }
 	case "wireguard":
 		id, endpoint, ok := parseWarpOutbound(string(e.Outbound))
 		if !ok {
-			return -1
+			return -1, "other"
 		}
 		cfg, err := genWarpSocksConfig(id, endpoint, "127.0.0.1", port)
 		if err != nil {
-			return -1
+			return -1, "other"
 		}
 		instance, err := startSingBox(cfg)
 		if err != nil {
-			return -1
+			return -1, "other"
 		}
 		stop = func() { _ = instance.Close() }
 	default: // "singbox" and anything else: sing-box dialect
 		cfg := GenSingBoxMixedJson(converted, "127.0.0.1", port)
 		if cfg == "" {
-			return -1
+			return -1, "other"
 		}
 		instance, err := startSingBox(cfg)
 		if err != nil {
-			return -1
+			return -1, "other"
 		}
 		stop = func() { _ = instance.Close() }
 	}
@@ -282,13 +288,9 @@ func throughOutboundProbe(e OutboundEntry) int64 {
 
 	proxyAddr := net.JoinHostPort("127.0.0.1", strconv.FormatInt(port, 10))
 	if !waitSocksReady(proxyAddr, 2*time.Second) {
-		return -1
+		return -1, "timeout"
 	}
-	start := time.Now()
-	if err := probeThroughSocks(proxyAddr, probeURL, probeTimeout); err != nil {
-		return -1
-	}
-	return time.Since(start).Milliseconds()
+	return measureSocksConnectDelay(proxyAddr, probeURL, probeTimeout)
 }
 
 // waitSocksReady polls until the ephemeral SOCKS inbound accepts TCP.
@@ -324,12 +326,13 @@ func Sco(outboundsJSON string) *ConnectionOutbound {
 		return &ConnectionOutbound{Delay: -1}
 	}
 	delays := make([]int64, len(entries))
+	reasons := make([]string, len(entries))
 	var wg sync.WaitGroup
 	for i, e := range entries {
 		wg.Add(1)
 		go func(i int, e OutboundEntry) {
 			defer wg.Done()
-			delays[i] = outboundProbe(e)
+			delays[i], reasons[i] = outboundProbe(e)
 		}(i, e)
 	}
 	wg.Wait()
@@ -377,7 +380,8 @@ func Sco(outboundsJSON string) *ConnectionOutbound {
 		Core:     e.Core,
 		Glass:    int64(e.Classification),
 		Outbound: converted,
-		Delay:    delays[best],
-		Type:     outboundType(e),
+		Delay:      delays[best],
+		ProbeError: reasons[best],
+		Type:       outboundType(e),
 	}
 }

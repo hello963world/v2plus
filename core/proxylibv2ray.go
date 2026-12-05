@@ -49,7 +49,8 @@ type ConnectionOutbound struct {
 	Core     string // "xray" | "singbox" | "wireguard"
 	Glass    int64  // opaque in the original; see outbound.go assumption A-GLASS
 	Outbound string // single converted outbound JSON, tagged for its core
-	Delay    int64  // milliseconds; -1 on probe failure (assumption A-DELAY)
+	Delay      int64  // milliseconds; -1 on probe failure (assumption A-DELAY)
+	ProbeError string // redacted failure category when Delay=-1: timeout/refused/dns/eof/status/other
 	Type     string // protocol label, e.g. "vless"
 }
 

@@ -5,9 +5,12 @@ import (
 	"crypto/tls"
 	"encoding/binary"
 	"fmt"
+	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -30,6 +33,148 @@ func Dcs(proxyAddr string) int64 {
 		return -1
 	}
 	return time.Since(start).Milliseconds()
+}
+
+// probeAttempts is how many timed requests the delay probe takes; the
+// minimum is reported (jitter/contention only ever inflates a sample).
+const probeAttempts = 3
+
+// measureSocksConnectDelay measures the real proxied round trip to the
+// probe target through the ephemeral core's SOCKS inbound.
+//
+// Why not time a cold HTTPS GET (the previous implementation)? It
+// stacks SOCKS+remote-DNS, TCP to the target, the TLS handshake to the
+// target and the HTTP round trip -- three-plus RTTs to the proxy
+// server -- so a server with a ~90 ms RTT displayed 300-500 ms. The
+// original app displayed at most ~100 ms for the same servers, i.e. a
+// single warm round trip. Timing a bare SOCKS CONNECT is not an
+// option either: xray's SOCKS inbound replies success before the
+// outbound dial completes, so a dead server would measure ~1 ms.
+//
+// So: open one connection through the outbound (SOCKS + TLS when
+// https), run one untimed warmup GET generate_204 (absorbs the
+// proxy-protocol handshake, remote DNS, target TCP/TLS and validates
+// the data path), then probeAttempts timed GETs on the same
+// keep-alive connection -- each sample is one true round trip through
+// the proxy. Report the minimum, clamped to [1, timeout]. -1 when
+// the warmup fails.
+// measureSocksConnectDelay returns (delayMs, reason): reason is "" on
+// success, else a redacted category (timeout/refused/dns/eof/status/
+// other) for device-log diagnosis -- never addresses or credentials.
+func measureSocksConnectDelay(proxyAddr, rawURL string, timeout time.Duration) (int64, string) {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return -1, "other"
+	}
+	host := u.Hostname()
+	port := u.Port()
+	if port == "" {
+		if u.Scheme == "https" {
+			port = "443"
+		} else {
+			port = "80"
+		}
+	}
+	deadline := time.Now().Add(timeout)
+	remain := func() time.Duration { return time.Until(deadline) }
+
+	warmStart := time.Now()
+	conn, err := socks5Dial(proxyAddr, host, port, timeout)
+	if err != nil {
+		log.Printf("V2PLUS-Ping probe failed core-socks=%s warmup=%dms err=%v",
+			proxyAddr, time.Since(warmStart).Milliseconds(), err)
+		return -1, probeReason(err)
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(deadline)
+	if u.Scheme == "https" {
+		tlsConn := tls.Client(conn, &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12})
+		if err := tlsConn.Handshake(); err != nil {
+			log.Printf("V2PLUS-Ping probe failed core-socks=%s warmup=%dms err=%v",
+				proxyAddr, time.Since(warmStart).Milliseconds(), err)
+			return -1, probeReason(err)
+		}
+		conn = tlsConn
+	}
+	reader := bufio.NewReader(conn)
+	path := u.RequestURI()
+	if path == "" {
+		path = "/"
+	}
+	get := func() error {
+		if remain() <= 0 {
+			return fmt.Errorf("probe deadline exceeded")
+		}
+		req := "GET " + path + " HTTP/1.1\r\nHost: " + u.Host +
+			"\r\nUser-Agent: " + userAgent + "\r\nConnection: keep-alive\r\n\r\n"
+		if _, err := conn.Write([]byte(req)); err != nil {
+			return err
+		}
+		resp, err := http.ReadResponse(reader, &http.Request{Method: http.MethodGet})
+		if err != nil {
+			return err
+		}
+		// Drain so the connection stays reusable for the next sample.
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusNoContent {
+			return fmt.Errorf("status != 204: %s", resp.Status)
+		}
+		return nil
+	}
+	if err := get(); err != nil {
+		log.Printf("V2PLUS-Ping probe failed core-socks=%s warmup=%dms err=%v",
+			proxyAddr, time.Since(warmStart).Milliseconds(), err)
+		return -1, probeReason(err)
+	}
+	warmup := time.Since(warmStart)
+	samples := make([]time.Duration, 0, probeAttempts)
+	for i := 0; i < probeAttempts; i++ {
+		start := time.Now()
+		if err := get(); err != nil {
+			break
+		}
+		samples = append(samples, time.Since(start))
+	}
+	if len(samples) == 0 {
+		return -1, "timeout"
+	}
+	sort.Slice(samples, func(i, j int) bool { return samples[i] < samples[j] })
+	best := samples[0].Milliseconds()
+	if best < 1 {
+		best = 1
+	}
+	if cap := timeout.Milliseconds(); best > cap {
+		best = cap
+	}
+	parts := make([]string, len(samples))
+	for i, s := range samples {
+		parts[i] = strconv.FormatInt(s.Milliseconds(), 10)
+	}
+	// Breakdown for device-log verification; loopback proxy addr and
+	// timings only, never the server address or credentials.
+	log.Printf("V2PLUS-Ping probe core-socks=%s warmup=%dms samples=[%s]ms best=%dms",
+		proxyAddr, warmup.Milliseconds(), strings.Join(parts, ","), best)
+	return best, ""
+}
+
+// probeReason classifies a probe error into a redacted category.
+func probeReason(err error) string {
+	msg := strings.ToLower(err.Error())
+	switch {
+	case strings.Contains(msg, "timeout"), strings.Contains(msg, "deadline"):
+		return "timeout"
+	case strings.Contains(msg, "connection refused"):
+		return "refused"
+	case strings.Contains(msg, "no such host"), strings.Contains(msg, "dns"):
+		return "dns"
+	case strings.Contains(msg, "eof"):
+		return "eof"
+	case strings.Contains(msg, "status !="):
+		return "status"
+	default:
+		return "other"
+	}
 }
 
 func probeThroughSocks(proxyAddr, rawURL string, timeout time.Duration) error {
@@ -92,6 +237,11 @@ func socks5Dial(proxyAddr, host, port string, timeout time.Duration) (net.Conn, 
 	conn, err := net.DialTimeout("tcp", proxyAddr, timeout)
 	if err != nil {
 		return nil, err
+	}
+	// Small request/response exchanges: Nagle + delayed ACK can add a
+	// spurious ~40 ms to a delay sample.
+	if tcp, ok := conn.(*net.TCPConn); ok {
+		_ = tcp.SetNoDelay(true)
 	}
 	_ = conn.SetDeadline(time.Now().Add(timeout))
 	fail := func(err error) (net.Conn, error) {

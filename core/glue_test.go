@@ -225,11 +225,11 @@ func TestScoPicksLowestDelayAndTags(t *testing.T) {
 
 	old := outboundProbe
 	defer func() { outboundProbe = old }()
-	outboundProbe = func(e OutboundEntry) int64 {
+	outboundProbe = func(e OutboundEntry) (int64, string) {
 		if e.ID == "11" {
-			return 300
+			return 300, ""
 		}
-		return 80
+		return 80, ""
 	}
 	outbounds := `[
 	  {"address":"a.example.com:443","class":1,"core":"xray","id":"11","outbound":{"protocol":"vless","settings":{"vnext":[{"address":"a.example.com","port":443}]}}},
@@ -247,7 +247,7 @@ func TestScoPicksLowestDelayAndTags(t *testing.T) {
 	}
 
 	// All unreachable: first entry, Delay=-1, xray tag.
-	outboundProbe = func(e OutboundEntry) int64 { return -1 }
+	outboundProbe = func(e OutboundEntry) (int64, string) { return -1, "timeout" }
 	co = Sco(outbounds)
 	if co.Id != 11 || co.Delay != -1 || !strings.Contains(co.Outbound, `"tag":"proxy-xray"`) {
 		t.Fatalf("Sco all-down wrong: %+v", co)

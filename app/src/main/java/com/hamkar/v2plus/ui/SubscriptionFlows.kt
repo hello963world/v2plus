@@ -364,9 +364,14 @@ object SubscriptionFlows {
             com.hamkar.v2plus.core.PingGate.Decision.RUN -> Unit
         }
         val runStartMs = android.os.SystemClock.elapsedRealtime()
-        AppLog.i("Ping", "ping-all started (configs=${AppState.configs.size} explicit=$explicit)")
+        AppLog.i(
+            "Ping",
+            "ping-all started (configs=${AppState.configs.size} explicit=$explicit " +
+                "connected=${AppState.isConnected})"
+        )
         AppState.isPinging = true
         runOnUi {
+            host.onPingRunningChanged(true, null)
             host.lockOrientation()
             host.showProgressOverlay(true, autoConnectStyle = true)
             host.setListClickable(false)
@@ -409,7 +414,7 @@ object SubscriptionFlows {
                                 failed.incrementAndGet()
                                 AppLog.d(
                                     "Ping",
-                                    "probe failed: ${config.name} core=${result.core} delay=${result.delay}"
+                                    "probe failed: ${config.name} core=${result.core} delay=${result.delay} probeError=${result.probeError}"
                                 )
                             }
                             if (stillCurrent()) {
@@ -591,7 +596,14 @@ object SubscriptionFlows {
         }.start()
     }
 
-    private fun autoConnect(fromTile: Boolean) {
+    private fun autoConnect(fromTile: Boolean) = autoConnectRound(fromTile, attempt = 0)
+
+    // One retry round: right after a user disconnect the TUN/network
+    // is still tearing down and every candidate probe can time out
+    // although the same servers work seconds later (device log
+    // 2026-12-05 19:08). Transient all-failure is retried once after a
+    // short delay instead of declaring no reachable server.
+    private fun autoConnectRound(fromTile: Boolean, attempt: Int) {
         val selected = AppState.selectedConfig ?: run {
             AppState.isConnecting = false
             toast("Connection failed: no server selected")
@@ -612,28 +624,37 @@ object SubscriptionFlows {
             toast("Connection failed: no servers available")
             return
         }
-        for (config in candidates) {
-            Thread {
+        // Submission runs on its own thread with a bounded pool.
+        // Previously this loop ran on the caller thread (the main
+        // thread for FAB taps), sleeping STAGGER_MS per candidate —
+        // a 100-config list froze the UI for ~4 s — and spawned one
+        // unbounded thread per candidate.
+        Thread {
+            val pool = Executors.newFixedThreadPool(MAX_PARALLEL_AUTO_CONNECT)
+            for (config in candidates) {
+                try {
+                    pool.execute {
                 var claimedWin = false
                 try {
-                    if (!AppState.isAutoConnecting) return@Thread
+                    if (!AppState.isAutoConnecting) return@execute
                     val result = CoreBridge.analyze(config.outbounds)
                     // sco() returns the first entry with delay -1 when
                     // nothing is reachable; that must not "win" and
                     // start a dead tunnel. Only a measured, converted
                     // outbound may claim the win.
                     if (result.delay < 0 || result.outbound.isNullOrBlank()) {
-                        config.pingVal = -1L
+                        if (attempt > 0) config.pingVal = -1L
                         AppLog.w(
                             "Connect",
                             "auto-connect candidate unusable: ${config.name} " +
                                 "core=${result.core} type=${result.type} delay=${result.delay} " +
+                                "probeError=${result.probeError} attempt=$attempt " +
                                 "shape=" + SubscriptionParsing.shapeSummary(config.outbounds)
                         )
-                        return@Thread
+                        return@execute
                     }
                     val core = SubscriptionParsing.resolveCore(result.core, result.outbound)
-                    if (!winnerClaimed.compareAndSet(false, true)) return@Thread
+                    if (!winnerClaimed.compareAndSet(false, true)) return@execute
                     claimedWin = true
                     AppState.isAutoConnecting = false
                     config.proto = formatProto(result, tileStyle = fromTile)
@@ -661,19 +682,48 @@ object SubscriptionFlows {
                     // Another candidate may still win the race.
                 } finally {
                     if (remaining.decrementAndGet() == 0 && !winnerClaimed.get()) {
-                        AppState.isAutoConnecting = false
-                        AppState.isConnecting = false
-                        toast("Connection failed: no reachable server")
-                        stopVpnUnlessKillSwitchBlocking()
+                        onAutoConnectAllFailed(fromTile, attempt)
+                    }
+                    }
+                    }
+                } catch (e: Exception) {
+                    // Pool shut down; count this candidate as done.
+                    if (remaining.decrementAndGet() == 0 && !winnerClaimed.get()) {
+                        onAutoConnectAllFailed(fromTile, attempt)
                     }
                 }
-            }.start()
-            try {
-                Thread.sleep(STAGGER_MS)
-            } catch (e: InterruptedException) {
-                return
+                try {
+                    Thread.sleep(STAGGER_MS)
+                } catch (e: InterruptedException) {
+                    break
+                }
             }
+            pool.shutdown()
+        }.start()
+    }
+
+    private fun onAutoConnectAllFailed(fromTile: Boolean, attempt: Int) {
+        if (attempt == 0 && AppState.isAutoConnecting) {
+            AppLog.w(
+                "Connect",
+                "auto-connect: all candidates failed, retrying once in " +
+                    "${AUTO_CONNECT_RETRY_DELAY_MS}ms (network transition?)"
+            )
+            Thread {
+                try {
+                    Thread.sleep(AUTO_CONNECT_RETRY_DELAY_MS)
+                } catch (e: InterruptedException) {
+                    return@Thread
+                }
+                // User may have cancelled/disconnected meanwhile.
+                if (AppState.isAutoConnecting) autoConnectRound(fromTile, attempt = 1)
+            }.start()
+            return
         }
+        AppState.isAutoConnecting = false
+        AppState.isConnecting = false
+        toast("Connection failed: no reachable server")
+        stopVpnUnlessKillSwitchBlocking()
     }
 
     // -- HTTPS connection test (ui.c case 13) -------------------------------------
@@ -701,5 +751,10 @@ object SubscriptionFlows {
 
     private const val STAGGER_MS = 40L
     private const val MAX_STAGGER_TOTAL_MS = 4_000L
-    private const val MAX_PARALLEL_PROBES = 24
+    // 16 concurrent Go probes saturate radio/CPU on a phone without
+    // meaningfully shortening ping-all vs 24; each probe builds an
+    // outbound and does a TLS/HTTP round trip.
+    private const val MAX_PARALLEL_PROBES = 16
+    private const val MAX_PARALLEL_AUTO_CONNECT = 16
+    private const val AUTO_CONNECT_RETRY_DELAY_MS = 2_500L
 }

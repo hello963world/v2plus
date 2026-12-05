@@ -13,7 +13,7 @@ const xrayVless = `{"protocol":"vless","settings":{"vnext":[{"address":"203.0.11
 func withStubProbe(t *testing.T, delay int64) {
 	t.Helper()
 	old := outboundProbe
-	outboundProbe = func(e OutboundEntry) int64 { return delay }
+	outboundProbe = func(e OutboundEntry) (int64, string) { return delay, "" }
 	t.Cleanup(func() { outboundProbe = old })
 }
 

@@ -363,13 +363,15 @@ class MainActivity : AppCompatActivity(),
                     AppState.isUpdating || AppState.isPinging -> toastLong("Please wait...")
                     AppState.subToken.isEmpty() -> toastLong("Subscription not found")
                     !isOnline() -> toastLong("Please check your internet connection")
-                    else -> SubscriptionFlows.updateSubscription()
+                    else -> SubscriptionFlows.updateSubscription(explicit = true)
                 }
                 return true
             }
             R.id.top_ping -> {
                 when {
-                    AppState.isConnected -> toastLong("Please turn off the VPN")
+                    // Ping works while connected: the app's own package
+                    // is excluded from the TUN, so probe sockets bypass
+                    // the tunnel and measure the direct path.
                     AppState.isUpdating || AppState.isPinging -> toastLong("Please wait...")
                     !isOnline() -> toastLong("Please check your internet connection")
                     else -> SubscriptionFlows.pingAll(explicit = true)

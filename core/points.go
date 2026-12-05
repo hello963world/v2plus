@@ -513,13 +513,17 @@ func (p *WarpPoint) Stop() {
 	p.IsConnecting = false
 }
 
-// MeasureWarpDelay mirrors WarpPoint.measureWarpDelay(): generate_204
-// round trip through this point's SOCKS inbound, -1 when not running.
+// MeasureWarpDelay mirrors WarpPoint.measureWarpDelay(): warm proxied
+// round trip through this point's SOCKS inbound (same measurement as
+// the Sco delay probe), -1 when not running.
 func (p *WarpPoint) MeasureWarpDelay() int64 {
 	if !p.state.getRunning() || p.WarpListenPort == 0 {
 		return -1
 	}
-	return Dcs(net.JoinHostPort("127.0.0.1", strconv.FormatInt(p.WarpListenPort, 10)))
+	delay, _ := measureSocksConnectDelay(
+		net.JoinHostPort("127.0.0.1", strconv.FormatInt(p.WarpListenPort, 10)),
+		probeURL, probeTimeout)
+	return delay
 }
 
 // LastError returns the last Start failure, "" if none.
