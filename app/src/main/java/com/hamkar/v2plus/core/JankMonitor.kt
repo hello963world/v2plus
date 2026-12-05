@@ -14,7 +14,15 @@ object JankMonitor {
     private const val JANK_THRESHOLD_MS = 48L
     private const val LOG_THROTTLE_MS = 5_000L
 
+    // A perpetual frame callback keeps vsync (and the UI thread)
+    // waking every frame for the whole session, preventing idle
+    // refresh-rate drop and costing battery. Sample the first
+    // minute after each resume — where startup/scroll jank shows —
+    // then stop until the next resume.
+    private const val MAX_RUN_MS = 60_000L
+
     private var running = false
+    private var startedAtMs = 0L
     private var lastFrameNs = 0L
     private var lastLogMs = 0L
     private var frames = 0
@@ -42,6 +50,10 @@ object JankMonitor {
                 }
             }
             lastFrameNs = frameTimeNanos
+            if (System.currentTimeMillis() - startedAtMs >= MAX_RUN_MS) {
+                stop()
+                return
+            }
             Choreographer.getInstance().postFrameCallback(this)
         }
     }
@@ -53,6 +65,7 @@ object JankMonitor {
         // spins forever); frame timing is meaningless there anyway.
         if (android.os.Build.FINGERPRINT?.contains("robolectric") == true) return
         running = true
+        startedAtMs = System.currentTimeMillis()
         lastFrameNs = 0L
         frames = 0
         jankFrames = 0

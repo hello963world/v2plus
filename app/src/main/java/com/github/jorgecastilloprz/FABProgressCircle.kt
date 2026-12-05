@@ -68,7 +68,7 @@ class FABProgressCircle @JvmOverloads constructor(
 
     private var gradientStart = paletteFor(state, darkMode).first
     private var gradientEnd = paletteFor(state, darkMode).second
-    private var ringColor = paletteFor(state, darkMode).second
+    private var ringColor = ringFor(state, darkMode)
     private var colorAnimator: ValueAnimator? = null
 
     private val density = resources.displayMetrics.density
@@ -91,14 +91,32 @@ class FABProgressCircle @JvmOverloads constructor(
     }
     private val ringBounds = RectF()
 
+    // Cached animator scale: Settings.Global.getFloat goes through
+    // the content resolver (binder IPC) and must never run per frame.
+    // Refreshed on attach and on every state change, which is when a
+    // changed system setting would matter visually.
+    private var cachedAnimatorScale = 1f
+
+    // Cached gradient shader: allocating a LinearGradient on every
+    // draw (60-120x/s while connected) is pure GC pressure.
+    private var cachedShader: LinearGradient? = null
+    private var shaderKey = Long.MIN_VALUE
+
     private val frameRunnable = object : Runnable {
         override fun run() {
             if (!shouldAnimate()) return
             if (state == ConnectButtonState.CONNECTING) {
                 arcAngle = (arcAngle + 7f) % 360f
+                invalidate()
+                postOnAnimation(this)
+            } else {
+                // Connected/blocked breathing is a slow alpha wave;
+                // redrawing at full vsync forever keeps the GPU and
+                // UI thread awake for the whole session and fights
+                // list scrolling. ~30 fps is visually identical.
+                invalidate()
+                postDelayed(this, 33L)
             }
-            invalidate()
-            postOnAnimation(this)
         }
     }
 
@@ -152,12 +170,7 @@ class FABProgressCircle @JvmOverloads constructor(
         if (stateChanged) stateStartedAt = SystemClock.uptimeMillis()
 
         val (targetStart, targetEnd) = paletteFor(newState, darkMode)
-        val targetRing = when (newState) {
-            ConnectButtonState.DISCONNECTED -> targetEnd
-            ConnectButtonState.CONNECTING,
-            ConnectButtonState.CONNECTED,
-            ConnectButtonState.BLOCKED -> targetStart
-        }
+        val targetRing = ringFor(newState, darkMode)
         colorAnimator?.cancel()
         val total = scaledDuration(420L)
         if (!animate || total == 0L) {
@@ -209,15 +222,19 @@ class FABProgressCircle @JvmOverloads constructor(
         removeCallbacks(frameRunnable)
     }
 
-    private fun animatorScale(): Float = try {
-        Settings.Global.getFloat(
-            context.contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f,
-        )
-    } catch (e: Exception) {
-        1f
+    private fun refreshAnimatorScale() {
+        cachedAnimatorScale = try {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            )
+        } catch (e: Exception) {
+            1f
+        }
     }
+
+    private fun animatorScale(): Float = cachedAnimatorScale
 
     private fun scaledDuration(baseMs: Long): Long {
         val scale = animatorScale()
@@ -228,6 +245,7 @@ class FABProgressCircle @JvmOverloads constructor(
         isAttachedToWindow && animatorScale() > 0f && state != ConnectButtonState.DISCONNECTED
 
     private fun restartFrameLoop() {
+        refreshAnimatorScale()
         removeCallbacks(frameRunnable)
         if (shouldAnimate()) postOnAnimation(frameRunnable)
     }
@@ -270,15 +288,25 @@ class FABProgressCircle @JvmOverloads constructor(
         radius: Float,
     ) {
         val shift = radius * gradientShift
-        discPaint.shader = LinearGradient(
-            centerX - radius + shift,
-            centerY - radius,
-            centerX + radius + shift,
-            centerY + radius,
-            gradientStart,
-            gradientEnd,
-            Shader.TileMode.CLAMP,
-        )
+        // Reuse the shader while geometry/colours are unchanged
+        // (the common connected-breathing case).
+        val key = (gradientStart.toLong() shl 32) or
+            (gradientEnd.toLong() and 0xFFFFFFFFL) or
+            ((centerX.toInt().toLong() + centerY.toInt() * 4096L +
+                radius.toInt() * 16777216L + (shift * 64f).toInt()) shl 1)
+        if (cachedShader == null || key != shaderKey) {
+            shaderKey = key
+            cachedShader = LinearGradient(
+                centerX - radius + shift,
+                centerY - radius,
+                centerX + radius + shift,
+                centerY + radius,
+                gradientStart,
+                gradientEnd,
+                Shader.TileMode.CLAMP,
+            )
+        }
+        discPaint.shader = cachedShader
         canvas.drawCircle(centerX, centerY, radius, discPaint)
         discPaint.shader = null
 

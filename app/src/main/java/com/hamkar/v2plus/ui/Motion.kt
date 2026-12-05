@@ -44,14 +44,30 @@ object Motion {
     /** Material "standard" curve for small state changes. */
     val standard = PathInterpolator(0.2f, 0f, 0f, 1f)
 
-    fun animatorScale(context: Context): Float = try {
-        Settings.Global.getFloat(
-            context.contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f,
-        )
-    } catch (e: Exception) {
-        1f
+    // Settings.Global reads go through the content resolver (binder
+    // IPC); duration() is called for every animation and row bind,
+    // so cache the scale briefly. A changed system setting takes
+    // effect within half a second, which is imperceptible.
+    @Volatile
+    private var cachedScale = 1f
+
+    @Volatile
+    private var cachedScaleAtMs = 0L
+
+    fun animatorScale(context: Context): Float {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - cachedScaleAtMs < 500L) return cachedScale
+        cachedScaleAtMs = now
+        cachedScale = try {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            )
+        } catch (e: Exception) {
+            1f
+        }
+        return cachedScale
     }
 
     fun animationsEnabled(context: Context): Boolean = animatorScale(context) > 0f
@@ -78,8 +94,11 @@ object Motion {
             removeDuration = duration(ctx, 160)
             moveDuration = duration(ctx, 240)
             changeDuration = duration(ctx, 180)
-            // Ping/selection changes crossfade instead of snapping.
-            supportsChangeAnimations = true
+            // Change animations rebind + crossfade the whole row;
+            // ping/selection payload updates already animate the
+            // changed views themselves, so the animator-level
+            // crossfade only doubles bind/draw work per ping result.
+            supportsChangeAnimations = false
         }
         setItemViewCacheSize(12)
         recycledViewPool.setMaxRecycledViews(0, 24)

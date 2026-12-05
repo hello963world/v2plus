@@ -101,16 +101,29 @@ object AppLog {
             val s = LogFileStore(dir)
             s.open()
             store = s
-            // Restore the previous session's tail so a crash that
-            // killed the process is still visible/copyable now.
+        }
+        // Restore the previous session's tail off the startup path:
+        // reading + regex/date-parsing 800 lines on the main thread
+        // in Application.onCreate delays first frame for a viewer
+        // nobody has opened yet. Restored entries are older than
+        // anything logged since, so they are prepended.
+        Thread({
             try {
-                for (line in s.readTailLines(RESTORE_LINES)) {
-                    LogEntry.parse(line)?.let { pushLocked(it) }
+                val restored = store?.readTailLines(RESTORE_LINES)
+                    ?.mapNotNull { LogEntry.parse(it) }
+                    .orEmpty()
+                if (restored.isNotEmpty()) {
+                    synchronized(lock) {
+                        val current = ring.toList()
+                        ring.clear()
+                        for (entry in restored) pushLocked(entry)
+                        for (entry in current) pushLocked(entry)
+                    }
                 }
             } catch (e: Exception) {
                 // ignore
             }
-        }
+        }, "v2plus-log-restore").apply { isDaemon = true }.start()
         i(
             "AppLog",
             "session start: ${context.packageName} " +
