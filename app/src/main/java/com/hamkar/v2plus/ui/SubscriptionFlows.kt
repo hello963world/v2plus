@@ -462,6 +462,24 @@ object SubscriptionFlows {
     // -- connect (ui.c case 14 and ui.e mode 1) ----------------------------------
 
     /**
+     * Failure-path teardown that preserves an active kill-switch block:
+     * if a re-connect attempt fails at analyze stage while traffic is
+     * being blocked, stopVpn would release the block and leak traffic.
+     * Only an explicit user disconnect may release it.
+     */
+    private fun stopVpnUnlessKillSwitchBlocking() {
+        if (AppState.isKillSwitchBlocking) {
+            AppLog.w(
+                "Connect",
+                "connect attempt failed while kill switch is blocking; " +
+                    "preserving block (not stopping VPN service)"
+            )
+        } else {
+            CoreBridge.stopVpn(AppState.appCtx)
+        }
+    }
+
+    /**
      * Connects the currently selected config. For "Auto Connect" this starts
      * the staggered first-success-wins scan. MainActivity performs its own
      * pre-connect UI (orientation lock, toasts) before calling this.
@@ -532,7 +550,7 @@ object SubscriptionFlows {
                     toast("Connection failed: ${e.message ?: "unknown error"}")
                 }
                 AppState.isConnecting = false
-                CoreBridge.stopVpn(AppState.appCtx)
+                stopVpnUnlessKillSwitchBlocking()
             }
         }.start()
     }
@@ -610,7 +628,7 @@ object SubscriptionFlows {
                         AppState.isAutoConnecting = false
                         AppState.isConnecting = false
                         toast("Connection failed: no reachable server")
-                        CoreBridge.stopVpn(AppState.appCtx)
+                        stopVpnUnlessKillSwitchBlocking()
                     }
                 }
             }.start()
