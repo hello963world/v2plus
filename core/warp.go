@@ -90,8 +90,23 @@ var warpHTTPClient = &http.Client{Timeout: 30 * time.Second}
 // new device is registered. A missing/corrupt/invalid cache file is treated
 // as a cache miss and overwritten. If cacheDir is empty, no caching is done
 // and a fresh device is registered on every call.
+//
+// Failure policy: only the device registration itself is fatal. A license
+// that cannot be applied (restricted network, API hiccup) falls back to
+// the unlicensed identity -- free Warp still connects -- and a cache
+// write failure is best-effort, never a connect failure. The whole flow
+// is bounded by warpRegisterTimeout so a blocked API cannot hang a
+// connect (or every kill-switch reconnect attempt) for minutes.
+const warpRegisterTimeout = 40 * time.Second
+
 func registerWarp(cacheDir, license string) (*warpIdentity, error) {
+	return registerWarpContext(context.Background(), cacheDir, license)
+}
+
+func registerWarpContext(ctx context.Context, cacheDir, license string) (*warpIdentity, error) {
 	license = strings.TrimSpace(license)
+	ctx, cancel := context.WithTimeout(ctx, warpRegisterTimeout)
+	defer cancel()
 
 	if cacheDir != "" {
 		if id, err := loadWarpIdentity(cacheDir); err == nil && id.valid() {
@@ -102,30 +117,30 @@ func registerWarp(cacheDir, license string) (*warpIdentity, error) {
 				// Cannot apply a license without the bearer token; fall
 				// through and register a fresh device instead.
 			} else {
-				if err := applyWarpLicense(id, license); err != nil {
-					return nil, err
+				if err := applyWarpLicenseContext(ctx, id, license); err == nil {
+					_ = saveWarpIdentity(cacheDir, id) // best-effort
 				}
-				if err := saveWarpIdentity(cacheDir, id); err != nil {
-					return nil, err
+				// License failure: keep the cached identity as-is
+				// (applyWarpLicense only mutates it on success paths
+				// that keep it valid) and connect unlicensed.
+				if id.valid() {
+					return id, nil
 				}
-				return id, nil
 			}
 		}
 	}
 
-	id, err := registerWarpDevice()
+	id, err := registerWarpDeviceContext(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if license != "" {
-		if err := applyWarpLicense(id, license); err != nil {
-			return nil, err
-		}
+		// Best-effort: a registered identity connects with or without
+		// the Warp+ license applied.
+		_ = applyWarpLicenseContext(ctx, id, license)
 	}
 	if cacheDir != "" {
-		if err := saveWarpIdentity(cacheDir, id); err != nil {
-			return nil, err
-		}
+		_ = saveWarpIdentity(cacheDir, id) // best-effort persistence
 	}
 	return id, nil
 }
@@ -194,7 +209,7 @@ type warpRegisterResponse struct {
 }
 
 // registerWarpDevice generates a fresh WireGuard keypair and registers it.
-func registerWarpDevice() (*warpIdentity, error) {
+func registerWarpDeviceContext(ctx context.Context) (*warpIdentity, error) {
 	privB64, pubB64, err := generateWarpKeypair()
 	if err != nil {
 		return nil, err
@@ -225,7 +240,7 @@ func registerWarpDevice() (*warpIdentity, error) {
 	}
 
 	var resp warpRegisterResponse
-	if err := warpAPIRequest(http.MethodPost, "/reg", "", reqBody, &resp); err != nil {
+	if err := warpAPIRequestContext(ctx, http.MethodPost, "/reg", "", reqBody, &resp); err != nil {
 		return nil, fmt.Errorf("warp register: %w", err)
 	}
 
@@ -242,16 +257,16 @@ func registerWarpDevice() (*warpIdentity, error) {
 // applyWarpLicense binds a Warp+ license to the device and refreshes the
 // identity from GET /reg/{id} (the config, including client_id/reserved, can
 // change when the account is upgraded).
-func applyWarpLicense(id *warpIdentity, license string) error {
+func applyWarpLicenseContext(ctx context.Context, id *warpIdentity, license string) error {
 	body := map[string]string{"license": license}
 	path := "/reg/" + id.ID + "/account"
-	if err := warpAPIRequest(http.MethodPut, path, id.Token, body, nil); err != nil {
+	if err := warpAPIRequestContext(ctx, http.MethodPut, path, id.Token, body, nil); err != nil {
 		return fmt.Errorf("warp apply license: %w", err)
 	}
 	id.License = license
 
 	var resp warpRegisterResponse
-	if err := warpAPIRequest(http.MethodGet, "/reg/"+id.ID, id.Token, nil, &resp); err != nil {
+	if err := warpAPIRequestContext(ctx, http.MethodGet, "/reg/"+id.ID, id.Token, nil, &resp); err != nil {
 		return fmt.Errorf("warp refresh after license: %w", err)
 	}
 	if err := id.applyResponse(&resp); err != nil {
@@ -317,7 +332,7 @@ func (id *warpIdentity) applyResponse(resp *warpRegisterResponse) error {
 // warpAPIRequest performs one JSON request against warpAPIBase+path. If
 // reqBody is non-nil it is marshaled as the request body; if out is non-nil
 // a 2xx response body is decoded into it.
-func warpAPIRequest(method, path, token string, reqBody, out any) error {
+func warpAPIRequestContext(ctx context.Context, method, path, token string, reqBody, out any) error {
 	var bodyReader io.Reader
 	if reqBody != nil {
 		data, err := json.Marshal(reqBody)
@@ -328,7 +343,7 @@ func warpAPIRequest(method, path, token string, reqBody, out any) error {
 	}
 
 	url := strings.TrimRight(warpAPIBase, "/") + path
-	req, err := http.NewRequest(method, url, bodyReader)
+	req, err := http.NewRequestWithContext(ctx, method, url, bodyReader)
 	if err != nil {
 		return err
 	}
@@ -579,6 +594,10 @@ type warpProbeResult struct {
 // section comment for what "responsive" can and cannot mean without a real
 // WireGuard handshake.
 func scanWarpEndpoint(defaultEndpoint string, v4, v6, scan bool) (string, error) {
+	return scanWarpEndpointContext(context.Background(), defaultEndpoint, v4, v6, scan)
+}
+
+func scanWarpEndpointContext(parent context.Context, defaultEndpoint string, v4, v6, scan bool) (string, error) {
 	if !scan {
 		return defaultEndpoint, nil
 	}
@@ -594,7 +613,7 @@ func scanWarpEndpoint(defaultEndpoint string, v4, v6, scan bool) (string, error)
 		candidates = candidates[:warpScanMaxCandidates]
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), warpScanTotalTimeout)
+	ctx, cancel := context.WithTimeout(parent, warpScanTotalTimeout)
 	defer cancel()
 
 	results := make([]warpProbeResult, len(candidates))

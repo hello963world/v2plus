@@ -625,12 +625,27 @@ class CoreDispatcher(
         // into the TUN instead of the local listener.
         val dialHost = if (host == "0.0.0.0" || host == "::") "127.0.0.1" else host
 
-        Log.i("V2PLUS-Connect", "startService: core=$coreType proxy=$host:$port reload=$reload")
-        val configJson = when (coreType) {
-            "singbox" -> Libv2ray.genSingBoxConnJson(
+        // sco's core field can be blank/aliased on real payloads;
+        // resolve (with outbound-dialect inference) instead of
+        // silently feeding an xray/WireGuard outbound to sing-box.
+        val mode = ConnectModeResolver.resolve(coreType, outboundJson)
+        Log.i("V2PLUS-Connect", "startService: core=$coreType mode=$mode proxy=$host:$port reload=$reload")
+        AppLog.i("Core", "connect mode resolved: coreType='$coreType' mode=$mode")
+        // Every mode binds the same local port (sing-box mixed inbound
+        // included), so a stale upstream from a previous mode/server
+        // must be gone before this start. Stop is idempotent in Go;
+        // never gate it on isRunning, which can desync via the
+        // binding's field setter.
+        when (mode) {
+            ConnectMode.SINGBOX -> stopUpstreamPoints()
+            ConnectMode.XRAY -> stopWarpPoint()
+            ConnectMode.WIREGUARD -> stopXrayPoint()
+        }
+        val configJson = when (mode) {
+            ConnectMode.SINGBOX -> Libv2ray.genSingBoxConnJson(
                 outboundJson, host, port.toLong(), AppState.irDirectState
             )
-            "xray" -> {
+            ConnectMode.XRAY -> {
                 AppState.xrayPoint.run(outboundJson, host, port.toLong())
                 // Run() reports failure only via isRunning/lastError;
                 // ignoring it started a TUN pointing at a dead SOCKS.
@@ -641,7 +656,7 @@ class CoreDispatcher(
                 }
                 Libv2ray.genSingBoxTunToSocks(dialHost, port.toLong(), AppState.irDirectState)
             }
-            "wireguard" -> {
+            ConnectMode.WIREGUARD -> {
                 // Blocking Warp registration/scan: this runs on the
                 // dispatcher coroutine (Dispatchers.Default), never
                 // the main thread.
@@ -653,9 +668,6 @@ class CoreDispatcher(
                 }
                 Libv2ray.genSingBoxTunToSocks(dialHost, port.toLong(), AppState.irDirectState)
             }
-            else -> Libv2ray.genSingBoxConnJson(
-                outboundJson, host, port.toLong(), AppState.irDirectState
-            )
         }
         if (configJson.isNullOrBlank()) {
             throw IllegalStateException("core generated an empty sing-box config")
@@ -745,24 +757,33 @@ class CoreDispatcher(
         }
     }
 
+    private fun stopXrayPoint() {
+        try {
+            AppState.xrayPoint.stop()
+        } catch (e: Exception) {
+            // Core unavailable.
+        }
+    }
+
+    private fun stopWarpPoint() {
+        try {
+            AppState.warpToSPoint.stop()
+        } catch (e: Exception) {
+            // Core unavailable.
+        }
+        // Always, not only when subscription Warp settings are on: a
+        // server-supplied WireGuard/Warp session must not outlive the
+        // connection that started it.
+        try {
+            Libv2ray.warpExplicitExit()
+        } catch (e: Exception) {
+            // Core unavailable.
+        }
+    }
+
     private fun stopUpstreamPoints() {
-        try {
-            if (AppState.xrayPoint.isRunning) AppState.xrayPoint.stop()
-        } catch (e: Exception) {
-            // Not running.
-        }
-        try {
-            if (AppState.warpToSPoint.isRunning) AppState.warpToSPoint.stop()
-        } catch (e: Exception) {
-            // Not running.
-        }
-        if (AppState.warpConfig.isEnabled) {
-            try {
-                Libv2ray.warpExplicitExit()
-            } catch (e: Exception) {
-                // Core unavailable.
-            }
-        }
+        stopXrayPoint()
+        stopWarpPoint()
     }
 
     private fun registerReceiverOnce() {
