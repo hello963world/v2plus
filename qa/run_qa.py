@@ -113,6 +113,7 @@ def stage_unit():
         os.path.join(main, "core/SessionRestorePolicy.kt"),
         os.path.join(main, "core/AppState.kt"),
         os.path.join(main, "core/CrashLog.kt"),
+        os.path.join(main, "core/Breadcrumbs.kt"),
         os.path.join(main, "data/SettingsStore.kt"),
         os.path.join(main, "data/BlobCodec.kt"),
         os.path.join(main, "types/Country.kt"),
@@ -143,6 +144,7 @@ def stage_unit():
         os.path.join(test, "core/SettingsValidationTest.kt"),
         os.path.join(test, "core/HashCheckGateTest.kt"),
         os.path.join(test, "core/SessionRestorePolicyTest.kt"),
+        os.path.join(test, "core/BreadcrumbsTest.kt"),
         os.path.join(test, "data/BlobCodecTest.kt"),
         os.path.join(test, "data/ProtectedTimeTest.kt"),
     ]
@@ -195,6 +197,7 @@ def stage_unit():
         "com.hamkar.v2plus.core.SettingsValidationTest",
         "com.hamkar.v2plus.core.HashCheckGateTest",
         "com.hamkar.v2plus.core.SessionRestorePolicyTest",
+        "com.hamkar.v2plus.core.BreadcrumbsTest",
         "com.hamkar.v2plus.data.BlobCodecTest",
         "com.hamkar.v2plus.data.ProtectedTimeTest",
     ]
@@ -223,7 +226,9 @@ def stage_robo():
               os.path.join(REPO, "qa/QaRound3RobolectricTest.java"),
               os.path.join(REPO, "qa/QaExpressRobolectricTest.java"),
               os.path.join(REPO, "qa/QaClickThroughRobolectricTest.java"),
-              os.path.join(REPO, "qa/QaClickCrashRobolectricTest.java")])
+              os.path.join(REPO, "qa/QaClickCrashRobolectricTest.java"),
+              os.path.join(REPO, "qa/QaLocationsClickTest.java"),
+              os.path.join(REPO, "qa/QaClickSecondaryRobolectricTest.java")])
     if rc != 0:
         print("ROBO COMPILE FAILED")
         return rc
@@ -242,7 +247,8 @@ def stage_robo():
         "org.junit.runner.JUnitCore", "QaRobolectricTest",
         "QaRound2RobolectricTest", "QaRound3RobolectricTest",
         "QaExpressRobolectricTest", "QaClickThroughRobolectricTest",
-        "QaClickCrashRobolectricTest",
+        "QaClickCrashRobolectricTest", "QaLocationsClickTest",
+        "QaClickSecondaryRobolectricTest",
     ]
     return run(cmd)
 
