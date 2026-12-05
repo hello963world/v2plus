@@ -26,13 +26,38 @@ import (
 // local binary .srs v1 assets remain readable on 1.14.7), local SOCKS
 // upstream for xray/wireguard cores. Placeholders keep the original
 // %%NAME%% spelling for diffability against the recovered templates.
+//
+// DNS/routing audit fixes on top of the recovered shape:
+//   - tunnel DNS is plain UDP 8.8.8.8 detoured through the proxy
+//     (encrypted by the proxy transport; no DoH/DoT/fakeip), hijacked
+//     on port 53 BEFORE any direct rule can match it; DoT (853) is
+//     forced through the proxy; dns.final is explicit
+//   - route.default_domain_resolver=dns-direct (local): the proxy
+//     server's own hostname must resolve before the tunnel exists;
+//     without it sing-box falls back to dns.final, whose detour is
+//     the proxy itself (bootstrap loop for domain-addressed servers)
+//   - private destinations go direct and private ranges (incl.
+//     10/8, CGNAT, link-local, multicast) are route-excluded, so LAN
+//     traffic neither enters the TUN nor is proxied
+//   - sniff + reverse_mapping only with IR-direct, so geosite-ir can
+//     match; the DNS-mode setting intentionally does NOT change
+//     tunnel DNS (it scopes subscription fetches only -- ISP DNS
+//     inside the tunnel would be a leak)
 
-const irDirectRules = `{"rule_set": "geoip-ir","outbound": "direct"},{"rule_set": "geosite-ir","outbound": "direct"},`
+// irDirectRules is evaluated AFTER the DNS hijack / DoT / private-IP
+// rules in the template, so a DNS query to an Iranian resolver can
+// never match geoip-ir and leak direct, and Private DNS (DoT, port
+// 853) is forced through the proxy instead of an IR-direct detour.
+// The sniff action + dns.reverse_mapping are what make the geosite-ir
+// rule match at all on a TUN: without a sniffed domain (or a reverse
+// mapping from the hijacked DNS answer) route rules only see IPs and
+// geosite-ir is dead weight. Sniff is only paid when IR-direct is on.
+const irDirectRules = `{"action": "sniff"},{"rule_set": "geoip-ir","outbound": "direct"},{"rule_set": "geosite-ir","outbound": "direct"},`
 
 const tunInbound = `{
       "type": "tun", "tag": "tun-in", "interface_name": "tun0",
       "address": ["172.19.0.1/30", "fdfe:dcba:9876::1/126"],
-      "route_exclude_address": ["192.168.0.0/16", "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4", "fc00::/7"],
+      "route_exclude_address": ["10.0.0.0/8", "100.64.0.0/10", "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/4", "240.0.0.0/4", "fc00::/7", "fe80::/10", "ff00::/8"],
       "mtu": 9000, "auto_route": true, "strict_route": false, "stack": "gvisor",
       "endpoint_independent_nat": true
     }`
@@ -45,6 +70,8 @@ const singBoxTemplate = `{
       { "type": "local", "tag": "dns-direct", "detour": "direct" }
     ],
     "strategy": "prefer_ipv4",
+    "final": "dns-remote",
+    "reverse_mapping": true,
     "rules": []
   },
   "inbounds": [%%INBOUNDS%%],
@@ -54,8 +81,12 @@ const singBoxTemplate = `{
   ],
   "route": {
     "auto_detect_interface": true, "override_android_vpn": true, "final": "proxy-singbox",
+    "default_domain_resolver": { "server": "dns-direct", "strategy": "prefer_ipv4" },
     "rules": [
-      %%IRDIRECTRULES%%{ "port": [53], "action": "hijack-dns" }
+      { "port": [53], "action": "hijack-dns" },
+      { "port": [853], "outbound": "proxy-singbox" },
+      { "ip_is_private": true, "outbound": "direct" },
+      %%IRDIRECTRULES%%{ "action": "route", "outbound": "proxy-singbox" }
     ],
     "rule_set": [
       { "tag": "geoip-ir", "type": "local", "format": "binary", "path": "%%ASSETSPATH%%/geoip-ir.srs" },
@@ -65,16 +96,17 @@ const singBoxTemplate = `{
 }`
 
 // singBoxMixedTemplate is recovered template C (mixed-only, no TUN),
-// modernized: typed DNS servers, dns-block expressed as a DNS reject rule
-// action, sniff moved to a route sniff action, independent_cache dropped.
+// modernized: typed DNS servers with explicit detours (remote via the
+// proxy, direct via the local resolver -- the recovered chain had no
+// detours, so "direct" DNS was silently proxied too), independent_cache
+// dropped, sniff dropped (no domain rules here for it to feed).
 // No Java caller was identifiable; kept for completeness/proxy mode.
 const singBoxMixedTemplate = `{
   "log": { "disabled": true, "level": "fatal" },
   "dns": {
     "servers": [
-      { "type": "udp", "tag": "dns-remote", "server": "8.8.8.8", "domain_resolver": "dns-direct" },
-      { "type": "udp", "tag": "dns-direct", "server": "8.8.8.8", "domain_resolver": "dns-local" },
-      { "type": "local", "tag": "dns-local", "detour": "direct" }
+      { "type": "udp", "tag": "dns-remote", "server": "8.8.8.8", "detour": "proxy-singbox" },
+      { "type": "local", "tag": "dns-direct", "detour": "direct" }
     ],
     "rules": [
       { "domain": ["cp.cloudflare.com", "www.gstatic.com", "gstatic.com"], "action": "route", "server": "dns-remote", "rewrite_ttl": 3000 }
@@ -90,19 +122,29 @@ const singBoxMixedTemplate = `{
   ],
   "route": {
     "override_android_vpn": true, "final": "proxy-singbox",
+    "default_domain_resolver": { "server": "dns-direct", "strategy": "prefer_ipv4" },
     "rules": [
-      { "inbound": ["mixed-in"], "action": "sniff" },
-      { "port": [53], "action": "hijack-dns" }
+      { "port": [53], "action": "hijack-dns" },
+      { "port": [853], "outbound": "proxy-singbox" },
+      { "ip_is_private": true, "outbound": "direct" }
     ]
   }
 }`
 
+// xrayTemplate: everything proxies except private destinations.
+// Sniffing is deliberately OFF: there are no domain routing rules for
+// it to feed, and destOverride only replaced IP destinations with
+// sniffed domains, forcing a second resolution. domainStrategy AsIs
+// likewise passes domain destinations to the outbound for remote
+// resolution instead of resolving them in xray first (IPIfNonMatch).
+// The internal DNS (8.8.8.8, UseIPv4 to match the sing-box side's
+// prefer_ipv4) is only for xray's own lookups; app DNS is hijacked by
+// the sing-box TUN template before it ever reaches this SOCKS hop.
 const xrayTemplate = `{
-  "dns": { "servers": ["8.8.8.8"] },
+  "dns": { "servers": ["8.8.8.8"], "queryStrategy": "UseIPv4" },
   "inbounds": [
     { "listen": "%%LISTENIP%%", "port": %%LISTENPORT%%, "protocol": "socks",
       "settings": { "udp": true },
-      "sniffing": { "destOverride": ["http", "tls", "quic"], "enabled": true, "metadataOnly": false, "routeOnly": false },
       "tag": "socks-in" }
   ],
   "log": { "loglevel": "none" },
@@ -110,8 +152,9 @@ const xrayTemplate = `{
     %%OUTBOUND%%,
     { "protocol": "freedom", "settings": {}, "streamSettings": { "sockopt": { "domainStrategy": "UseIP" } }, "tag": "direct" }
   ],
-  "routing": { "domainStrategy": "IPIfNonMatch", "rules": [
+  "routing": { "domainStrategy": "AsIs", "rules": [
     { "ip": ["8.8.8.8"], "outboundTag": "proxy-xray", "port": "53", "type": "field" },
+    { "ip": ["10.0.0.0/8", "100.64.0.0/10", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7", "fe80::/10"], "outboundTag": "direct", "type": "field" },
     { "outboundTag": "proxy-xray", "port": "0-65535", "type": "field" }
   ] }
 }`

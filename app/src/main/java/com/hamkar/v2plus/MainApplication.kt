@@ -180,16 +180,22 @@ class MainApplication : Application() {
         // 9: country map.
         timed("countries") { AppState.countries = buildCountries() }
 
+        // 10: IR-direct rule-sets, synchronous on purpose: the
+        // generated sing-box config references these files by path,
+        // so a connect racing a background copy on first launch (or
+        // after an update changed their size) fails box construction
+        // outright. ~15 KB total, and skipped when already present
+        // at the asset's size, so the common case is two stat calls.
+        timed("ruleSets") { copyRuleSetAssets(assetsPath) }
+
         // Non-essential work off the critical path: launcher-app
-        // rebuild (PackageManager query + loadLabel per app), rule-set
-        // asset copy (skipped when already present at the same size),
-        // stale-database cleanup. None of these gate first frame,
-        // coreAvailable, or the config list; per-app modes are already
-        // hydrated above and the .srs files persist across launches.
+        // rebuild (PackageManager query + loadLabel per app) and
+        // stale-database cleanup. Neither gates first frame,
+        // coreAvailable, or the config list; per-app modes are
+        // already hydrated above.
         Thread({
             val t0 = android.os.SystemClock.elapsedRealtime()
             rebuildInstalledApps()
-            copyRuleSetAssets(assetsPath)
             deleteStaleDatabases()
             AppLog.i(
                 "App",
@@ -363,8 +369,15 @@ class MainApplication : Application() {
                         }
                     }
                 }
+                if (!tmp.renameTo(target)) {
+                    tmp.copyTo(target, overwrite = true)
+                    tmp.delete()
+                }
             } catch (e: Exception) {
-                // A missing rule-set only disables the IR-direct rules.
+                // Not benign: the generated config references the
+                // file, so a missing rule-set fails connect. Log it
+                // where the diagnostic report will show it.
+                AppLog.e("App", "rule-set copy failed: $name", e)
             }
         }
     }

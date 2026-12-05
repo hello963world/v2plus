@@ -91,8 +91,13 @@ func genWarpSocksConfig(id *warpIdentity, endpoint, listenIP string, listenPort 
 		"route": map[string]any{
 			"override_android_vpn": true,
 			"final":                "proxy-singbox",
+			"default_domain_resolver": map[string]any{
+				"server": "dns-direct", "strategy": "prefer_ipv4",
+			},
 			"rules": []any{
 				map[string]any{"port": []int{53}, "action": "hijack-dns"},
+				map[string]any{"port": []int{853}, "outbound": "proxy-singbox"},
+				map[string]any{"ip_is_private": true, "outbound": "direct"},
 			},
 		},
 	}

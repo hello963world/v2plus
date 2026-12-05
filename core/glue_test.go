@@ -196,8 +196,8 @@ func TestConfigGeneration(t *testing.T) {
 	x := GenXrayJson(`{"protocol":"vless","tag":"proxy-xray","settings":{"vnext":[]}}`, "0.0.0.0", 20800)
 	assertJSON(t, x)
 	for _, want := range []string{
-		`"protocol": "socks"`, `"destOverride": ["http", "tls", "quic"]`,
-		`"domainStrategy": "IPIfNonMatch"`, `"outboundTag": "proxy-xray"`,
+		`"protocol": "socks"`, `"queryStrategy": "UseIPv4"`,
+		`"domainStrategy": "AsIs"`, `"outboundTag": "proxy-xray"`,
 		`"protocol": "freedom"`, `"port": 20800`,
 	} {
 		if !strings.Contains(x, want) {
