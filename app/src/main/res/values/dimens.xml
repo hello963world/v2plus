@@ -62,6 +62,7 @@
     <dimen name="server_row_min_height">80dp</dimen>
     <dimen name="server_flag_size">44dp</dimen>
     <dimen name="server_flag_corner">12dp</dimen>
+    <dimen name="brand_icon_size">16dp</dimen>
     <dimen name="ping_pill_min_height">28dp</dimen>
     <dimen name="ping_pill_padding_h">12dp</dimen>
     <dimen name="ping_pill_padding_v">4dp</dimen>

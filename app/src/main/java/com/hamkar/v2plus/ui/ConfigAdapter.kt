@@ -126,6 +126,8 @@ class ConfigAdapter(
         val protoView: TextView = view.findViewById(R.id.config_proto)
         val pingView: TextView = view.findViewById(R.id.config_ping)
         val groupView: TextView = view.findViewById(R.id.config_group)
+        val brandRow: View = view.findViewById(R.id.config_brand_row)
+        val brandIcon: ImageView = view.findViewById(R.id.config_brand_icon)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
@@ -158,6 +160,7 @@ class ConfigAdapter(
         holder.nameView.text = resolvedFlag.displayName
 
         holder.protoView.text = if (config.proto.isNotEmpty()) "· " + config.proto else ""
+        bindBrand(holder, config)
         bindPing(holder, config, dark, animate = false)
         bindSelection(holder, position, dark, animate = false)
         bindAccessibility(holder, config, position, dark)
@@ -196,6 +199,52 @@ class ConfigAdapter(
         flagMatrix.setScale(scale, scale)
         flagMatrix.postTranslate(offset, offset)
         flagView.imageMatrix = flagMatrix
+    }
+
+    // Brand/datacenter subtitle under the name (icon + label), cached
+    // per config identity; hidden when the provider is unknown.
+    private fun bindBrand(holder: Holder, config: ServerConfig) {
+        val key = config.name + "\u0000" + config.outbounds.hashCode()
+        val brand = if (brandCache.containsKey(key)) brandCache[key]
+            else BrandResolver.resolve(config.name, config.outbounds)
+                .also { brandCache[key] = it }
+        if (brand == null) {
+            holder.brandRow.visibility = View.GONE
+            holder.groupView.text = ""
+            return
+        }
+        holder.brandRow.visibility = View.VISIBLE
+        holder.groupView.text = brand.label
+        val iconRes = brandIconRes(brand)
+        if (holder.brandIcon.tag != iconRes) {
+            holder.brandIcon.tag = iconRes
+            holder.brandIcon.setImageResource(iconRes)
+        }
+    }
+
+    private fun brandIconRes(brand: BrandResolver.Brand): Int = when (brand.iconSlug) {
+        "cloudflare" -> R.drawable.ic_brand_cloudflare
+        "hetzner" -> R.drawable.ic_brand_hetzner
+        "ovh" -> R.drawable.ic_brand_ovh
+        "digitalocean" -> R.drawable.ic_brand_digitalocean
+        "googlecloud" -> R.drawable.ic_brand_googlecloud
+        "vultr" -> R.drawable.ic_brand_vultr
+        "akamai" -> R.drawable.ic_brand_akamai
+        "contabo" -> R.drawable.ic_brand_contabo
+        "scaleway" -> R.drawable.ic_brand_scaleway
+        "upcloud" -> R.drawable.ic_brand_upcloud
+        "alibabacloud" -> R.drawable.ic_brand_alibabacloud
+        "hostinger" -> R.drawable.ic_brand_hostinger
+        "gcore" -> R.drawable.ic_brand_gcore
+        "fastly" -> R.drawable.ic_brand_fastly
+        "netcup" -> R.drawable.ic_brand_netcup
+        "ionos" -> R.drawable.ic_brand_ionos
+        "godaddy" -> R.drawable.ic_brand_godaddy
+        "namecheap" -> R.drawable.ic_brand_namecheap
+        "flydotio" -> R.drawable.ic_brand_flydotio
+        "vercel" -> R.drawable.ic_brand_vercel
+        "datacamp" -> R.drawable.ic_brand_datacamp
+        else -> R.drawable.ic_servers // generic Lucide server icon
     }
 
     private fun bindPing(holder: Holder, config: ServerConfig, dark: Boolean, animate: Boolean) {
@@ -278,6 +327,7 @@ class ConfigAdapter(
         }
         holder.bodyLayout.contentDescription = buildString {
             append(holder.nameView.text)
+            if (holder.groupView.text.isNotEmpty()) append(", ").append(holder.groupView.text)
             if (config.proto.isNotEmpty()) append(", ").append(config.proto)
             append(", ").append(ping)
             if (selected) append(", selected")
@@ -290,6 +340,7 @@ class ConfigAdapter(
         }
         holder.protoView.setTextColor(secondary)
         holder.groupView.setTextColor(secondary)
+        holder.brandIcon.imageTintList = ColorStateList.valueOf(secondary)
     }
 
     private fun bindClickable(holder: Holder) {
@@ -334,6 +385,7 @@ class ConfigAdapter(
     companion object {
         private val flagCache =
             android.util.LruCache<String, FlagResolver.Result>(256)
+        private val brandCache = HashMap<String, BrandResolver.Brand?>()
         const val PAYLOAD_PING = "payload_ping"
         const val PAYLOAD_SELECTION = "payload_selection"
         const val PAYLOAD_STATE = "payload_state"

@@ -140,4 +140,5 @@ their own licenses (below).
 - [sing-box](https://github.com/SagerNet/sing-box) — proxy platform (GPL-3.0)
 - [xray-core](https://github.com/XTLS/Xray-core) — proxy core (MPL-2.0)
 - [Lucide](https://lucide.dev) — icons (ISC)
+- [Simple Icons](https://simpleicons.org) — datacenter brand icons (CC0); brand names/logos are trademarks of their owners, shown only to identify server providers
 - [MMKV](https://github.com/Tencent/MMKV) — storage (BSD-3-Clause)

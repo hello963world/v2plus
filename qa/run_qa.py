@@ -97,6 +97,7 @@ def stage_unit():
         os.path.join(main, "core/KillSwitchPolicy.kt"),
         os.path.join(main, "core/SelectionRestore.kt"),
         os.path.join(main, "ui/SubscriptionParsing.kt"),
+        os.path.join(main, "ui/BrandResolver.kt"),
         os.path.join(main, "core/PerAppPolicy.kt"),
         os.path.join(main, "bg/QSTilePolicy.kt"),
         os.path.join(main, "core/PingGate.kt"),
@@ -114,6 +115,7 @@ def stage_unit():
         os.path.join(main, "types/WarpConfig.kt"),
         os.path.join(main, "types/InstalledApp.kt"),
         os.path.join(test, "ui/FlagResolverTest.kt"),
+        os.path.join(test, "ui/BrandResolverTest.kt"),
         os.path.join(test, "ui/FlagResolverQaTest.kt"),
         os.path.join(test, "ui/AppUpdateLogicTest.kt"),
         os.path.join(test, "ui/AppUpdateLogicQaTest.kt"),
@@ -160,6 +162,7 @@ def stage_unit():
                              ([lv] if lv else []))
     classes = [
         "com.hamkar.v2plus.ui.FlagResolverTest",
+        "com.hamkar.v2plus.ui.BrandResolverTest",
         "com.hamkar.v2plus.ui.FlagResolverQaTest",
         "com.hamkar.v2plus.ui.AppUpdateLogicTest",
         "com.hamkar.v2plus.ui.AppUpdateLogicQaTest",

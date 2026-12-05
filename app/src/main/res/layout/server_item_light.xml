@@ -53,16 +53,34 @@
                 android:maxLines="1"
                 android:singleLine="true"
                 android:ellipsize="end" />
-            <TextView
-                android:id="@+id/config_group"
+            <!-- Brand/datacenter subtitle: small icon + label under
+                 the name; gone when the provider is unknown. -->
+            <LinearLayout
+                android:id="@+id/config_brand_row"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_4"
-                android:text=""
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:textAppearance="@style/TextAppearance.V2PLUS.Caption"
-                android:textColor="?attr/colorOnSurfaceVariant" />
+                android:visibility="gone">
+                <ImageView
+                    android:id="@+id/config_brand_icon"
+                    android:layout_width="@dimen/brand_icon_size"
+                    android:layout_height="@dimen/brand_icon_size"
+                    android:contentDescription="@null"
+                    android:importantForAccessibility="no" />
+                <TextView
+                    android:id="@+id/config_group"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/space_4"
+                    android:text=""
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:textAppearance="@style/TextAppearance.V2PLUS.Caption"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
         </LinearLayout>
         <LinearLayout
             android:orientation="vertical"
