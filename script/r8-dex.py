@@ -93,6 +93,20 @@ def main():
     parts = [open(os.path.join(repo, "app/proguard-rules.pro")).read()]
     for p in sorted(glob.glob(os.path.join(work, "aar/*/proguard.txt"))):
         parts.append(open(p, errors="replace").read())
+    # AGP also merges consumer rules bundled in plain jars under
+    # META-INF/proguard/*.pro (e.g. kotlinx-coroutines, whose rules keep
+    # the ServiceLoader MainDispatcherFactory). Standalone R8 does not
+    # read them from program jars, which renamed those classes in
+    # v1.2.5; extract and merge them explicitly.
+    import zipfile
+    for jar in jars:
+        try:
+            with zipfile.ZipFile(jar) as z:
+                for name in sorted(z.namelist()):
+                    if name.startswith("META-INF/proguard/") and name.endswith(".pro"):
+                        parts.append(z.read(name).decode("utf-8", "replace"))
+        except (OSError, zipfile.BadZipFile):
+            pass
     os.makedirs(args.output, exist_ok=True)
     pg_conf = os.path.join(args.output, "r8.pro")
     with open(pg_conf, "w") as f:
