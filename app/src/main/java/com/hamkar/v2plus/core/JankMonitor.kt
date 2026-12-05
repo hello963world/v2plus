@@ -48,6 +48,10 @@ object JankMonitor {
 
     fun start() {
         if (running) return
+        // Under Robolectric's paused looper a perpetual frame callback
+        // never lets the main looper go idle (ActivityController.visible
+        // spins forever); frame timing is meaningless there anyway.
+        if (android.os.Build.FINGERPRINT?.contains("robolectric") == true) return
         running = true
         lastFrameNs = 0L
         frames = 0
