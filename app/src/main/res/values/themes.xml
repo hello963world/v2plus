@@ -3,7 +3,8 @@
     <!-- V2PLUS design system: Material3 schemes derived from the
          ExpressVPN reference palette: light cream #F8F8EE / white cards /
          hero bands #D7E021-#3FAE1E / Mint accent #0F866C,
-         dark deep green-charcoal #0D1712/#16241C with green accent.
+         dark deep green-charcoal #0B1512/#16211C with brightened
+         Mint accent #2FBF9B (spec §1.4 dark table).
          Activities pick Light/Dark at runtime from the
          stored dark-mode setting; Theme.V2PLUS (light) is the
          manifest baseline from process start. -->
@@ -91,10 +92,15 @@
         <item name="logErrorColor">@color/log_error_light</item>
     </style>
 
+    <!-- Dark = ExpressVPN "Twilight" adaptation, exact values from
+         docs/design-expressvpn.md §1.4: background #0B1512, card
+         surface #16211C, variant #1E2B24, text #F2F5EF / #9DB0A3 /
+         hint #6E8174, divider #24332B, brightened Mint accent
+         #2FBF9B, selected tint #1E3A2A. -->
     <style name="Theme.V2PLUS.Dark" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">#2FBF9B</item>
         <item name="colorOnPrimary">#10240A</item>
-        <item name="colorPrimaryContainer">#24401C</item>
+        <item name="colorPrimaryContainer">#1E3A2A</item>
         <item name="colorOnPrimaryContainer">#D8F3C8</item>
         <item name="colorSecondary">#8CC902</item>
         <item name="colorOnSecondary">#16260A</item>
@@ -108,21 +114,21 @@
         <item name="colorOnError">#2A0E0B</item>
         <item name="colorErrorContainer">#5C1A1A</item>
         <item name="colorOnErrorContainer">#FFDAD6</item>
-        <item name="colorSurface">#16241C</item>
-        <item name="colorOnSurface">#F2F7F0</item>
-        <item name="colorSurfaceVariant">#1E3026</item>
-        <item name="colorOnSurfaceVariant">#A8BBA9</item>
+        <item name="colorSurface">#16211C</item>
+        <item name="colorOnSurface">#F2F5EF</item>
+        <item name="colorSurfaceVariant">#1E2B24</item>
+        <item name="colorOnSurfaceVariant">#9DB0A3</item>
         <item name="colorOutline">#5C7263</item>
-        <item name="colorOutlineVariant">#24382C</item>
-        <item name="colorSurfaceContainerLowest">#08110C</item>
-        <item name="colorSurfaceContainerLow">#111E16</item>
-        <item name="colorSurfaceContainer">#16241C</item>
-        <item name="colorSurfaceContainerHigh">#1E3026</item>
-        <item name="colorSurfaceContainerHighest">#273D30</item>
-        <item name="drawerBackground">#111E16</item>
-        <item name="bottomBarBackground">#16241C</item>
+        <item name="colorOutlineVariant">#24332B</item>
+        <item name="colorSurfaceContainerLowest">#060E0A</item>
+        <item name="colorSurfaceContainerLow">#101B15</item>
+        <item name="colorSurfaceContainer">#16211C</item>
+        <item name="colorSurfaceContainerHigh">#1E2B24</item>
+        <item name="colorSurfaceContainerHighest">#26382E</item>
+        <item name="drawerBackground">#101B15</item>
+        <item name="bottomBarBackground">#16211C</item>
         <item name="headerGradientStart">#1E6B2E</item>
-        <item name="headerGradientEnd">#54B50E</item>
+        <item name="headerGradientEnd">#2E8F1B</item>
         <item name="heroArcOuter">#1E6B2E</item>
         <item name="heroArcMid">#2E8F1B</item>
         <item name="heroArcInner">#5FAE00</item>
@@ -131,12 +137,12 @@
         <item name="heroArcOffMid">#6E777D</item>
         <item name="heroArcOffInner">#868F94</item>
         <item name="heroArcOffCore">#A3ACB1</item>
-        <item name="drawerGradientStart">#111E16</item>
-        <item name="drawerGradientEnd">#1E3026</item>
-        <item name="bottomGradientStart">#1E3026</item>
-        <item name="bottomGradientEnd">#111E16</item>
-        <item name="android:colorBackground">#0D1712</item>
-        <item name="android:windowBackground">#0D1712</item>
+        <item name="drawerGradientStart">#101B15</item>
+        <item name="drawerGradientEnd">#1E2B24</item>
+        <item name="bottomGradientStart">#1E2B24</item>
+        <item name="bottomGradientEnd">#101B15</item>
+        <item name="android:colorBackground">#0B1512</item>
+        <item name="android:windowBackground">#0B1512</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
@@ -148,12 +154,12 @@
         <item name="actionOverflowButtonStyle">@style/Widget.V2PLUS.Overflow</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
         <item name="alertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
-        <!-- Express pressed/ripple: pale green ~8% on dark surfaces. -->
-        <item name="colorControlHighlight">#14F2F7F0</item>
-        <item name="android:colorControlHighlight">#14F2F7F0</item>
+        <!-- Express pressed/ripple: white 8% on dark surfaces (§1.4). -->
+        <item name="colorControlHighlight">#14F2F5EF</item>
+        <item name="android:colorControlHighlight">#14F2F5EF</item>
         <item name="android:textColorPrimary">@color/text_color_primary</item>
         <item name="android:textColorSecondary">@color/text_color_secondary</item>
-        <item name="android:textColorHint">#7E9384</item>
+        <item name="android:textColorHint">#6E8174</item>
         <item name="materialButtonStyle">@style/Widget.V2PLUS.Button</item>
         <item name="materialCardViewStyle">@style/Widget.V2PLUS.Card</item>
         <item name="chipStyle">@style/Widget.V2PLUS.Chip</item>

@@ -8,13 +8,13 @@
 <resources>
     <color name="brand_primary">#ff0f866c</color>
     <color name="brand_teal">#ff54b50e</color>
-    <color name="ConfBgDark">#ff16241c</color>
+    <color name="ConfBgDark">#ff16211c</color>
     <color name="ConfBgLight">#ffffffff</color>
-    <color name="selectedConfBgDark">#ff24401c</color>
+    <color name="selectedConfBgDark">#ff1e3a2a</color>
     <color name="selectedConfBgLight">#ffe4f2e4</color>
     <color name="selectedConfStroke">#ff0f866c</color>
     <color name="cardStrokeLight">#ffe7e7da</color>
-    <color name="cardStrokeDark">#ff24382c</color>
+    <color name="cardStrokeDark">#ff24332b</color>
     <color name="connected_color_dark">#ff2fbf9b</color>
     <color name="connected_color_light">#ff0f866c</color>
     <!-- Dark-theme disconnected must stay visible on dark surfaces:
@@ -103,10 +103,10 @@
     <color name="ping_bad_dark">#ffff6b6b</color>
     <color name="ping_bad_selected_dark">#ffffd0d0</color>
     <color name="ping_neutral_light">#ff6b7a70</color>
-    <color name="ping_neutral_dark">#ffa8bba9</color>
+    <color name="ping_neutral_dark">#ff9db0a3</color>
     <color name="ping_neutral_selected_dark">#ffd8f3c8</color>
     <color name="row_secondary_light">#ff6b7a70</color>
-    <color name="row_secondary_dark">#ffa8bba9</color>
+    <color name="row_secondary_dark">#ff9db0a3</color>
     <color name="row_secondary_selected_light">#ff485c4f</color>
     <color name="row_secondary_selected_dark">#ffd8f3c8</color>
     <color name="connect_off_start_light">#ff7e9384</color>
