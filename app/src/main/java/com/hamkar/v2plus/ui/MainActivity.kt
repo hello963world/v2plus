@@ -222,7 +222,9 @@ class MainActivity : AppCompatActivity(),
             AppState.layoutTest?.animateIn(delayMs = 40)
         }
         AppState.layoutTest?.setOnClickListener {
-            if (AppState.isConnected) SubscriptionFlows.connectionTest()
+            // Cloudflare speed test through the tunnel; a second
+            // tap while it runs cancels. Inert while disconnected.
+            SpeedTestController.onBarClicked()
         }
         setupHome()
 
@@ -404,7 +406,7 @@ class MainActivity : AppCompatActivity(),
         AppState.isConnecting = false
         AppState.isAutoConnecting = false
         AppState.tvTestState?.let {
-            with(Motion) { it.setTextAnimated("Connected, tap to check connection") }
+            with(Motion) { it.setTextAnimated(getString(R.string.speed_test_idle)) }
         }
         AppState.fabProgressCircle?.beginFinalAnimation()
         AppState.fab?.contentDescription = "Disconnect"
@@ -437,6 +439,9 @@ class MainActivity : AppCompatActivity(),
         AppState.isConnected = false
         AppState.isConnecting = false
         AppState.isAutoConnecting = false
+        // A running speed test measures this tunnel; cancel it so
+        // it cannot overwrite the "Not connected" bar text.
+        SpeedTestController.onDisconnected()
         if (!AppState.isKillSwitchBlocking) {
             // Persist the finished session into the weekly
             // Time Protected buckets (D8) before the timer resets.

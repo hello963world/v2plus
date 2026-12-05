@@ -8,6 +8,13 @@
     <string name="connection_test_error">Couldn\'t detect an internet connection</string>
     <string name="connection_test_pending">Not connected</string>
     <string name="connection_test_testing">Testing…</string>
+    <!-- Cloudflare speed test (home test bar) -->
+    <string name="speed_test_idle">Test speed</string>
+    <string name="speed_test_latency">Measuring latency…</string>
+    <string name="speed_test_download">Download</string>
+    <string name="speed_test_upload">Upload</string>
+    <string name="speed_test_tap_stop">tap to stop</string>
+    <string name="speed_test_failed">Speed test failed · tap to retry</string>
     <string name="exit">Exit</string>
     <string name="expire">Expires: —</string>
     <string name="login">Log in</string>
