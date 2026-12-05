@@ -71,7 +71,9 @@
         <item name="android:colorControlHighlight">#1412211A</item>
         <item name="android:textColorPrimary">@color/text_color_primary</item>
         <item name="android:textColorSecondary">@color/text_color_secondary</item>
-        <item name="android:textColorHint">#8A968E</item>
+        <!-- Hint on cream: #67766C is 4.31:1 (e520429 audit); the old
+             #8A968E was 2.76:1. Matches ev_theme_text_hint_light. -->
+        <item name="android:textColorHint">#67766C</item>
         <item name="materialButtonStyle">@style/Widget.V2PLUS.Button</item>
         <item name="bottomNavigationStyle">@style/Widget.V2PLUS.BottomNav</item>
         <item name="materialCardViewStyle">@style/Widget.V2PLUS.Card</item>
@@ -225,7 +227,7 @@
         <item name="cornerSize">@dimen/corner_dialog</item>
     </style>
 
-    <!-- Express bottom sheet: top corners only, surface background. -->
+    <!-- Express bottom sheet: top corners only, white surface. -->
     <style name="ThemeOverlay.V2PLUS.BottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
         <item name="bottomSheetStyle">@style/Widget.V2PLUS.BottomSheet</item>
     </style>

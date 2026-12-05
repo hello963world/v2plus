@@ -889,6 +889,12 @@ class MainActivity : AppCompatActivity(),
     private fun showPanel(locations: Boolean) {
         homePanel?.visibility = if (locations) View.GONE else View.VISIBLE
         locationsPanel?.visibility = if (locations) View.VISIBLE else View.GONE
+        // ExpressVPN home has no app bar (spec D20): the hero sits
+        // directly under the status bar. The toolbar — drawer toggle
+        // and subscription/ping actions — returns on Locations, and
+        // the drawer stays reachable from Home by edge swipe.
+        findViewById<View>(R.id.main_appbar)?.visibility =
+            if (locations) View.VISIBLE else View.GONE
         val target = if (locations) R.id.bottom_locations else R.id.bottom_vpn
         if (bottomNav?.selectedItemId != target) {
             panelSwitching = true

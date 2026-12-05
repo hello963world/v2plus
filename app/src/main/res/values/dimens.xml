@@ -180,7 +180,7 @@
     <dimen name="home_power_icon_size">36dp</dimen>
     <dimen name="home_power_overlap">-60dp</dimen>
     <dimen name="home_flag_size">40dp</dimen>
-    <dimen name="home_card_min_height">64dp</dimen>
+    <dimen name="home_card_min_height">56dp</dimen>
     <dimen name="home_info_min_height">84dp</dimen>
     <dimen name="home_card_radius">14dp</dimen>
     <dimen name="home_status_icon_size">16dp</dimen>
