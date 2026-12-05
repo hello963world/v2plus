@@ -50,7 +50,11 @@ class LogActivity : AppCompatActivity() {
                     layoutManager.findLastVisibleItemPosition() >= adapter.itemCount - 3
                 adapter.add(entry)
                 if (nearBottom && adapter.itemCount > 0) {
-                    list.scrollToPosition(adapter.itemCount - 1)
+                    if (Motion.animationsEnabled(this@LogActivity)) {
+                        list.smoothScrollToPosition(adapter.itemCount - 1)
+                    } else {
+                        list.scrollToPosition(adapter.itemCount - 1)
+                    }
                 }
             }
         }
@@ -64,6 +68,7 @@ class LogActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_logs)
         applyEdgeToEdge()
+        with(Motion) { applyWindowMotion() }
 
         val toolbar = findViewById<androidx.appcompat.widget.Toolbar>(R.id.logs_toolbar)
         setSupportActionBar(toolbar)
@@ -72,6 +77,7 @@ class LogActivity : AppCompatActivity() {
         list = findViewById(R.id.log_list)
         adapter = LogAdapter(AppState.isDarkMode)
         list.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
+        with(Motion) { list.configureSmoothMotion() }
         list.adapter = adapter
         refresh()
 

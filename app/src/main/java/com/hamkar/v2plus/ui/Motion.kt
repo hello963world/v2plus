@@ -1,0 +1,291 @@
+package com.hamkar.v2plus.ui
+
+import android.animation.ArgbEvaluator
+import android.animation.ValueAnimator
+import android.app.Activity
+import android.app.ActivityOptions
+import android.content.Context
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.provider.Settings
+import android.util.TypedValue
+import android.view.View
+import android.view.animation.PathInterpolator
+import android.widget.EdgeEffect
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.DefaultItemAnimator
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.hamkar.v2plus.R
+
+/**
+ * Shared motion system for the app.
+ *
+ * Design goals:
+ *  - transform/alpha only (cheap at 120 Hz, no layout thrash),
+ *  - short Material-style durations with an emphasized decelerate curve,
+ *  - every duration honours the system animator-duration scale, so a
+ *    user who turned animations off (scale 0) gets instant state changes,
+ *  - animators are always cancelled before a view/activity goes away.
+ */
+object Motion {
+
+    /** Material "emphasized decelerate" approximation. */
+    val emphasizedDecelerate = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
+
+    /** Material "standard" curve for small state changes. */
+    val standard = PathInterpolator(0.2f, 0f, 0f, 1f)
+
+    fun animatorScale(context: Context): Float = try {
+        Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f,
+        )
+    } catch (e: Exception) {
+        1f
+    }
+
+    fun animationsEnabled(context: Context): Boolean = animatorScale(context) > 0f
+
+    /** Base duration scaled by the system animator-duration setting. */
+    fun duration(context: Context, baseMs: Long): Long {
+        val scale = animatorScale(context)
+        return if (scale <= 0f) 0L else (baseMs * scale).toLong().coerceAtLeast(1L)
+    }
+
+    /**
+     * Smooth-scroll treatment shared by the server, per-app and log lists:
+     * tuned item animator, larger view cache + prefetch so flings do not
+     * bind on the critical path, and a theme-coloured overscroll glow.
+     *
+     * Callers must give the RecyclerView a bounded height (match_parent /
+     * weighted), never wrap_content inside a scroll container, or view
+     * recycling is disabled and every row is inflated up front.
+     */
+    fun RecyclerView.configureSmoothMotion() {
+        val ctx = context
+        itemAnimator = DefaultItemAnimator().apply {
+            addDuration = duration(ctx, 220)
+            removeDuration = duration(ctx, 160)
+            moveDuration = duration(ctx, 240)
+            changeDuration = duration(ctx, 180)
+            // Ping/selection changes crossfade instead of snapping.
+            supportsChangeAnimations = true
+        }
+        setItemViewCacheSize(12)
+        recycledViewPool.setMaxRecycledViews(0, 24)
+        (layoutManager as? LinearLayoutManager)?.initialPrefetchItemCount = 6
+        isNestedScrollingEnabled = true
+        overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+
+        val edgeColor = resolveThemeColor(ctx, com.google.android.material.R.attr.colorPrimary)
+        edgeEffectFactory = object : RecyclerView.EdgeEffectFactory() {
+            override fun createEdgeEffect(view: RecyclerView, direction: Int): EdgeEffect {
+                return EdgeEffect(view.context).apply {
+                    if (edgeColor != Color.TRANSPARENT) color = edgeColor
+                }
+            }
+        }
+    }
+
+    private fun resolveThemeColor(context: Context, attr: Int): Int {
+        val value = TypedValue()
+        return if (context.theme.resolveAttribute(attr, value, true)) {
+            if (value.resourceId != 0) {
+                ContextCompat.getColor(context, value.resourceId)
+            } else {
+                value.data
+            }
+        } else {
+            Color.TRANSPARENT
+        }
+    }
+
+    /** Fade + gentle rise, used for the toolbar / test bar on launch. */
+    fun View.animateIn(delayMs: Long = 0L, riseDp: Float = 12f) {
+        val total = duration(context, 320)
+        if (total == 0L) {
+            alpha = 1f
+            translationY = 0f
+            return
+        }
+        animate().cancel()
+        alpha = 0f
+        translationY = riseDp * resources.displayMetrics.density
+        animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setStartDelay(delayMs)
+            .setDuration(total)
+            .setInterpolator(emphasizedDecelerate)
+            .start()
+    }
+
+    /** Crossfade a label when its text actually changes. */
+    fun TextView.setTextAnimated(newText: CharSequence) {
+        if (text?.toString() == newText.toString()) return
+        val total = duration(context, 160)
+        if (total == 0L || !isShown) {
+            text = newText
+            alpha = 1f
+            return
+        }
+        animate().cancel()
+        animate()
+            .alpha(0f)
+            .setDuration(total / 2)
+            .setInterpolator(standard)
+            .withEndAction {
+                text = newText
+                animate()
+                    .alpha(1f)
+                    .setDuration(total / 2)
+                    .setInterpolator(standard)
+                    .start()
+            }
+            .start()
+    }
+
+    /** Fade/slide a view in or out without leaving it half-transparent. */
+    fun View.setVisibleAnimated(visible: Boolean) {
+        val total = duration(context, 220)
+        animate().cancel()
+        if (total == 0L) {
+            visibility = if (visible) View.VISIBLE else View.GONE
+            alpha = 1f
+            translationY = 0f
+            return
+        }
+        if (visible) {
+            if (visibility != View.VISIBLE) {
+                alpha = 0f
+                translationY = 8f * resources.displayMetrics.density
+                visibility = View.VISIBLE
+            }
+            animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(total)
+                .setInterpolator(emphasizedDecelerate)
+                .start()
+        } else if (visibility == View.VISIBLE) {
+            animate()
+                .alpha(0f)
+                .translationY(8f * resources.displayMetrics.density)
+                .setDuration(total)
+                .setInterpolator(standard)
+                .withEndAction {
+                    visibility = View.GONE
+                    alpha = 1f
+                    translationY = 0f
+                }
+                .start()
+        }
+    }
+
+    /** Small press/selection pulse on a list row (transform only). */
+    fun View.pulse() {
+        val total = duration(context, 180)
+        if (total == 0L) return
+        animate().cancel()
+        scaleX = 0.985f
+        scaleY = 0.985f
+        animate()
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(total)
+            .setInterpolator(emphasizedDecelerate)
+            .start()
+    }
+
+    private val fabTintAnimatorKey = R.id.motion_fab_tint_animator
+
+    /**
+     * FAB connect-state morph: background tint crossfades between the
+     * connected/disconnected colours while Material's own show/hide
+     * scale animation runs. Any in-flight tint animator is cancelled.
+     */
+    fun FloatingActionButton.animateState(tint: ColorStateList, show: Boolean) {
+        (getTag(fabTintAnimatorKey) as? ValueAnimator)?.cancel()
+        val total = duration(context, 260)
+        val from = backgroundTintList?.defaultColor ?: Color.TRANSPARENT
+        val to = tint.defaultColor
+        if (total == 0L || from == to) {
+            backgroundTintList = tint
+        } else {
+            val animator = ValueAnimator.ofObject(ArgbEvaluator(), from, to).apply {
+                duration = total
+                interpolator = standard
+                addUpdateListener { backgroundTintList = ColorStateList.valueOf(it.animatedValue as Int) }
+            }
+            setTag(fabTintAnimatorKey, animator)
+            animator.start()
+        }
+        if (show) {
+            if (!isShown) {
+                scaleX = 0.9f
+                scaleY = 0.9f
+                show()
+                animate().scaleX(1f).scaleY(1f)
+                    .setDuration(duration(context, 260))
+                    .setInterpolator(emphasizedDecelerate)
+                    .start()
+            }
+        } else {
+            hide()
+        }
+    }
+
+    fun FloatingActionButton.cancelMotion() {
+        (getTag(fabTintAnimatorKey) as? ValueAnimator)?.cancel()
+        setTag(fabTintAnimatorKey, null)
+        animate().cancel()
+    }
+
+    /** Shared-axis style activity transition (fade + slight X shift). */
+    fun Activity.startActivitySmooth(intent: Intent) {
+        if (!animationsEnabled(this)) {
+            startActivity(intent)
+            return
+        }
+        val options = ActivityOptions.makeCustomAnimation(
+            this,
+            R.anim.activity_enter,
+            R.anim.activity_exit,
+        )
+        startActivity(intent, options.toBundle())
+    }
+
+    @Suppress("DEPRECATION")
+    fun Activity.startActivityForResultSmooth(intent: Intent, requestCode: Int) {
+        if (!animationsEnabled(this)) {
+            startActivityForResult(intent, requestCode)
+            return
+        }
+        val options = ActivityOptions.makeCustomAnimation(
+            this,
+            R.anim.activity_enter,
+            R.anim.activity_exit,
+        )
+        startActivityForResult(intent, requestCode, options.toBundle())
+    }
+
+    /** Apply the shared window animation to a secondary activity. */
+    fun Activity.applyWindowMotion() {
+        if (animationsEnabled(this)) {
+            window.setWindowAnimations(R.style.Animation_V2PLUS_Window)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    fun Activity.finishSmooth() {
+        finish()
+        if (animationsEnabled(this)) {
+            overridePendingTransition(R.anim.activity_pop_enter, R.anim.activity_pop_exit)
+        }
+    }
+}

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tag key for the FAB tint animator (see ui/Motion.kt). -->
+    <item type="id" name="motion_fab_tint_animator" />
+
+    <!-- Shared-axis style window motion for secondary activities. -->
+    <style name="Animation.V2PLUS.Window" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/activity_enter</item>
+        <item name="android:activityOpenExitAnimation">@anim/activity_exit</item>
+        <item name="android:activityCloseEnterAnimation">@anim/activity_pop_enter</item>
+        <item name="android:activityCloseExitAnimation">@anim/activity_pop_exit</item>
+    </style>
+
+    <!-- Dialog motion: fade + gentle scale, no window jump. -->
+    <style name="Animation.V2PLUS.Dialog" parent="@android:style/Animation.Dialog">
+        <item name="android:windowEnterAnimation">@anim/dialog_enter</item>
+        <item name="android:windowExitAnimation">@anim/dialog_exit</item>
+    </style>
+
+    <style name="ThemeOverlay.V2PLUS.DialogMotion" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="android:windowAnimationStyle">@style/Animation.V2PLUS.Dialog</item>
+    </style>
+</resources>

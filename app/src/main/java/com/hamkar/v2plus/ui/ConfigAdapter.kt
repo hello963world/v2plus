@@ -10,6 +10,7 @@ import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.hamkar.v2plus.R
 import com.hamkar.v2plus.core.AppState
@@ -22,10 +23,68 @@ import com.hamkar.v2plus.types.ServerConfig
  * connection is up or being established).
  */
 class ConfigAdapter(
-    private val configs: List<ServerConfig>,
+    initialConfigs: List<ServerConfig>,
     var clickable: Boolean,
     private val context: Context,
 ) : RecyclerView.Adapter<ConfigAdapter.Holder>() {
+
+    private var configs: List<ServerConfig> = initialConfigs
+    private var stableIds: List<Long> = computeStableIds(initialConfigs)
+
+    init {
+        // Stable ids let the item animator track rows across a
+        // subscription update instead of rebinding the whole list.
+        setHasStableIds(true)
+    }
+
+    /**
+     * Replace the list with DiffUtil so added/removed/changed servers
+     * animate in place (and scroll position is kept) instead of a
+     * full notifyDataSetChanged() flash. Identity is name+outbounds;
+     * ping/proto changes are content changes on the same row.
+     */
+    fun updateConfigs(newConfigs: List<ServerConfig>, newClickable: Boolean) {
+        val oldConfigs = configs
+        val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize(): Int = oldConfigs.size
+            override fun getNewListSize(): Int = newConfigs.size
+            override fun areItemsTheSame(oldPos: Int, newPos: Int): Boolean =
+                oldConfigs[oldPos].name == newConfigs[newPos].name &&
+                    oldConfigs[oldPos].outbounds == newConfigs[newPos].outbounds
+
+            override fun areContentsTheSame(oldPos: Int, newPos: Int): Boolean {
+                val old = oldConfigs[oldPos]
+                val new = newConfigs[newPos]
+                return old.pingVal == new.pingVal && old.proto == new.proto
+            }
+
+            override fun getChangePayload(oldPos: Int, newPos: Int): Any = PAYLOAD_PING
+        })
+        val clickableChanged = clickable != newClickable
+        configs = newConfigs
+        stableIds = computeStableIds(newConfigs)
+        clickable = newClickable
+        diff.dispatchUpdatesTo(this)
+        if (clickableChanged && configs.isNotEmpty()) {
+            notifyItemRangeChanged(0, configs.size, PAYLOAD_STATE)
+        }
+    }
+
+    override fun getItemId(position: Int): Long =
+        stableIds.getOrElse(position) { RecyclerView.NO_ID }
+
+    private fun computeStableIds(list: List<ServerConfig>): List<Long> {
+        // Exact duplicate configs would collide; fold an occurrence
+        // counter into the hash so every row keeps a unique id.
+        val seen = HashMap<Long, Int>()
+        return list.map { config ->
+            var hash = config.name.hashCode().toLong()
+            hash = hash * 31 + config.outbounds.hashCode()
+            val occurrence = seen.getOrDefault(hash, 0)
+            seen[hash] = occurrence + 1
+            hash * 31 + occurrence
+        }
+    }
 
     class Holder(view: View) : RecyclerView.ViewHolder(view) {
         val bodyLayout: LinearLayout = view.findViewById(R.id.config_body)
@@ -59,26 +118,55 @@ class ConfigAdapter(
         holder.nameView.text = resolvedFlag.displayName
 
         holder.protoView.text = if (config.proto.isNotEmpty()) "🔐 " + config.proto else ""
+        bindPing(holder, config, dark, animate = false)
+        bindSelection(holder, position, dark, animate = false)
+        bindClickable(holder)
+    }
 
+    override fun onBindViewHolder(holder: Holder, position: Int, payloads: MutableList<Any>) {
+        if (payloads.isEmpty()) {
+            onBindViewHolder(holder, position)
+            return
+        }
+        val config = configs[position]
+        val dark = AppState.isDarkMode
+        if (PAYLOAD_PING in payloads) {
+            holder.protoView.text = if (config.proto.isNotEmpty()) "🔐 " + config.proto else ""
+            bindPing(holder, config, dark, animate = true)
+        }
+        if (PAYLOAD_SELECTION in payloads || PAYLOAD_STATE in payloads) {
+            bindSelection(holder, position, dark, animate = PAYLOAD_SELECTION in payloads)
+            bindClickable(holder)
+        }
+    }
+
+    private fun bindPing(holder: Holder, config: ServerConfig, dark: Boolean, animate: Boolean) {
         // Three distinct states: measured (>0), not measured yet (0 —
         // e.g. a config that just arrived via subscription update), and
         // probe failed (<0). The original rendered 0 and -1 identically
         // as "ping: -1ms", so every freshly updated list looked broken.
-        when {
-            config.pingVal > 0 -> {
-                holder.pingView.setTextColor(if (dark) Color.rgb(0, 255, 0) else Color.rgb(0, 170, 0))
-                holder.pingView.text = "ping: ${config.pingVal}ms"
-            }
-            config.pingVal < 0 -> {
-                holder.pingView.setTextColor(if (dark) Color.rgb(255, 0, 0) else Color.rgb(170, 0, 0))
-                holder.pingView.text = "ping: failed"
-            }
-            else -> {
-                holder.pingView.setTextColor(if (dark) Color.rgb(160, 160, 160) else Color.rgb(120, 120, 120))
-                holder.pingView.text = "ping: —"
-            }
+        val (color, text) = when {
+            config.pingVal > 0 ->
+                (if (dark) Color.rgb(0, 255, 0) else Color.rgb(0, 170, 0)) to
+                    "ping: ${config.pingVal}ms"
+            config.pingVal < 0 ->
+                (if (dark) Color.rgb(255, 0, 0) else Color.rgb(170, 0, 0)) to
+                    "ping: failed"
+            else ->
+                (if (dark) Color.rgb(160, 160, 160) else Color.rgb(120, 120, 120)) to
+                    "ping: —"
         }
+        holder.pingView.setTextColor(color)
+        if (animate) {
+            with(Motion) { holder.pingView.setTextAnimated(text) }
+        } else {
+            holder.pingView.animate().cancel()
+            holder.pingView.alpha = 1f
+            holder.pingView.text = text
+        }
+    }
 
+    private fun bindSelection(holder: Holder, position: Int, dark: Boolean, animate: Boolean) {
         val card = holder.bodyLayout.parent as? RelativeLayout
         if (position == AppState.selectedPos) {
             card?.setBackgroundColor(
@@ -86,25 +174,68 @@ class ConfigAdapter(
                     context, if (dark) R.color.selectedConfBgDark else R.color.selectedConfBgLight
                 )
             )
-            holder.radioStripe.setBackgroundColor(ContextCompat.getColor(context, R.color.selectedConfRadio))
+            holder.radioStripe.setBackgroundColor(
+                ContextCompat.getColor(context, R.color.selectedConfRadio)
+            )
         } else {
             card?.setBackgroundColor(
                 ContextCompat.getColor(context, if (dark) R.color.ConfBgDark else R.color.ConfBgLight)
             )
             holder.radioStripe.setBackgroundColor(Color.WHITE)
         }
+        if (animate) {
+            // Transform-only highlight transition; no layout work.
+            holder.radioStripe.scaleY = 0.55f
+            holder.radioStripe.animate().scaleY(1f)
+                .setDuration(Motion.duration(context, 220))
+                .setInterpolator(Motion.emphasizedDecelerate)
+                .start()
+            with(Motion) { holder.itemView.pulse() }
+        } else {
+            holder.radioStripe.animate().cancel()
+            holder.radioStripe.scaleY = 1f
+            holder.itemView.scaleX = 1f
+            holder.itemView.scaleY = 1f
+        }
+    }
 
+    private fun bindClickable(holder: Holder) {
         if (clickable) {
             holder.itemView.alpha = 1.0f
             holder.bodyLayout.setOnClickListener {
-                AppState.selectedConfig = config
+                val position = holder.bindingAdapterPosition
+                if (position == RecyclerView.NO_POSITION) return@setOnClickListener
+                val previous = AppState.selectedPos
+                AppState.selectedConfig = configs[position]
                 AppState.selectedPos = position
                 SettingsStore.selectedPos = position
-                notifyDataSetChanged()
+                if (previous in configs.indices && previous != position) {
+                    notifyItemChanged(previous, PAYLOAD_SELECTION)
+                }
+                notifyItemChanged(position, PAYLOAD_SELECTION)
             }
         } else {
             holder.itemView.alpha = 0.8f
             holder.bodyLayout.setOnClickListener(null)
         }
+    }
+
+    override fun onViewRecycled(holder: Holder) {
+        // A recycled row must never arrive mid-animation.
+        holder.itemView.animate().cancel()
+        holder.itemView.alpha = 1f
+        holder.itemView.scaleX = 1f
+        holder.itemView.scaleY = 1f
+        holder.pingView.animate().cancel()
+        holder.pingView.alpha = 1f
+        holder.radioStripe.animate().cancel()
+        holder.radioStripe.scaleY = 1f
+        super.onViewRecycled(holder)
+    }
+
+    companion object {
+        const val PAYLOAD_PING = "payload_ping"
+        const val PAYLOAD_SELECTION = "payload_selection"
+        const val PAYLOAD_STATE = "payload_state"
     }
 }

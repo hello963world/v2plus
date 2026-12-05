@@ -60,6 +60,11 @@ class FABProgressCircle @JvmOverloads constructor(
         }
     }
 
+    fun setRingColor(color: Int) {
+        ringPaint.color = color
+        invalidate()
+    }
+
     fun attachListener(listener: FABProgressListener?) {
         this.listener = listener
     }

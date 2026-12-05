@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
+import android.view.animation.AnimationUtils
 import android.view.Surface
 import android.view.View
 import android.widget.TextView
@@ -100,6 +101,7 @@ class MainActivity : AppCompatActivity(),
             if (dark) R.id.main_toolbar_dark else R.id.main_toolbar_white
         )
         setSupportActionBar(toolbar)
+        with(Motion) { toolbar.animateIn() }
 
         drawerLayout = findViewById(R.id.drawer_layout)
         drawerLayout.setScrimColor(ContextCompat.getColor(this, android.R.color.transparent))
@@ -136,6 +138,11 @@ class MainActivity : AppCompatActivity(),
 
         recyclerView = findViewById(R.id.server_configs)
         recyclerView.layoutManager = LinearLayoutManager(this)
+        with(Motion) { recyclerView.configureSmoothMotion() }
+        if (Motion.animationsEnabled(this)) {
+            recyclerView.layoutAnimation =
+                AnimationUtils.loadLayoutAnimation(this, R.anim.layout_animation_list)
+        }
         rebuildAdapter()
 
         val fab = findViewById<FloatingActionButton>(R.id.fab)
@@ -145,6 +152,10 @@ class MainActivity : AppCompatActivity(),
         AppState.tvTestState = findViewById(R.id.tv_test_state)
         fab.backgroundTintList = if (AppState.isConnected) connectedTint else disconnectedTint
         fab.setOnClickListener { onFabClicked() }
+        with(Motion) {
+            fab.animateIn(delayMs = 80)
+            AppState.layoutTest?.animateIn(delayMs = 40)
+        }
         AppState.layoutTest?.setOnClickListener {
             if (AppState.isConnected) SubscriptionFlows.connectionTest()
         }
@@ -184,6 +195,11 @@ class MainActivity : AppCompatActivity(),
     }
 
     override fun onDestroy() {
+        if (::recyclerView.isInitialized) recyclerView.itemAnimator?.endAnimations()
+        AppState.fab?.let { with(Motion) { it.cancelMotion() } }
+        AppState.fabProgressCircle?.hideProgress()
+        if (::connProgress.isInitialized) connProgress.animate().cancel()
+        if (::progressOverlay.isInitialized) progressOverlay.animate().cancel()
         if (SubscriptionFlows.host === this) SubscriptionFlows.host = null
         try {
             unregisterReceiver(connectionReceiver)
@@ -239,10 +255,14 @@ class MainActivity : AppCompatActivity(),
         }
         AppState.isConnecting = true
         lockOrientation()
-        AppState.fab?.hide()
-        AppState.tvTestState?.text = "Connecting..."
+        AppState.fab?.let { with(Motion) { it.animateState(disconnectedTint, show = false) } }
+        AppState.fabProgressCircle?.apply {
+            setRingColor(connectedTint.defaultColor)
+            showProgress()
+        }
+        AppState.tvTestState?.let { with(Motion) { it.setTextAnimated("Connecting...") } }
         SubscriptionFlows.toast("Connecting to server...", long = false)
-        connProgress.visibility = View.VISIBLE
+        with(Motion) { connProgress.setVisibleAnimated(true) }
         SubscriptionFlows.connectSelected(fromTile = false)
     }
 
@@ -250,10 +270,12 @@ class MainActivity : AppCompatActivity(),
         AppState.isConnected = true
         AppState.isConnecting = false
         AppState.isAutoConnecting = false
-        AppState.tvTestState?.text = "Connected, tap to check connection"
-        AppState.fab?.backgroundTintList = connectedTint
-        AppState.fab?.show()
-        connProgress.visibility = View.GONE
+        AppState.tvTestState?.let {
+            with(Motion) { it.setTextAnimated("Connected, tap to check connection") }
+        }
+        AppState.fabProgressCircle?.beginFinalAnimation()
+        AppState.fab?.let { with(Motion) { it.animateState(connectedTint, show = true) } }
+        with(Motion) { connProgress.setVisibleAnimated(false) }
         AppState.selectedConfig?.let { toastLong(it.name) }
         setListClickable(false)
     }
@@ -272,10 +294,10 @@ class MainActivity : AppCompatActivity(),
         AppState.isConnected = false
         AppState.isConnecting = false
         AppState.isAutoConnecting = false
-        AppState.tvTestState?.text = "Not connected"
-        AppState.fab?.backgroundTintList = disconnectedTint
-        AppState.fab?.show()
-        connProgress.visibility = View.GONE
+        AppState.tvTestState?.let { with(Motion) { it.setTextAnimated("Not connected") } }
+        AppState.fabProgressCircle?.hideProgress()
+        AppState.fab?.let { with(Motion) { it.animateState(disconnectedTint, show = true) } }
+        with(Motion) { connProgress.setVisibleAnimated(false) }
         setListClickable(true)
     }
 
@@ -318,7 +340,7 @@ class MainActivity : AppCompatActivity(),
             }
             R.id.top_editsub -> {
                 @Suppress("DEPRECATION")
-                startActivityForResult(Intent(this, EditTokenActivity::class.java), REQUEST_EDIT_TOKEN)
+                with(Motion) { startActivityForResultSmooth(Intent(this@MainActivity, EditTokenActivity::class.java), REQUEST_EDIT_TOKEN) }
                 return true
             }
             R.id.top_clipboard -> {
@@ -333,7 +355,7 @@ class MainActivity : AppCompatActivity(),
             }
             R.id.top_qrcode -> {
                 @Suppress("DEPRECATION")
-                startActivityForResult(Intent(this, QrCodeActivity::class.java), REQUEST_EDIT_TOKEN)
+                with(Motion) { startActivityForResultSmooth(Intent(this@MainActivity, QrCodeActivity::class.java), REQUEST_EDIT_TOKEN) }
                 return true
             }
         }
@@ -386,8 +408,15 @@ class MainActivity : AppCompatActivity(),
     // -- SubscriptionFlows.Host ---------------------------------------------------------
 
     override fun rebuildAdapter() {
-        adapter = ConfigAdapter(AppState.configs, listClickable, this)
-        recyclerView.adapter = adapter
+        val existing = adapter
+        if (existing == null) {
+            adapter = ConfigAdapter(AppState.configs, listClickable, this)
+            recyclerView.adapter = adapter
+            recyclerView.scheduleLayoutAnimation()
+        } else {
+            // DiffUtil update: rows animate in place, scroll is kept.
+            existing.updateConfigs(AppState.configs, listClickable)
+        }
     }
 
     override fun notifyConfigChanged(position: Int) {
@@ -395,7 +424,7 @@ class MainActivity : AppCompatActivity(),
         // shorter one; never notify outside the current adapter's range.
         val current = adapter ?: return
         if (position in 0 until current.itemCount) {
-            current.notifyItemChanged(position)
+            current.notifyItemChanged(position, ConfigAdapter.PAYLOAD_PING)
         }
     }
 
@@ -405,7 +434,7 @@ class MainActivity : AppCompatActivity(),
     }
 
     override fun showProgressOverlay(visible: Boolean, autoConnectStyle: Boolean) {
-        progressOverlay.visibility = if (visible) View.VISIBLE else View.GONE
+        with(Motion) { progressOverlay.setVisibleAnimated(visible) }
         if (visible) {
             overlayText.text = if (autoConnectStyle) {
                 "Connecting to best server..."
@@ -440,11 +469,11 @@ class MainActivity : AppCompatActivity(),
 
     override fun showExpiredDialog() {
         if (isFinishing) return
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, R.style.ThemeOverlay_V2PLUS_DialogMotion)
             .setTitle("❗️ Invalid subscription ❗️")
             .setPositiveButton("Edit token") { _, _ ->
                 @Suppress("DEPRECATION")
-                startActivityForResult(Intent(this, EditTokenActivity::class.java), REQUEST_EDIT_TOKEN)
+                with(Motion) { startActivityForResultSmooth(Intent(this@MainActivity, EditTokenActivity::class.java), REQUEST_EDIT_TOKEN) }
             }
             .setNegativeButton("Remove current subscription") { _, _ -> removeSubscription() }
             .show()
@@ -452,7 +481,7 @@ class MainActivity : AppCompatActivity(),
 
     override fun showUpdateFailedDialog() {
         if (isFinishing) return
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, R.style.ThemeOverlay_V2PLUS_DialogMotion)
             .setTitle("❗️ Update failed ❗️")
             .setPositiveButton("Retry") { _, _ ->
                 if (isOnline()) {

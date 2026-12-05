@@ -72,6 +72,7 @@ class PerAppTunnelingActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(if (dark) R.layout.activity_split_dark else R.layout.activity_split_light)
         applyEdgeToEdge()
+        with(Motion) { applyWindowMotion() }
 
         val toolbar = findViewById<androidx.appcompat.widget.Toolbar>(
             if (dark) R.id.bypass_toolbar_dark else R.id.bypass_toolbar_light
@@ -83,6 +84,7 @@ class PerAppTunnelingActivity : AppCompatActivity() {
         loadingView = findViewById(R.id.bypass_loading)
         emptyView = findViewById(R.id.bypass_empty)
         recyclerView.layoutManager = LinearLayoutManager(this)
+        with(Motion) { recyclerView.configureSmoothMotion() }
         adapter = AppListAdapter()
         recyclerView.adapter = adapter
 

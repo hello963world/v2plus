@@ -60,6 +60,7 @@ class QrCodeActivity : AppCompatActivity() {
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         setContentView(if (dark) R.layout.activity_qrcode_dark else R.layout.activity_qrcode_light)
         applyEdgeToEdge()
+        with(Motion) { applyWindowMotion() }
 
         val toolbar = findViewById<androidx.appcompat.widget.Toolbar>(
             if (dark) R.id.qrcode_toolbar_dark else R.id.qrcode_toolbar_light

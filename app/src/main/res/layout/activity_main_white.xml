@@ -10,10 +10,8 @@
         <RelativeLayout android:nextFocusRight="@id/layout_test" android:layout_width="fill_parent" android:layout_height="fill_parent">
             <androidx.coordinatorlayout.widget.CoordinatorLayout android:id="@id/main_content" android:nextFocusRight="@id/layout_test" android:layout_width="fill_parent" android:layout_height="fill_parent">
                 <LinearLayout android:orientation="vertical" android:nextFocusRight="@id/layout_test" android:layout_width="fill_parent" android:layout_height="fill_parent">
-                    <androidx.core.widget.NestedScrollView android:nextFocusRight="@id/layout_test" android:layout_width="fill_parent" android:layout_height="0.0dip" android:layout_weight="1.0">
-                        <androidx.recyclerview.widget.RecyclerView android:id="@id/server_configs" android:nextFocusRight="@id/layout_test" android:layout_width="fill_parent" android:layout_height="wrap_content" />
-                    </androidx.core.widget.NestedScrollView>
-                    <LinearLayout android:gravity="center|start" android:id="@id/layout_test" android:focusable="true" android:nextFocusRight="@id/fab" android:clickable="true" android:layout_width="fill_parent" android:layout_height="@dimen/connection_test_height">
+                        <androidx.recyclerview.widget.RecyclerView android:id="@id/server_configs" android:nextFocusRight="@id/layout_test" android:layout_width="fill_parent" android:layout_height="0.0dip" android:layout_weight="1.0" />
+                                        <LinearLayout android:gravity="center|start" android:id="@id/layout_test" android:focusable="true" android:nextFocusRight="@id/fab" android:clickable="true" android:layout_width="fill_parent" android:layout_height="@dimen/connection_test_height">
                         <TextView android:id="@id/tv_test_state" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/connection_test_pending" android:maxLines="2" android:minLines="1" android:paddingStart="16.0dip" />
                     </LinearLayout>
                 </LinearLayout>
