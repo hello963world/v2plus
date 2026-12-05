@@ -131,9 +131,9 @@ xray-core v26.11.9; see [core/README.md](core/README.md).
 
 ## License
 
-No license file is present in this repository yet — all rights reserved
-by the owner until one is added. Third-party components keep their own
-licenses (below).
+V2PLUS is free software licensed under the
+[GNU General Public License v3.0](LICENSE). Third-party components keep
+their own licenses (below).
 
 ## Credits
 
