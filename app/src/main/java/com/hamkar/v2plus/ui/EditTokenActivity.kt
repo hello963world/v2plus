@@ -1,6 +1,7 @@
 package com.hamkar.v2plus.ui
 
 import android.app.Activity
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
@@ -8,19 +9,28 @@ import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
 import android.widget.EditText
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.button.MaterialButton
 import com.hamkar.v2plus.R
 import com.hamkar.v2plus.core.AppState
 import com.hamkar.v2plus.core.CoreBridge
 import com.hamkar.v2plus.core.TokenParser
 import com.hamkar.v2plus.data.SettingsStore
+import com.hamkar.v2plus.ui.Motion.animateIn
+import com.hamkar.v2plus.ui.Motion.errorShake
+import com.hamkar.v2plus.ui.Motion.successPop
 
 /** Token editor: validates the entered token on a worker thread, then saves it. */
 class EditTokenActivity : AppCompatActivity() {
 
     private lateinit var tokenEdit: EditText
+    private lateinit var card: View
+    private lateinit var status: TextView
+    private lateinit var saveButton: MaterialButton
 
     /** Guards against double-tapping Save (parallel validations). */
     @Volatile
@@ -44,6 +54,9 @@ class EditTokenActivity : AppCompatActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
         tokenEdit = findViewById(R.id.subedit_token)
+        card = findViewById(R.id.subedit_card)
+        status = findViewById(R.id.subedit_status)
+        saveButton = findViewById(R.id.subedit_save)
         tokenEdit.setText(AppState.subToken.trim())
         tokenEdit.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
@@ -53,6 +66,55 @@ class EditTokenActivity : AppCompatActivity() {
                 false
             }
         }
+        findViewById<MaterialButton>(R.id.subedit_paste).setOnClickListener {
+            pasteFromClipboard()
+        }
+        saveButton.setOnClickListener { saveToken() }
+        card.animateIn()
+    }
+
+    private fun pasteFromClipboard() {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val text = clipboard.primaryClip
+            ?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)
+            ?.coerceToText(this)
+            ?.toString()
+            ?.trim()
+            .orEmpty()
+        if (text.isEmpty()) {
+            showStatus(getString(R.string.token_clipboard_empty), error = true)
+            card.errorShake()
+            return
+        }
+        tokenEdit.setText(text)
+        tokenEdit.setSelection(tokenEdit.text?.length ?: 0)
+        if (TokenParser.extract(text).isEmpty()) {
+            showStatus(getString(R.string.token_invalid_format), error = true)
+            card.errorShake()
+        } else {
+            showStatus(getString(R.string.token_pasted), error = false)
+            card.successPop()
+        }
+    }
+
+    private fun showStatus(message: String, error: Boolean) {
+        status.text = message
+        val attr = if (error) {
+            com.google.android.material.R.attr.colorError
+        } else {
+            com.google.android.material.R.attr.colorPrimary
+        }
+        val value = android.util.TypedValue()
+        theme.resolveAttribute(attr, value, true)
+        status.setTextColor(value.data)
+        status.visibility = View.VISIBLE
+    }
+
+    private fun setChecking(checking: Boolean) {
+        saveButton.isEnabled = !checking
+        saveButton.alpha = if (checking) 0.6f else 1f
+        if (checking) showStatus(getString(R.string.token_checking), error = false)
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -83,24 +145,30 @@ class EditTokenActivity : AppCompatActivity() {
         // a v2plus://import/<token> link (see TokenParser).
         val token = TokenParser.extract(tokenEdit.text?.toString())
         if (token.isEmpty()) {
-            toast("Enter a valid 32-character subscription token")
+            showStatus(getString(R.string.token_invalid_format), error = true)
+            card.errorShake()
             return
         }
         if (!isOnline()) {
-            toast("Please check your internet connection")
+            showStatus("Please check your internet connection", error = true)
+            card.errorShake()
             return
         }
         saveInFlight = true
-        toast("Checking subscription…")
+        setChecking(true)
         Thread {
             when (CoreBridge.validateToken(token)) {
                 CoreBridge.INVALID -> runOnUiThread {
                     saveInFlight = false
-                    toast("Invalid subscription token")
+                    setChecking(false)
+                    showStatus("Invalid subscription token", error = true)
+                    card.errorShake()
                 }
                 CoreBridge.SERVER_ERROR -> runOnUiThread {
                     saveInFlight = false
-                    toast("Couldn't reach the subscription server. Try again.")
+                    setChecking(false)
+                    showStatus("Couldn't reach the subscription server. Try again.", error = true)
+                    card.errorShake()
                 }
                 else -> {
                     if (token.equals(AppState.subToken, ignoreCase = true)) {
@@ -112,6 +180,7 @@ class EditTokenActivity : AppCompatActivity() {
                         AppState.subToken = token
                         SettingsStore.subToken = token
                         runOnUiThread {
+                            card.successPop()
                             // MainActivity wipes + auto-updates on RESULT_OK.
                             toast("Subscription saved")
                             setResult(Activity.RESULT_OK, Intent())

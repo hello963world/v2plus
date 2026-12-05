@@ -79,4 +79,22 @@
     <string name="app_update_error_install">The installer could not be opened. The downloaded update is kept — try again.</string>
     <string name="app_update_permission_denied_message">Install permission is still off, so the update cannot be installed yet. Allow V2PLUS to install apps, then return here.</string>
     <string name="app_update_checking_subtitle">Contacting GitHub Releases…</string>
+
+    <!-- Token import (edit page + clipboard sheet) -->
+    <string name="token_title">Subscription token</string>
+    <string name="token_subtitle">Paste your token, check it and save</string>
+    <string name="token_hint">32-character token</string>
+    <string name="token_helper">You can also paste a v2plus://import/ link — the token is picked out automatically.</string>
+    <string name="token_paste">Paste</string>
+    <string name="token_save">Save token</string>
+    <string name="token_checking">Checking subscription…</string>
+    <string name="token_invalid_format">That doesn\'t look like a 32-character token</string>
+    <string name="token_pasted">Token pasted from clipboard</string>
+    <string name="token_clipboard_empty">Clipboard is empty</string>
+    <string name="clipboard_import_title">Import from clipboard</string>
+    <string name="clipboard_import_subtitle">A subscription token was found in your clipboard</string>
+    <string name="clipboard_import_none_subtitle">No subscription token was found in your clipboard</string>
+    <string name="clipboard_import_none_body">Copy your 32-character token or a v2plus://import/ link, then try again.</string>
+    <string name="clipboard_import_action">Import token</string>
+    <string name="clipboard_import_cancel">Cancel</string>
 </resources>

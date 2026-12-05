@@ -103,3 +103,28 @@ func TestMeasureSocksConnectDelayUnreachable(t *testing.T) {
 		t.Fatalf("delay = %d, want -1 for unreachable proxy", d)
 	}
 }
+
+func TestDcsWarmupExcluded(t *testing.T) {
+	// Bottom-bar connection test: a slow cold first request (SOCKS +
+	// remote DNS + target handshake) must not inflate the shown value;
+	// Dcs reports the warm single round trip like ping-all does.
+	addr := fakeSocks204Server(t, 40*time.Millisecond, 400*time.Millisecond)
+	old := dcsProbeURL
+	dcsProbeURL = "http://cp.cloudflare.com/generate_204"
+	t.Cleanup(func() { dcsProbeURL = old })
+	if d := Dcs(addr); d < 35 || d > 100 {
+		t.Fatalf("Dcs = %d ms, want ~40 (warmup excluded)", d)
+	}
+}
+
+func TestDcsUnreachable(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	_ = ln.Close()
+	if d := Dcs(addr); d != -1 {
+		t.Fatalf("Dcs = %d, want -1 for unreachable proxy", d)
+	}
+}

@@ -24,15 +24,27 @@ var dcsProbeURL = "http://cp.cloudflare.com/generate_204"
 // dcsTimeout bounds the whole Dcs probe. ASSUMPTION A-TIMEOUT (see Sco).
 var dcsTimeout = 10 * time.Second
 
-// Dcs measures an HTTPS round trip through the local SOCKS5 proxy at
-// proxyAddr ("host:port", the app's ProxyAddr). Returns milliseconds, or
-// -1 on any failure (Kotlin treats -1 as failure -- recovered behaviour).
+// Dcs measures the connection-test delay shown in the bottom bar after
+// connecting, through the local SOCKS5 proxy at proxyAddr ("host:port",
+// the app's ProxyAddr). Returns milliseconds, or -1 on any failure
+// (Kotlin treats -1 as failure -- recovered behaviour).
+//
+// It deliberately reuses measureSocksConnectDelay (untimed warmup GET,
+// then the minimum of timed keep-alive GETs) instead of timing one cold
+// request: the cold measurement stacked SOCKS + remote DNS + target
+// TCP/TLS + HTTP round trips, so the bottom bar showed several hundred
+// ms for a tunnel whose real round trip is ~100 ms -- the same
+// inflation the ping-all probe had before its fix.
 func Dcs(proxyAddr string) int64 {
-	start := time.Now()
-	if err := probeThroughSocks(proxyAddr, dcsProbeURL, dcsTimeout); err != nil {
+	delay, reason := measureSocksConnectDelay(proxyAddr, dcsProbeURL, dcsTimeout)
+	if delay < 0 {
+		log.Printf("V2PLUS-Ping connection-test failed core-socks=%s reason=%s",
+			proxyAddr, reason)
 		return -1
 	}
-	return time.Since(start).Milliseconds()
+	log.Printf("V2PLUS-Ping connection-test core-socks=%s delay=%dms",
+		proxyAddr, delay)
+	return delay
 }
 
 // probeAttempts is how many timed requests the delay probe takes; the

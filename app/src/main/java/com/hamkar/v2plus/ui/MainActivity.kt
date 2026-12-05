@@ -474,7 +474,7 @@ class MainActivity : AppCompatActivity(),
                     ?.getItemAt(0)
                     ?.coerceToText(this)
                     ?.toString() ?: ""
-                SubscriptionFlows.importToken(text, fromClipboard = true)
+                ClipboardImportSheet.show(this, text)
                 return true
             }
             R.id.top_qrcode -> {

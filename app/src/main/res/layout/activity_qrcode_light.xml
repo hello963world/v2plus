@@ -18,18 +18,73 @@
             android:id="@+id/qrcode_toolbar_light"
             android:layout_width="match_parent"
             android:layout_height="@dimen/toolbar_height"
-            app:title="QRCode scan"
+            app:title="QR code"
             app:subtitle="Scan a token QR code" />
         <View android:layout_width="match_parent" android:layout_height="@dimen/hairline" android:background="?attr/colorOutlineVariant" />
     </com.google.android.material.appbar.AppBarLayout>
-    <androidx.camera.view.PreviewView
-        android:id="@+id/activity_main_previewView"
+    <LinearLayout
+        android:id="@+id/qrcode_header"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/screen_padding_h"
+        android:layout_marginEnd="@dimen/screen_padding_h"
+        android:layout_marginTop="@dimen/space_16"
+        android:background="@drawable/bg_gradient_header"
+        android:padding="@dimen/card_padding"
+        app:layout_constraintTop_toBottomOf="@+id/qrcode_appbar"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+        <FrameLayout
+            android:layout_width="@dimen/touch_target"
+            android:layout_height="@dimen/touch_target"
+            android:background="@drawable/bg_icon_badge_on_gradient">
+            <ImageView
+                android:layout_width="@dimen/icon_badge_icon"
+                android:layout_height="@dimen/icon_badge_icon"
+                android:layout_gravity="center"
+                android:src="@drawable/ic_qr_code"
+                app:tint="@android:color/white"
+                android:importantForAccessibility="no"
+                android:contentDescription="@null" />
+        </FrameLayout>
+        <LinearLayout
+            android:orientation="vertical"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/icon_text_gap">
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Scan subscription QR"
+                android:textAppearance="@style/TextAppearance.V2PLUS.ServerName"
+                android:textColor="@android:color/white" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_2"
+                android:text="Point the camera at the code, or pick an image from the gallery"
+                android:textAppearance="@style/TextAppearance.V2PLUS.Caption"
+                android:textColor="#D9FFFFFF" />
+        </LinearLayout>
+    </LinearLayout>
+    <FrameLayout
+        android:id="@+id/qrcode_preview_frame"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:layout_margin="@dimen/section_gap"
+        android:layout_margin="@dimen/screen_padding_h"
+        android:background="@drawable/bg_token_card"
+        android:padding="@dimen/space_8"
         app:layout_constraintDimensionRatio="1:1"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/qrcode_appbar" />
+        app:layout_constraintTop_toBottomOf="@+id/qrcode_header">
+        <androidx.camera.view.PreviewView
+            android:id="@+id/activity_main_previewView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </FrameLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>
