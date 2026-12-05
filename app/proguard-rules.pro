@@ -101,3 +101,7 @@
 # QR import (camera + gallery), clipboard/deep-link import,
 # notification Disconnect/Stop, QS tile, in-app updater install,
 # Logs copy report, stored servers/settings survive the update.
+# Manifest android:appComponentFactory is instantiated by the framework
+# by exact class name before Application.onCreate; it was tree-shaken
+# entirely in v1.2.5 (absent from dex+mapping) -> launch crash.
+-keep class androidx.core.app.CoreComponentFactory { *; }
