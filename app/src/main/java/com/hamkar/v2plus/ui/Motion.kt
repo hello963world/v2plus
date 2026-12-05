@@ -1,6 +1,8 @@
 package com.hamkar.v2plus.ui
 
+import android.animation.Animator
 import android.animation.ArgbEvaluator
+import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.ActivityOptions
@@ -10,7 +12,9 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.provider.Settings
 import android.util.TypedValue
+import android.view.MotionEvent
 import android.view.View
+import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
 import android.widget.EdgeEffect
 import android.widget.TextView
@@ -20,6 +24,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.hamkar.v2plus.R
+import java.util.WeakHashMap
 
 /**
  * Shared motion system for the app.
@@ -230,17 +235,27 @@ object Motion {
                 scaleX = 0.9f
                 scaleY = 0.9f
                 show()
-                animate().scaleX(1f).scaleY(1f)
-                    .setDuration(duration(context, 260))
-                    .setInterpolator(emphasizedDecelerate)
-                    .start()
             }
+            // Subtle bounce on every show (connect/disconnect morph),
+            // transform only, no shadow/elevation change.
+            animate().cancel()
+            animate().scaleX(1.07f).scaleY(1.07f)
+                .setDuration(duration(context, 150))
+                .setInterpolator(emphasizedDecelerate)
+                .withEndAction {
+                    animate().scaleX(1f).scaleY(1f)
+                        .setDuration(duration(context, 190))
+                        .setInterpolator(standard)
+                        .start()
+                }
+                .start()
         } else {
             hide()
         }
     }
 
     fun FloatingActionButton.cancelMotion() {
+        replaceLoopAnimator(null)
         (getTag(fabTintAnimatorKey) as? ValueAnimator)?.cancel()
         setTag(fabTintAnimatorKey, null)
         animate().cancel()
@@ -287,5 +302,213 @@ object Motion {
         if (animationsEnabled(this)) {
             overridePendingTransition(R.anim.activity_pop_enter, R.anim.activity_pop_exit)
         }
+    }
+
+    // -- toolbar / FAB button animations -------------------------------------
+    //
+    // Loop animators (spin/pulse) are tracked per view so a state change
+    // or onDestroy can always cancel them; WeakHashMap avoids leaking
+    // toolbar action views across recreates.
+
+    private val loopAnimators = WeakHashMap<View, Animator>()
+
+    private fun View.replaceLoopAnimator(animator: Animator?) {
+        loopAnimators.remove(this)?.cancel()
+        if (animator != null) loopAnimators[this] = animator
+    }
+
+    /** Cancel any spin/pulse loop and reset transform to rest state. */
+    fun View.cancelButtonMotion() {
+        replaceLoopAnimator(null)
+        animate().cancel()
+        rotation = 0f
+        scaleX = 1f
+        scaleY = 1f
+        alpha = 1f
+        translationX = 0f
+    }
+
+    /**
+     * Subscription-update button: continuous refresh-icon rotation while
+     * the update runs. With animations disabled the icon simply dims.
+     */
+    fun View.startIconSpin() {
+        val total = duration(context, 900)
+        animate().cancel()
+        if (total == 0L) {
+            alpha = 0.55f
+            return
+        }
+        alpha = 1f
+        val spin = ObjectAnimator.ofFloat(this, View.ROTATION, rotation % 360f, rotation % 360f + 360f).apply {
+            duration = total
+            interpolator = LinearInterpolator()
+            repeatCount = ObjectAnimator.INFINITE
+        }
+        replaceLoopAnimator(spin)
+        spin.start()
+    }
+
+    /**
+     * Stop the update spin: settle rotation to a full turn, then a small
+     * success pop (scale) or a subtle error shake. [success] null = plain
+     * settle (e.g. coalesced/debounced run).
+     */
+    fun View.stopIconSpin(success: Boolean?) {
+        replaceLoopAnimator(null)
+        val total = duration(context, 240)
+        alpha = 1f
+        if (total == 0L) {
+            rotation = 0f
+            return
+        }
+        val target = (Math.ceil((rotation % 360f) / 360.0) * 360.0).toFloat()
+            .let { if (it == rotation % 360f) it + 360f else it }
+        animate().cancel()
+        animate().rotation(target).setDuration(total)
+            .setInterpolator(emphasizedDecelerate)
+            .withEndAction {
+                rotation = 0f
+                when (success) {
+                    true -> successPop()
+                    false -> errorShake()
+                    null -> Unit
+                }
+            }.start()
+    }
+
+    /** Brief scale pop signalling success (check-morph substitute). */
+    fun View.successPop() {
+        val total = duration(context, 280)
+        if (total == 0L) return
+        animate().cancel()
+        scaleX = 1f; scaleY = 1f
+        animate().scaleX(1.18f).scaleY(1.18f).setDuration(total / 2)
+            .setInterpolator(emphasizedDecelerate)
+            .withEndAction {
+                animate().scaleX(1f).scaleY(1f).setDuration(total / 2)
+                    .setInterpolator(standard).start()
+            }.start()
+    }
+
+    /** Subtle horizontal shake signalling failure. */
+    fun View.errorShake() {
+        val total = duration(context, 320)
+        if (total == 0L) return
+        val amp = 3f * resources.displayMetrics.density
+        animate().cancel()
+        ObjectAnimator.ofFloat(
+            this, View.TRANSLATION_X, 0f, -amp, amp, -amp * 0.6f, amp * 0.6f, 0f,
+        ).apply {
+            duration = total
+            interpolator = standard
+        }.start()
+    }
+
+    /**
+     * Ping button: gentle scale/alpha pulse wave while ping-all runs,
+     * synced by the caller to PingGate in-flight state.
+     */
+    fun View.startPulseLoop() {
+        val total = duration(context, 560)
+        animate().cancel()
+        if (total == 0L) {
+            alpha = 0.55f
+            return
+        }
+        alpha = 1f
+        val pulse = ObjectAnimator.ofFloat(this, View.SCALE_X, 1f, 1.14f).apply {
+            duration = total
+            interpolator = standard
+            repeatCount = ObjectAnimator.INFINITE
+            repeatMode = ObjectAnimator.REVERSE
+            addUpdateListener {
+                val v = it.animatedValue as Float
+                scaleY = v
+                alpha = 1f - (v - 1f) * 1.4f
+            }
+        }
+        replaceLoopAnimator(pulse)
+        pulse.start()
+    }
+
+    /** Stop the ping pulse and settle; success pop / error shake as above. */
+    fun View.stopPulseLoop(success: Boolean?) {
+        replaceLoopAnimator(null)
+        val total = duration(context, 200)
+        alpha = 1f
+        if (total == 0L) {
+            scaleX = 1f; scaleY = 1f
+            return
+        }
+        animate().cancel()
+        animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(total)
+            .setInterpolator(emphasizedDecelerate)
+            .withEndAction {
+                when (success) {
+                    true -> successPop()
+                    false -> errorShake()
+                    null -> Unit
+                }
+            }.start()
+    }
+
+    /**
+     * Connect FAB press feedback: scale down on press, spring back on
+     * release/cancel. Returns false from the touch listener so click
+     * handling is never blocked.
+     */
+    fun View.installPressFeedback() {
+        setOnTouchListener { view, event ->
+            val total = duration(view.context, 140)
+            if (total > 0L) {
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> view.animate().cancel().let {
+                        view.animate().scaleX(0.93f).scaleY(0.93f)
+                            .setDuration(total).setInterpolator(standard).start()
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                        view.animate().scaleX(1f).scaleY(1f)
+                            .setDuration(duration(view.context, 220))
+                            .setInterpolator(emphasizedDecelerate).start()
+                }
+            }
+            false
+        }
+    }
+
+    /** Connecting FAB: soft breathing pulse under the progress ring. */
+    fun FloatingActionButton.startConnectingPulse() {
+        val total = duration(context, 720)
+        if (total == 0L) return
+        val pulse = ObjectAnimator.ofFloat(this, View.SCALE_X, 1f, 1.06f).apply {
+            duration = total
+            interpolator = standard
+            repeatCount = ObjectAnimator.INFINITE
+            repeatMode = ObjectAnimator.REVERSE
+            addUpdateListener { scaleY = it.animatedValue as Float }
+        }
+        replaceLoopAnimator(pulse)
+        pulse.start()
+    }
+
+    /** Kill-switch blocked FAB: slower, deeper pulse (distinct state). */
+    fun FloatingActionButton.startBlockedPulse() {
+        val total = duration(context, 980)
+        if (total == 0L) return
+        val pulse = ObjectAnimator.ofFloat(this, View.ALPHA, 1f, 0.72f).apply {
+            duration = total
+            interpolator = standard
+            repeatCount = ObjectAnimator.INFINITE
+            repeatMode = ObjectAnimator.REVERSE
+        }
+        replaceLoopAnimator(pulse)
+        pulse.start()
+    }
+
+    fun FloatingActionButton.stopLoopPulse() {
+        replaceLoopAnimator(null)
+        animate().cancel()
+        scaleX = 1f; scaleY = 1f; alpha = 1f
     }
 }

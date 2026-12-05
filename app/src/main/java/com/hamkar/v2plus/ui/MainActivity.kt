@@ -61,6 +61,7 @@ class MainActivity : AppCompatActivity(),
     private lateinit var progressOverlay: View
     private lateinit var overlayText: TextView
     private lateinit var connProgress: LinearProgressIndicator
+    private var toolbarRef: androidx.appcompat.widget.Toolbar? = null
 
     private var adapter: ConfigAdapter? = null
     private var listClickable: Boolean = true
@@ -100,6 +101,7 @@ class MainActivity : AppCompatActivity(),
         val toolbar = findViewById<androidx.appcompat.widget.Toolbar>(
             if (dark) R.id.main_toolbar_dark else R.id.main_toolbar_white
         )
+        toolbarRef = toolbar
         setSupportActionBar(toolbar)
         with(Motion) { toolbar.animateIn() }
 
@@ -154,6 +156,8 @@ class MainActivity : AppCompatActivity(),
         fab.contentDescription = if (AppState.isConnected) "Disconnect" else "Connect"
         fab.setOnClickListener { onFabClicked() }
         with(Motion) {
+        with(Motion) { fab.installPressFeedback() }
+        if (AppState.isKillSwitchBlocking) showBlockedFab()
             fab.animateIn(delayMs = 80)
             AppState.layoutTest?.animateIn(delayMs = 40)
         }
@@ -234,6 +238,8 @@ class MainActivity : AppCompatActivity(),
         if (::recyclerView.isInitialized) recyclerView.itemAnimator?.endAnimations()
         AppState.fab?.let { with(Motion) { it.cancelMotion() } }
         AppState.fabProgressCircle?.hideProgress()
+        toolbarActionView("Update sub")?.let { with(Motion) { it.cancelButtonMotion() } }
+        toolbarActionView("Ping all")?.let { with(Motion) { it.cancelButtonMotion() } }
         if (::connProgress.isInitialized) connProgress.animate().cancel()
         if (::progressOverlay.isInitialized) progressOverlay.animate().cancel()
         if (SubscriptionFlows.host === this) SubscriptionFlows.host = null
@@ -291,7 +297,12 @@ class MainActivity : AppCompatActivity(),
         }
         AppState.isConnecting = true
         lockOrientation()
-        AppState.fab?.let { with(Motion) { it.animateState(disconnectedTint, show = false) } }
+        AppState.fab?.let {
+            with(Motion) {
+                it.animateState(disconnectedTint, show = true)
+                it.startConnectingPulse()
+            }
+        }
         AppState.fabProgressCircle?.apply {
             setRingColor(connectedTint.defaultColor)
             showProgress()
@@ -317,6 +328,7 @@ class MainActivity : AppCompatActivity(),
         setListClickable(false)
     }
 
+        AppState.fab?.let { with(Motion) { it.stopLoopPulse() } }
     private fun onVpnDisconnected() {
         try {
             AppState.xrayPoint.stop()
@@ -333,8 +345,13 @@ class MainActivity : AppCompatActivity(),
         AppState.isAutoConnecting = false
         AppState.tvTestState?.let { with(Motion) { it.setTextAnimated("Not connected") } }
         AppState.fabProgressCircle?.hideProgress()
-        AppState.fab?.contentDescription = "Connect"
-        AppState.fab?.let { with(Motion) { it.animateState(disconnectedTint, show = true) } }
+        AppState.fab?.let { with(Motion) { it.stopLoopPulse() } }
+        if (AppState.isKillSwitchBlocking) {
+            showBlockedFab()
+        } else {
+            AppState.fab?.contentDescription = "Connect"
+            AppState.fab?.let { with(Motion) { it.animateState(disconnectedTint, show = true) } }
+        }
         with(Motion) { connProgress.setVisibleAnimated(false) }
         setListClickable(true)
     }
@@ -347,6 +364,54 @@ class MainActivity : AppCompatActivity(),
         // AppCompat's menu panel, which replaces any layout-inflated
         // menu with the activity options menu. Without this override
         // that menu is empty, so Ping, Update and the overflow button
+
+    // -- button animations ------------------------------------------------------
+
+    /** Find a toolbar action view by its menu title (content description). */
+    private fun toolbarActionView(title: String): View? {
+        val toolbar = toolbarRef ?: return null
+        fun search(view: View): View? {
+            if (view.contentDescription?.toString() == title) return view
+            if (view is android.view.ViewGroup) {
+                for (i in 0 until view.childCount) {
+                    search(view.getChildAt(i))?.let { return it }
+                }
+            }
+            return null
+        }
+        return search(toolbar)
+    }
+
+    override fun onUpdateRunningChanged(running: Boolean, success: Boolean?) {
+        // Post: action views exist after menu inflation/layout.
+        toolbarRef?.post {
+            val view = toolbarActionView("Update sub") ?: return@post
+            with(Motion) {
+                if (running) view.startIconSpin() else view.stopIconSpin(success)
+            }
+            view.isEnabled = !running
+            view.alpha = if (running) view.alpha else 1f
+        }
+    }
+
+    override fun onPingRunningChanged(running: Boolean, success: Boolean?) {
+        toolbarRef?.post {
+            val view = toolbarActionView("Ping all") ?: return@post
+            with(Motion) {
+                if (running) view.startPulseLoop() else view.stopPulseLoop(success)
+            }
+            view.isEnabled = !running
+        }
+    }
+
+    /** Kill-switch blocked FAB: amber tint + slow pulse, tap disconnects. */
+    private fun showBlockedFab() {
+        val fab = AppState.fab ?: return
+        fab.backgroundTintList = ColorStateList.valueOf(0xFFD97706.toInt())
+        fab.contentDescription = "Kill switch blocking, tap to disconnect"
+        with(Motion) { fab.startBlockedPulse() }
+    }
+
         // all disappear.
         menuInflater.inflate(
             if (AppState.isDarkMode) R.menu.toolbar_items_dark else R.menu.toolbar_items_white,

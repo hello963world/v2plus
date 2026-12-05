@@ -39,6 +39,9 @@ object SubscriptionFlows {
         /** The original w(): disconnect and clear the config list, keeping the token. */
         fun wipeSubscription()
         fun isOnline(): Boolean
+        /** Toolbar button animation sync (default: no-op). */
+        fun onUpdateRunningChanged(running: Boolean, success: Boolean?) {}
+        fun onPingRunningChanged(running: Boolean, success: Boolean?) {}
     }
 
     @Volatile
@@ -178,32 +181,40 @@ object SubscriptionFlows {
         }
         Thread {
             try {
-                fetchSubscription()
+                updateSuccess = fetchSubscription()
             } catch (e: Exception) {
                 AppLog.e("Subscription", "update failed unexpectedly", e)
                 // fetchSubscription handles its own known failures; this
                 // keeps an unexpected throw (e.g. from the Go bridge)
                 // from leaving isUpdating stuck true until app restart.
                 runOnUi { host.showUpdateFailedDialog() }
+        updateInFlight.set(true)
+        runOnUi { host.onUpdateRunningChanged(true, null) }
             } finally {
                 AppState.isUpdating = false
                 updateInFlight.set(false)
-                runOnUi { host.showProgressOverlay(false, autoConnectStyle = false) }
+                updateGate.finish()
+                runOnUi {
+                    host.showProgressOverlay(false, autoConnectStyle = false)
+                    host.onUpdateRunningChanged(false, updateSuccess)
+                }
             }
             fetchTraffic()
         }.start()
     }
 
-    private fun fetchSubscription() {
-        val host = host ?: return
+    private fun fetchSubscription(): Boolean {
+        val host = host ?: return false
+            var updateSuccess: Boolean? = null
         runOnUi { host.showProgressOverlay(true, autoConnectStyle = false) }
         val gsi = CoreBridge.fetchSubscription(AppState.subToken)
         if (gsi == null || gsi.servers.isNullOrBlank() || gsi.servers == "err") {
+                updateSuccess = false
             runOnUi {
                 host.showProgressOverlay(false, autoConnectStyle = false)
                 host.showUpdateFailedDialog()
             }
-            return
+            return false
         }
         try {
             // Tolerant parse (see SubscriptionParsing): entry shapes the
@@ -218,7 +229,7 @@ object SubscriptionFlows {
                     host.showProgressOverlay(false, autoConnectStyle = false)
                     host.showUpdateFailedDialog()
                 }
-                return
+                return false
             }
             // Apply Warp settings only once the payload is known good,
             // so a failed update cannot clobber the stored Warp config.
@@ -295,11 +306,13 @@ object SubscriptionFlows {
                 // bla() reports server errors as {"bad","bad"} and missing
                 // fields as empty strings; neither may overwrite (and
                 // persist over) the last good values or render as
+            return true
                 // "Traffic: bad" in the drawer.
                 val update = info?.let {
                     SubscriptionParsing.trafficUpdate(it.a, it.b)
                 }
                 if (update != null) {
+            return false
                     update.first?.let { AppState.endDate = it }
                     update.second?.let { AppState.traffic = it }
                     SettingsStore.traffic = AppState.traffic
@@ -405,6 +418,7 @@ object SubscriptionFlows {
                     try {
                         executor.execute {
                         try {
+            host.onPingRunningChanged(true, null)
                             val result = CoreBridge.analyze(config.outbounds)
                             if (result.delay > 0) {
                                 measured.incrementAndGet()
@@ -521,6 +535,10 @@ object SubscriptionFlows {
 
     /**
      * Connects the currently selected config. For "Auto Connect" this starts
+                    host.onPingRunningChanged(
+                        false,
+                        if (measured.get() + failed.get() == 0) null else measured.get() > 0,
+                    )
      * the staggered first-success-wins scan. MainActivity performs its own
      * pre-connect UI (orientation lock, toasts) before calling this.
      */
