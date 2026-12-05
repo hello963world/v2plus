@@ -1,7 +1,7 @@
 # V2PLUS — Rebuild Notes
 
 This project is a clean-room rebuild of the V2PLUS Android app
-(package `com.se.v2plus`) from the reverse-engineering extraction in
+(package `com.hamkar.v2plus`) from the reverse-engineering extraction in
 `~/workspace/v2plus-recovery/` (REPORT.md + REWRITE_BLUEPRINT.md). The
 original source was lost; behavior was reconstructed from jadx/apktool
 output of the recovered APK. The Go core was **not** rebuilt: the
@@ -26,7 +26,7 @@ in the Go glue carries over unchanged.
   javac (bindings, release 17) → D8 (R8 8.3.37) → zipalign → apksigner.
   Result: a valid debug-signed APK —
   `app/build/outputs/apk/debug/app-debug.apk`, 46,747,883 bytes,
-  package `com.se.v2plus`, versionCode 1 / versionName 1.0.0,
+  package `com.hamkar.v2plus`, versionCode 1 / versionName 1.0.0,
   signature verified. All Kotlin/Java sources compile with **zero
   errors**; all layouts/menus/preference XML pass aapt2 linking.
 * The Android SDK (platform 34, build-tools 34.0.0, platform-tools) was
@@ -34,7 +34,8 @@ in the Go glue carries over unchanged.
   dl.google.com zips with curl, because sdkmanager's own HTTP client is
   broken by the sandbox egress proxy.
 * The debug key used for the manual APK is a throwaway local keystore.
-  Release signing is the owner's job with his new key, as agreed.
+  Release builds are signed with the owner's own keystore (see the
+  "Package rename + release signing" section at the end).
 
 ## Deviations and judgment calls
 
@@ -133,3 +134,22 @@ in the Go glue carries over unchanged.
   avoid duplicate-native-library packaging conflicts.
 * AGP 8.2.2 / Gradle 8.9 / Kotlin 2.0.0 / SDK 34 (min 21) per the
   extraction report.
+
+## Package rename + release signing (owner-requested)
+
+* The applicationId/namespace was renamed from the original `com.se.*`
+  id to `com.hamkar.v2plus`, matching the owner's Hamkar brand (his
+  other app is `com.hamkar.app`). All source directories, package
+  declarations, manifest components and the signature permission were
+  moved/renamed; no reference to the old id remains in the tree. The
+  `v2plus://` deep-link scheme is unchanged. Because the applicationId
+  changed, the renamed build installs as a new app (old installs' data
+  does not carry over) — accepted by the owner.
+* Release signing uses the owner's existing keystore from his
+  project-hub project (`wetasks-release.jks`, alias `wetasks`, cert
+  CN=WeTasks, O=Hamkar), copied to the project root together with its
+  password file (`wetasks-keystore.pw`). Both files are git-ignored
+  and must never be committed. `app/build.gradle.kts` wires a
+  `release` signing config (v1+v2+v3) that reads both passwords from
+  the password file, only when both files exist — the same pattern as
+  project-hub's `app/build.gradle`.

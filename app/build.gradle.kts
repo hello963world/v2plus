@@ -3,12 +3,35 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Release signing — the owner's keystore, following his project-hub
+// pattern: the keystore and its password file live at the project root,
+// both passwords are read from wetasks-keystore.pw (trimmed), and neither
+// file is committed (see .gitignore). The release signing config is only
+// wired up when both files exist, so a fresh clone still builds unsigned.
+val releaseKeystoreFile = rootProject.file("wetasks-release.jks")
+val releaseKeystorePwFile = rootProject.file("wetasks-keystore.pw")
+val releaseKeystoreOk = releaseKeystoreFile.exists() && releaseKeystorePwFile.exists()
+
 android {
-    namespace = "com.se.v2plus"
+    namespace = "com.hamkar.v2plus"
     compileSdk = 34
 
+    if (releaseKeystoreOk) {
+        signingConfigs {
+            create("release") {
+                storeFile = releaseKeystoreFile
+                storePassword = releaseKeystorePwFile.readText().trim()
+                keyAlias = "wetasks"
+                keyPassword = releaseKeystorePwFile.readText().trim()
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
     defaultConfig {
-        applicationId = "com.se.v2plus"
+        applicationId = "com.hamkar.v2plus"
         minSdk = 21
         targetSdk = 34
         versionCode = 1
@@ -21,6 +44,9 @@ android {
 
     buildTypes {
         release {
+            if (releaseKeystoreOk) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

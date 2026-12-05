@@ -14,5 +14,11 @@ captures/
 *.keystore
 keystore.properties
 
+# Owner's release keystore + password file (copied locally from the
+# project-hub project for signing; must never be committed)
+wetasks-release.jks
+wetasks-keystore.pw
+*.pw
+
 # OS noise
 .DS_Store

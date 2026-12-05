@@ -1,6 +1,6 @@
 # V2PLUS
 
-Token-based VPN client for Android (package `com.se.v2plus`).
+Token-based VPN client for Android (package `com.hamkar.v2plus`).
 
 Rebuilt from scratch from the recovered APK of the original app — the
 original source was lost. The Kotlin app layer is new clean-room code;

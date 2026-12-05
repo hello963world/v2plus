@@ -3,4 +3,4 @@
 # release minification is ever enabled.
 -keep class io.nekohasekai.** { *; }
 -keep class go.** { *; }
--keep class com.se.v2plus.types.** { *; }
+-keep class com.hamkar.v2plus.types.** { *; }

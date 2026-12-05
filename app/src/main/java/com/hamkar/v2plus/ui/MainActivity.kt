@@ -1,0 +1,467 @@
+package com.hamkar.v2plus.ui
+
+import android.Manifest
+import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.VpnService
+import android.os.Build
+import android.os.Bundle
+import android.view.MenuItem
+import android.view.Surface
+import android.view.View
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.ActionBarDrawerToggle
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.SwitchCompat
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.core.view.GravityCompat
+import androidx.drawerlayout.widget.DrawerLayout
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.github.jorgecastilloprz.FABProgressCircle
+import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.google.android.material.navigation.NavigationView
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.hamkar.v2plus.MainApplication
+import com.hamkar.v2plus.R
+import com.hamkar.v2plus.bg.VPNService
+import com.hamkar.v2plus.core.AppState
+import com.hamkar.v2plus.core.CoreBridge
+import com.hamkar.v2plus.core.DefaultNetworkMonitor
+import com.hamkar.v2plus.data.SettingsStore
+import com.hamkar.v2plus.types.ServerConfig
+
+/**
+ * Main screen: server list, connect FAB, drawer and toolbar actions.
+ * Implements [SubscriptionFlows.Host] so the workflow object can drive the UI.
+ */
+class MainActivity : AppCompatActivity(),
+    NavigationView.OnNavigationItemSelectedListener,
+    SubscriptionFlows.Host {
+
+    private lateinit var drawerLayout: DrawerLayout
+    private lateinit var navigationView: NavigationView
+    private lateinit var recyclerView: RecyclerView
+    private lateinit var progressOverlay: View
+    private lateinit var overlayText: TextView
+    private lateinit var connProgress: LinearProgressIndicator
+
+    private var adapter: ConfigAdapter? = null
+    private var listClickable: Boolean = true
+
+    private lateinit var connectedTint: ColorStateList
+    private lateinit var disconnectedTint: ColorStateList
+
+    private var savedOrientation: Int = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+
+    private val connectionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.getStringExtra(VPNService.EXTRA_STATE)) {
+                VPNService.STATE_CONNECTED -> onVpnConnected()
+                VPNService.STATE_DISCONNECTED -> onVpnDisconnected()
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        val dark = AppState.isDarkMode
+        setTheme(
+            if (dark) com.google.android.material.R.style.Theme_Material3_Dark_NoActionBar
+            else com.google.android.material.R.style.Theme_Material3_Light_NoActionBar
+        )
+        super.onCreate(savedInstanceState)
+        setContentView(if (dark) R.layout.activity_main_dark else R.layout.activity_main_white)
+        SubscriptionFlows.host = this
+
+        connectedTint = ColorStateList.valueOf(
+            ContextCompat.getColor(this, if (dark) R.color.connected_color_dark else R.color.connected_color_light)
+        )
+        disconnectedTint = ColorStateList.valueOf(
+            ContextCompat.getColor(this, if (dark) R.color.disconnected_color_dark else R.color.disconnected_color_light)
+        )
+
+        val toolbar = findViewById<androidx.appcompat.widget.Toolbar>(
+            if (dark) R.id.main_toolbar_dark else R.id.main_toolbar_white
+        )
+        setSupportActionBar(toolbar)
+
+        drawerLayout = findViewById(R.id.drawer_layout)
+        drawerLayout.setScrimColor(ContextCompat.getColor(this, android.R.color.transparent))
+        val toggle = ActionBarDrawerToggle(
+            this, drawerLayout, toolbar,
+            R.string.navigation_drawer_open, R.string.navigation_drawer_close,
+        )
+        drawerLayout.addDrawerListener(toggle)
+        toggle.syncState()
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+
+        navigationView = findViewById(R.id.nav_view)
+        navigationView.setNavigationItemSelectedListener(this)
+        setupThemeSwitch(dark)
+
+        progressOverlay = findViewById(R.id.llProgressBar)
+        overlayText = progressOverlay.findViewById(R.id.pbText)
+        connProgress = findViewById(R.id.conn_progress_indicator)
+        connProgress.visibility = View.GONE
+
+        recyclerView = findViewById(R.id.server_configs)
+        recyclerView.layoutManager = LinearLayoutManager(this)
+        rebuildAdapter()
+
+        val fab = findViewById<FloatingActionButton>(R.id.fab)
+        AppState.fab = fab
+        AppState.fabProgressCircle = findViewById<FABProgressCircle>(R.id.fabProgressCircle)
+        AppState.layoutTest = findViewById(R.id.layout_test)
+        AppState.tvTestState = findViewById(R.id.tv_test_state)
+        fab.backgroundTintList = if (AppState.isConnected) connectedTint else disconnectedTint
+        fab.setOnClickListener { onFabClicked() }
+        AppState.layoutTest?.setOnClickListener {
+            if (AppState.isConnected) SubscriptionFlows.connectionTest()
+        }
+
+        findViewById<TextView>(R.id.version)?.text = try {
+            "Version: ${packageManager.getPackageInfo(packageName, 0).versionName}"
+        } catch (e: Exception) {
+            ""
+        }
+
+        refreshDrawerInfo()
+
+        VpnService.prepare(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(
+                this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS
+            )
+        }
+
+        val filter = IntentFilter(VPNService.ACTION_CONNECTION_INFO)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(connectionReceiver, filter, Context.RECEIVER_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(connectionReceiver, filter)
+        }
+
+        DefaultNetworkMonitor.start(this)
+
+        // Deep link: v2plus://import/<token> — handled in onCreate only, as in the original.
+        val data = intent?.data
+        if (data != null && data.host == "import") {
+            SubscriptionFlows.importToken(data.toString(), fromClipboard = false)
+        }
+
+        if (AppState.subToken.isNotEmpty() && isOnline() && !AppState.didStartupHashCheck) {
+            AppState.didStartupHashCheck = true
+            SubscriptionFlows.startupHashCheck()
+        }
+    }
+
+    override fun onDestroy() {
+        if (SubscriptionFlows.host === this) SubscriptionFlows.host = null
+        try {
+            unregisterReceiver(connectionReceiver)
+        } catch (e: Exception) {
+            // Not registered.
+        }
+        super.onDestroy()
+    }
+
+    // -- FAB / connection state -------------------------------------------------
+
+    private fun onFabClicked() {
+        if (AppState.isConnected) {
+            CoreBridge.stopVpn(this)
+            return
+        }
+        val prepareIntent = VpnService.prepare(this)
+        if (prepareIntent != null) {
+            @Suppress("DEPRECATION")
+            startActivityForResult(prepareIntent, REQUEST_VPN_PERMISSION)
+            return
+        }
+        val selected = AppState.selectedConfig
+        if (selected == null) {
+            toastLong("سرور را انتخاب کنید")
+            return
+        }
+        if (AppState.isUpdating || AppState.isPinging || AppState.isAutoConnecting || AppState.isConnecting) {
+            toastLong("لطفا صبر کنید...")
+            return
+        }
+        if (AppState.subToken.isEmpty()) {
+            toastLong("لطفا آپدیت کنید")
+            return
+        }
+        if (!isOnline()) {
+            toastLong("لطفا اتصال اینترنت را چک کنید")
+            return
+        }
+        AppState.isConnecting = true
+        lockOrientation()
+        AppState.fab?.hide()
+        AppState.tvTestState?.text = "Connecting..."
+        SubscriptionFlows.toast("درحال اتصال به سرور...", long = false)
+        connProgress.visibility = View.VISIBLE
+        SubscriptionFlows.connectSelected(fromTile = false)
+    }
+
+    private fun onVpnConnected() {
+        AppState.isConnected = true
+        AppState.isConnecting = false
+        AppState.isAutoConnecting = false
+        AppState.tvTestState?.text = "Connected, tap to check connection"
+        AppState.fab?.backgroundTintList = connectedTint
+        AppState.fab?.show()
+        connProgress.visibility = View.GONE
+        AppState.selectedConfig?.let { toastLong(it.name) }
+        setListClickable(false)
+    }
+
+    private fun onVpnDisconnected() {
+        try {
+            AppState.xrayPoint.stop()
+        } catch (e: Exception) {
+            // Not running.
+        }
+        try {
+            AppState.warpToSPoint.stop()
+        } catch (e: Exception) {
+            // Not running.
+        }
+        AppState.isConnected = false
+        AppState.isConnecting = false
+        AppState.isAutoConnecting = false
+        AppState.tvTestState?.text = "Not connected"
+        AppState.fab?.backgroundTintList = disconnectedTint
+        AppState.fab?.show()
+        connProgress.visibility = View.GONE
+        setListClickable(true)
+    }
+
+    // -- toolbar ------------------------------------------------------------------
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        when (item.itemId) {
+            R.id.top_update -> {
+                when {
+                    AppState.isConnected -> toastLong("لطفا VPN را خاموش کنید")
+                    AppState.isUpdating || AppState.isPinging -> toastLong("لطفا صبر کنید...")
+                    AppState.subToken.isEmpty() -> toastLong("اشتراک یافت نشد")
+                    !isOnline() -> toastLong("لطفا اتصال اینترنت را چک کنید")
+                    else -> SubscriptionFlows.updateSubscription()
+                }
+                return true
+            }
+            R.id.top_ping -> {
+                when {
+                    AppState.isConnected -> toastLong("لطفا VPN را خاموش کنید")
+                    AppState.isUpdating || AppState.isPinging -> toastLong("لطفا صبر کنید...")
+                    !isOnline() -> toastLong("لطفا اتصال اینترنت را چک کنید")
+                    else -> SubscriptionFlows.pingAll()
+                }
+                return true
+            }
+            R.id.top_editsub -> {
+                @Suppress("DEPRECATION")
+                startActivityForResult(Intent(this, EditTokenActivity::class.java), REQUEST_EDIT_TOKEN)
+                return true
+            }
+            R.id.top_clipboard -> {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val text = clipboard.primaryClip
+                    ?.takeIf { it.itemCount > 0 }
+                    ?.getItemAt(0)
+                    ?.coerceToText(this)
+                    ?.toString() ?: ""
+                SubscriptionFlows.importToken(text, fromClipboard = true)
+                return true
+            }
+            R.id.top_qrcode -> {
+                @Suppress("DEPRECATION")
+                startActivityForResult(Intent(this, QrCodeActivity::class.java), REQUEST_EDIT_TOKEN)
+                return true
+            }
+        }
+        return super.onOptionsItemSelected(item)
+    }
+
+    // -- drawer ---------------------------------------------------------------------
+
+    override fun onNavigationItemSelected(item: MenuItem): Boolean {
+        when (item.itemId) {
+            R.id.nav_settings -> startActivity(Intent(this, SettingsActivity::class.java))
+            R.id.nav_split -> startActivity(Intent(this, PerAppTunnelingActivity::class.java))
+            R.id.nav_rmsub -> removeSubscription()
+            R.id.nav_exit -> finishAffinity()
+            R.id.nav_darkmode -> return false
+        }
+        drawerLayout.closeDrawer(GravityCompat.START)
+        return true
+    }
+
+    private fun setupThemeSwitch(dark: Boolean) {
+        val item = navigationView.menu.findItem(R.id.nav_darkmode) ?: return
+        val switch = item.actionView?.findViewById<SwitchCompat>(R.id.nav_theme_switch) ?: return
+        switch.isChecked = dark
+        switch.setOnClickListener {
+            if (AppState.isPinging || AppState.isUpdating) {
+                toastLong("لطفا صبر کنید تا عملیات آپدیت یا پینگ به پایان رسد")
+                switch.isChecked = AppState.isDarkMode
+                return@setOnClickListener
+            }
+            val newValue = switch.isChecked
+            SettingsStore.darkModeState = newValue
+            AppState.isDarkMode = newValue
+            recreate()
+        }
+    }
+
+    // -- activity result --------------------------------------------------------------
+
+    @Deprecated("The original used startActivityForResult; kept for behavior parity")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_EDIT_TOKEN && resultCode == Activity.RESULT_OK) {
+            wipeSubscription()
+        }
+    }
+
+    // -- SubscriptionFlows.Host ---------------------------------------------------------
+
+    override fun rebuildAdapter() {
+        adapter = ConfigAdapter(AppState.configs, listClickable, this)
+        recyclerView.adapter = adapter
+    }
+
+    override fun notifyConfigChanged(position: Int) {
+        adapter?.notifyItemChanged(position)
+    }
+
+    override fun setListClickable(clickable: Boolean) {
+        listClickable = clickable
+        rebuildAdapter()
+    }
+
+    override fun showProgressOverlay(visible: Boolean, autoConnectStyle: Boolean) {
+        progressOverlay.visibility = if (visible) View.VISIBLE else View.GONE
+        if (visible) {
+            overlayText.text = if (autoConnectStyle) {
+                "Connecting to best server..."
+            } else {
+                "Updating servers..."
+            }
+        }
+    }
+
+    override fun lockOrientation() {
+        savedOrientation = requestedOrientation
+        @Suppress("DEPRECATION")
+        val rotation = windowManager.defaultDisplay.rotation
+        requestedOrientation = when (rotation) {
+            Surface.ROTATION_90 -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            Surface.ROTATION_180 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
+            Surface.ROTATION_270 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+            else -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+    }
+
+    override fun restoreOrientation() {
+        requestedOrientation = savedOrientation
+    }
+
+    override fun refreshDrawerInfo() {
+        val menu = navigationView.menu
+        menu.findItem(R.id.nav_traffic)?.title = "Traffic: ${AppState.traffic}"
+        menu.findItem(R.id.nav_date)?.title = "Expire: ${AppState.endDate}"
+        menu.findItem(R.id.nav_token)?.title = AppState.subToken.ifEmpty { "-" }
+    }
+
+    override fun showExpiredDialog() {
+        if (isFinishing) return
+        AlertDialog.Builder(this)
+            .setTitle("❗️ اشتراک نامعتبر ❗️")
+            .setPositiveButton("ویرایش توکن") { _, _ ->
+                @Suppress("DEPRECATION")
+                startActivityForResult(Intent(this, EditTokenActivity::class.java), REQUEST_EDIT_TOKEN)
+            }
+            .setNegativeButton("حذف اشتراک فعلی") { _, _ -> removeSubscription() }
+            .show()
+    }
+
+    override fun showUpdateFailedDialog() {
+        if (isFinishing) return
+        AlertDialog.Builder(this)
+            .setTitle("❗️ آپدیت ناموفق ❗️")
+            .setPositiveButton("تلاش مجدد") { _, _ ->
+                if (isOnline()) {
+                    SubscriptionFlows.updateSubscription()
+                } else {
+                    toastLong("لطفا اتصال اینترنت را چک کنید")
+                }
+            }
+            .setNegativeButton("بستن", null)
+            .show()
+    }
+
+    override fun wipeSubscription() {
+        CoreBridge.stopVpn(this)
+        val fresh = arrayListOf(ServerConfig(MainApplication.AUTO_CONNECT_NAME, "[]"))
+        AppState.configs = fresh
+        AppState.selectedPos = 0
+        AppState.selectedConfig = fresh.first()
+        try {
+            SettingsStore.configs = fresh
+        } catch (e: Exception) {
+            // Non-fatal.
+        }
+        SettingsStore.selectedPos = 0
+        AppState.traffic = "-"
+        AppState.endDate = "-"
+        SettingsStore.traffic = "-"
+        SettingsStore.endDate = "-"
+        rebuildAdapter()
+        refreshDrawerInfo()
+    }
+
+    override fun isOnline(): Boolean {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    /** The original x(): wipe plus removing the token itself. */
+    private fun removeSubscription() {
+        wipeSubscription()
+        AppState.subToken = ""
+        SettingsStore.remove(SettingsStore.KEY_SUB_TOKEN)
+        AppState.updateSubHash = ""
+        SettingsStore.updateSubHash = ""
+        refreshDrawerInfo()
+    }
+
+    private fun toastLong(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    companion object {
+        private const val REQUEST_EDIT_TOKEN = 45
+        private const val REQUEST_NOTIFICATIONS = 85
+        private const val REQUEST_VPN_PERMISSION = 0
+    }
+}
