@@ -62,12 +62,23 @@ class ConfigAdapter(
 
         holder.protoView.text = if (config.proto.isNotEmpty()) "🔐 " + config.proto else ""
 
-        if (config.pingVal > 0) {
-            holder.pingView.setTextColor(if (dark) Color.rgb(0, 255, 0) else Color.rgb(0, 170, 0))
-            holder.pingView.text = "ping: ${config.pingVal}ms"
-        } else {
-            holder.pingView.setTextColor(if (dark) Color.rgb(255, 0, 0) else Color.rgb(170, 0, 0))
-            holder.pingView.text = "ping: -1ms"
+        // Three distinct states: measured (>0), not measured yet (0 —
+        // e.g. a config that just arrived via subscription update), and
+        // probe failed (<0). The original rendered 0 and -1 identically
+        // as "ping: -1ms", so every freshly updated list looked broken.
+        when {
+            config.pingVal > 0 -> {
+                holder.pingView.setTextColor(if (dark) Color.rgb(0, 255, 0) else Color.rgb(0, 170, 0))
+                holder.pingView.text = "ping: ${config.pingVal}ms"
+            }
+            config.pingVal < 0 -> {
+                holder.pingView.setTextColor(if (dark) Color.rgb(255, 0, 0) else Color.rgb(170, 0, 0))
+                holder.pingView.text = "ping: failed"
+            }
+            else -> {
+                holder.pingView.setTextColor(if (dark) Color.rgb(160, 160, 160) else Color.rgb(120, 120, 120))
+                holder.pingView.text = "ping: —"
+            }
         }
 
         val card = holder.bodyLayout.parent as? RelativeLayout

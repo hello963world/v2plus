@@ -8,12 +8,15 @@ import com.google.gson.reflect.TypeToken
 import com.hamkar.v2plus.MainApplication
 import com.hamkar.v2plus.core.AppState
 import com.hamkar.v2plus.core.CoreBridge
+import com.hamkar.v2plus.core.SelectionRestore
 import com.hamkar.v2plus.core.TokenParser
 import com.hamkar.v2plus.data.SettingsStore
 import com.hamkar.v2plus.types.CountryConf
 import com.hamkar.v2plus.types.ServerConfig
 import com.hamkar.v2plus.types.WarpConfig
 import io.nekohasekai.libv2ray.Libv2ray
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The subscription workflows of the original ui.c / ui.d / ui.e runnables,
@@ -42,6 +45,27 @@ object SubscriptionFlows {
     var host: Host? = null
 
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    /**
+     * Serialization guards. The toolbar already refuses update/ping while
+     * one is running, but other entry points (clipboard import, startup
+     * hash check, update-failed retry) called straight in, so concurrent
+     * updates could race and an older, slower response could overwrite a
+     * newer list — and the first finisher cleared isUpdating while the
+     * second was still in flight, letting ping measure a list that was
+     * about to be replaced (fresh configs, pingVal 0, shown as -1).
+     */
+    private val updateInFlight = AtomicBoolean(false)
+    private val pingInFlight = AtomicBoolean(false)
+
+    /** Child probe threads of the current ping-all, interrupted on update. */
+    private val pingChildren = CopyOnWriteArrayList<Thread>()
+
+    private fun cancelPing() {
+        AppState.testThread?.interrupt()
+        for (child in pingChildren) child.interrupt()
+        pingChildren.clear()
+    }
 
     fun runOnUi(block: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) block() else mainHandler.post(block)
@@ -92,15 +116,31 @@ object SubscriptionFlows {
 
     fun updateSubscription() {
         val host = host ?: return
+        // Serialize: a second press (or a racing entry point) while an
+        // update is in flight is a no-op instead of a competing fetch.
+        if (!updateInFlight.compareAndSet(false, true)) return
         AppState.isUpdating = true
+        // Invalidate in-flight ping results for the outgoing list and
+        // stop its probes; their writes are generation-guarded anyway.
+        AppState.configGeneration.incrementAndGet()
+        cancelPing()
         runOnUi {
             host.lockOrientation()
             host.rebuildAdapter()
         }
-        AppState.testThread?.interrupt()
         Thread {
-            fetchSubscription()
-            AppState.isUpdating = false
+            try {
+                fetchSubscription()
+            } catch (e: Exception) {
+                // fetchSubscription handles its own known failures; this
+                // keeps an unexpected throw (e.g. from the Go bridge)
+                // from leaving isUpdating stuck true until app restart.
+                runOnUi { host.showUpdateFailedDialog() }
+            } finally {
+                AppState.isUpdating = false
+                updateInFlight.set(false)
+                runOnUi { host.showProgressOverlay(false, autoConnectStyle = false) }
+            }
             fetchTraffic()
         }.start()
     }
@@ -109,7 +149,7 @@ object SubscriptionFlows {
         val host = host ?: return
         runOnUi { host.showProgressOverlay(true, autoConnectStyle = false) }
         val gsi = CoreBridge.fetchSubscription(AppState.subToken)
-        if (gsi == null) {
+        if (gsi == null || gsi.servers.isNullOrBlank() || gsi.servers == "err") {
             runOnUi {
                 host.showProgressOverlay(false, autoConnectStyle = false)
                 host.showUpdateFailedDialog()
@@ -123,7 +163,11 @@ object SubscriptionFlows {
         } catch (e: Exception) {
             // Non-fatal.
         }
-        Libv2ray.setWarpSettings(warp.ipv4, warp.ipv6, warp.ipScanEnabled)
+        try {
+            Libv2ray.setWarpSettings(warp.ipv4, warp.ipv6, warp.ipScanEnabled)
+        } catch (e: Exception) {
+            // Core unavailable; the list update itself must still land.
+        }
 
         // Persist the new update hash on its own thread, as the original did.
         Thread { saveUpdateHash() }.start()
@@ -131,20 +175,40 @@ object SubscriptionFlows {
         try {
             val type = object : TypeToken<List<CountryConf>>() {}.type
             val countries: List<CountryConf> = Gson().fromJson(gsi.servers, type) ?: emptyList()
+            // Carry measured ping/proto over only for configs that are
+            // byte-identical (same name AND same outbounds). A changed
+            // server or a new protocol starts unmeasured (pingVal 0)
+            // instead of inheriting a stale delay for a different config.
+            val previousByIdentity = AppState.configs.associateBy { it.name to it.outbounds }
             val rebuilt = ArrayList<ServerConfig>()
             rebuilt.add(ServerConfig(MainApplication.AUTO_CONNECT_NAME, "[]"))
             for (country in countries) {
                 val entriesJson = Gson().toJson(country.outbounds)
-                rebuilt.add(ServerConfig(country.name, entriesJson))
+                val config = ServerConfig(country.name, entriesJson)
+                previousByIdentity[country.name to entriesJson]?.let { old ->
+                    config.pingVal = old.pingVal
+                    config.proto = old.proto
+                }
+                rebuilt.add(config)
+            }
+            // Keep the selection on the same server when it still exists;
+            // otherwise clamp the position into the new list's range so
+            // selectedPos/selectedConfig can never point past the end.
+            val previousSelectedName = AppState.selectedConfig?.name
+            val sameNamePos = rebuilt.indexOfFirst { it.name == previousSelectedName }
+            AppState.selectedPos = when {
+                sameNamePos >= 0 -> sameNamePos
+                else -> AppState.selectedPos.coerceIn(0, rebuilt.lastIndex)
             }
             AppState.configs = rebuilt
+            AppState.configGeneration.incrementAndGet()
             try {
                 SettingsStore.configs = rebuilt
+                SettingsStore.selectedPos = AppState.selectedPos
             } catch (e: Exception) {
                 // Non-fatal.
             }
-            AppState.selectedConfig =
-                rebuilt.getOrNull(AppState.selectedPos) ?: rebuilt.firstOrNull()
+            AppState.selectedConfig = rebuilt.getOrNull(AppState.selectedPos)
             runOnUi {
                 host.showProgressOverlay(false, autoConnectStyle = false)
                 host.rebuildAdapter()
@@ -211,53 +275,84 @@ object SubscriptionFlows {
 
     fun pingAll() {
         val host = host ?: return
+        if (AppState.isUpdating) return
+        if (!pingInFlight.compareAndSet(false, true)) return
         AppState.isPinging = true
         runOnUi {
             host.lockOrientation()
             host.showProgressOverlay(true, autoConnectStyle = true)
             host.setListClickable(false)
         }
+        // Snapshot list + generation: results are applied only while this
+        // exact list is still current. If an update replaces the list
+        // mid-ping, late results for the old configs are discarded rather
+        // than written into superseded objects / notified by stale index.
         val configs = AppState.configs
+        val generation = AppState.configGeneration.get()
+        fun stillCurrent() = AppState.configGeneration.get() == generation &&
+            AppState.configs === configs
         val testThread = Thread {
-            val threads = ArrayList<Thread>()
-            for ((index, config) in configs.withIndex()) {
-                if (config.name == MainApplication.AUTO_CONNECT_NAME) continue
-                val thread = Thread {
+            try {
+                val threads = ArrayList<Thread>()
+                for ((index, config) in configs.withIndex()) {
+                    if (config.name == MainApplication.AUTO_CONNECT_NAME) continue
+                    if (!stillCurrent()) break
+                    val thread = Thread {
+                        try {
+                            val result = CoreBridge.analyze(config.outbounds)
+                            if (stillCurrent()) {
+                                config.proto = formatProto(result, tileStyle = false)
+                                // delay <= 0 from the core means the probe
+                                // failed (e.g. unsupported new protocol):
+                                // record an explicit failure, not a stale
+                                // or zero value that renders as -1 forever.
+                                config.pingVal = if (result.delay > 0) result.delay else -1L
+                                runOnUi { host.notifyConfigChanged(index) }
+                            }
+                        } catch (e: Exception) {
+                            if (stillCurrent()) {
+                                config.proto = ""
+                                config.pingVal = -1L
+                                runOnUi { host.notifyConfigChanged(index) }
+                            }
+                        }
+                    }
+                    thread.start()
+                    threads.add(thread)
+                    pingChildren.add(thread)
                     try {
-                        val result = CoreBridge.analyze(config.outbounds)
-                        config.proto = formatProto(result, tileStyle = false)
-                        config.pingVal = result.delay
-                        runOnUi { host.notifyConfigChanged(index) }
-                    } catch (e: Exception) {
-                        // A failed probe leaves the old values in place.
+                        Thread.sleep(STAGGER_MS)
+                    } catch (e: InterruptedException) {
+                        break
                     }
                 }
-                thread.start()
-                threads.add(thread)
-                try {
-                    Thread.sleep(STAGGER_MS)
-                } catch (e: InterruptedException) {
-                    break
+                for (thread in threads) {
+                    try {
+                        thread.join()
+                    } catch (e: InterruptedException) {
+                        break
+                    }
                 }
-            }
-            for (thread in threads) {
-                try {
-                    thread.join()
-                } catch (e: InterruptedException) {
-                    break
+                // Persist only the list we measured, and only if it is
+                // still the current one — never overwrite a newer
+                // subscription list with ping state for an older one.
+                if (stillCurrent()) {
+                    try {
+                        SettingsStore.configs = configs
+                    } catch (e: Exception) {
+                        // Non-fatal.
+                    }
                 }
-            }
-            try {
-                SettingsStore.configs = AppState.configs
-            } catch (e: Exception) {
-                // Non-fatal.
-            }
-            AppState.isPinging = false
-            runOnUi {
-                host.showProgressOverlay(false, autoConnectStyle = true)
-                if (!AppState.isConnected && !AppState.isAutoConnecting && !AppState.isConnecting) {
-                    host.restoreOrientation()
-                    host.setListClickable(true)
+            } finally {
+                pingChildren.clear()
+                AppState.isPinging = false
+                pingInFlight.set(false)
+                runOnUi {
+                    host.showProgressOverlay(false, autoConnectStyle = true)
+                    if (!AppState.isConnected && !AppState.isAutoConnecting && !AppState.isConnecting) {
+                        host.restoreOrientation()
+                        host.setListClickable(true)
+                    }
                 }
             }
         }
@@ -273,7 +368,10 @@ object SubscriptionFlows {
      * pre-connect UI (orientation lock, toasts) before calling this.
      */
     fun connectSelected(fromTile: Boolean) {
-        val selected = AppState.selectedConfig ?: return
+        // Re-sync selection with the highlighted row first: a subscription
+        // update replaces the config list, so the cached selectedConfig
+        // may point at a superseded entry (or a stale position).
+        val selected = SelectionRestore.restoreSelection() ?: return
         if (selected.name == MainApplication.AUTO_CONNECT_NAME) {
             autoConnect(fromTile)
             return
@@ -282,7 +380,7 @@ object SubscriptionFlows {
             try {
                 val result = CoreBridge.analyze(selected.outbounds)
                 selected.proto = formatProto(result, tileStyle = fromTile)
-                selected.pingVal = result.delay
+                selected.pingVal = if (result.delay > 0) result.delay else -1L
                 CoreBridge.startVpnService(
                     AppState.appCtx, selected.name, result.outbound, result.core
                 )
@@ -292,6 +390,9 @@ object SubscriptionFlows {
                     AppState.isAutoConnecting = false
                 }
             } catch (e: Exception) {
+                selected.pingVal = -1L
+                val index = AppState.configs.indexOf(selected)
+                if (index >= 0) runOnUi { host?.notifyConfigChanged(index) }
                 if (fromTile) {
                     AppState.isConnected = false
                     AppState.isConnecting = false
@@ -307,16 +408,22 @@ object SubscriptionFlows {
     private fun autoConnect(fromTile: Boolean) {
         AppState.isAutoConnecting = true
         val selected = AppState.selectedConfig ?: return
+        // Exactly one candidate may win and start the VPN; the old
+        // check-then-set on isAutoConnecting let several staggered
+        // threads pass the check together and race startVpnService.
+        val winnerClaimed = AtomicBoolean(false)
         for (config in AppState.configs) {
             if (config.name == MainApplication.AUTO_CONNECT_NAME) continue
             Thread {
                 if (!AppState.isAutoConnecting) return@Thread
                 try {
                     val result = CoreBridge.analyze(config.outbounds)
-                    if (!AppState.isAutoConnecting) return@Thread
+                    if (!winnerClaimed.compareAndSet(false, true)) return@Thread
                     AppState.isAutoConnecting = false
-                    selected.proto = formatProto(result, tileStyle = fromTile)
-                    selected.pingVal = result.delay
+                    config.proto = formatProto(result, tileStyle = fromTile)
+                    config.pingVal = if (result.delay > 0) result.delay else -1L
+                    selected.proto = config.proto
+                    selected.pingVal = config.pingVal
                     CoreBridge.startVpnService(
                         AppState.appCtx, selected.name, result.outbound, result.core
                     )
@@ -325,6 +432,7 @@ object SubscriptionFlows {
                         AppState.isConnecting = false
                     }
                 } catch (e: Exception) {
+                    config.pingVal = -1L
                     // Another candidate may still win the race.
                 }
             }.start()

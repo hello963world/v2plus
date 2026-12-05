@@ -186,7 +186,9 @@ class MainActivity : AppCompatActivity(),
     // -- FAB / connection state -------------------------------------------------
 
     private fun onFabClicked() {
-        if (AppState.isConnected) {
+        if (AppState.isConnected || AppState.isKillSwitchBlocking) {
+            // Explicit user disconnect; also releases a kill-switch
+            // block (user intent always wins).
             CoreBridge.stopVpn(this)
             return
         }
@@ -357,7 +359,12 @@ class MainActivity : AppCompatActivity(),
     }
 
     override fun notifyConfigChanged(position: Int) {
-        adapter?.notifyItemChanged(position)
+        // A ping result can arrive after the list was replaced with a
+        // shorter one; never notify outside the current adapter's range.
+        val current = adapter ?: return
+        if (position in 0 until current.itemCount) {
+            current.notifyItemChanged(position)
+        }
     }
 
     override fun setListClickable(clickable: Boolean) {
@@ -428,6 +435,8 @@ class MainActivity : AppCompatActivity(),
 
     override fun wipeSubscription() {
         CoreBridge.stopVpn(this)
+        // Invalidate any in-flight ping/update results for the old list.
+        AppState.configGeneration.incrementAndGet()
         val fresh = arrayListOf(ServerConfig(MainApplication.AUTO_CONNECT_NAME, "[]"))
         AppState.configs = fresh
         AppState.selectedPos = 0

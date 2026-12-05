@@ -45,6 +45,17 @@ object AppState {
 
     var irDirectState: Boolean = true
     var isDarkMode: Boolean = false
+
+    /** Kill-switch setting, mirrored from SettingsStore (default on). */
+    @Volatile var killSwitchEnabled: Boolean = true
+
+    /**
+     * True while the kill switch is holding the blackhole TUN after
+     * an unexpected tunnel drop (see KillSwitchPolicy). The UI uses
+     * this so the FAB / QS tile release the block on tap instead of
+     * trying to connect over it.
+     */
+    @Volatile var isKillSwitchBlocking: Boolean = false
     var proxyAddr: String = "0.0.0.0:20800"
 
     var subToken: String = ""
@@ -53,6 +64,15 @@ object AppState {
     var endDate: String = "-"
 
     var configs: ArrayList<ServerConfig> = arrayListOf()
+
+    /**
+     * Bumped whenever the config list is replaced (subscription update,
+     * wipe). In-flight ping/update work captures the generation it started
+     * with and discards its results if the generation has moved on, so a
+     * slow probe against a superseded list can never write stale delays
+     * into (or persist over) the current list.
+     */
+    val configGeneration = java.util.concurrent.atomic.AtomicLong(0)
     var countries: HashMap<String, Country> = hashMapOf()
 
     /** Launcher apps shown on the per-app tunneling screen. */
