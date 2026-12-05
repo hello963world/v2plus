@@ -1,0 +1,4 @@
+# Go core build outputs
+build/
+*.aar
+*.so

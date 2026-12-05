@@ -38,8 +38,8 @@ android {
         // against each AAR's manifest; the highest is 24).
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -72,17 +72,24 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    // The recovered libv2ray.so is shipped as a prebuilt jniLib (both
-    // ABIs); libmmkv.so comes from the MMKV AAR below — do not
-    // duplicate it. Legacy packaging (compressed .so, extracted at
-    // install) is kept deliberately: uncompressed storage would grow
-    // the APK from ~47 MB to ~124 MB because the Go core is ~111 MB
-    // across both ABIs. 16 KB page-size compatibility is provided by
-    // the ELF LOAD alignment of the .so files (both are 0x4000 after
-    // the MMKV update), not by APK storage alignment.
+    // The Go core (sing-box v1.14.7 + xray-core v26.11.9, built with
+    // Go 1.27.4 from the source in core/) ships as app/libs/libv2ray.aar
+    // carrying the gomobile bindings (io.nekohasekai.libbox/libv2ray)
+    // and libv2ray.so for both ABIs; the same .so files are also in
+    // jniLibs for the manual sandbox build pipeline, hence pickFirsts.
+    // libmmkv.so comes from the MMKV AAR below — do not duplicate it.
+    // Legacy packaging (compressed .so, extracted at install) is kept
+    // deliberately: uncompressed storage would more than double the APK
+    // because the Go core is ~150 MB across both ABIs. 16 KB page-size
+    // compatibility is provided by the ELF LOAD alignment of the arm64
+    // .so files (0x4000), not by APK storage alignment.
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            pickFirsts += setOf(
+                "lib/arm64-v8a/libv2ray.so",
+                "lib/armeabi-v7a/libv2ray.so",
+            )
         }
     }
 }
@@ -124,4 +131,8 @@ dependencies {
 
     // FABProgressCircle is vendored in-source (com.github.jorgecastilloprz):
     // the JitPack artifact is no longer published. See REBUILD_NOTES.md.
+
+    // Go core: gomobile bindings + libv2ray.so (both ABIs), built from
+    // core/ with Go 1.27.4 / sing-box v1.14.7 / xray-core v26.11.9.
+    implementation(files("libs/libv2ray.aar"))
 }

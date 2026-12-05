@@ -1,0 +1,295 @@
+package libv2ray
+
+import (
+	"encoding/json"
+	"fmt"
+	"net"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// parseOutboundEntries parses the JSON array Kotlin stores per country:
+// [{address, class, core, id, outbound:<raw object>}, ...].
+func parseOutboundEntries(outboundsJSON string) ([]OutboundEntry, error) {
+	var entries []OutboundEntry
+	if err := json.Unmarshal([]byte(outboundsJSON), &entries); err != nil {
+		return nil, fmt.Errorf("parse outbounds: %w", err)
+	}
+	return entries, nil
+}
+
+// outboundObject decodes an entry's raw outbound into a mutable map.
+// The original treated the outbound as dialect-neutral JSON and only
+// rewrote the tag during conversion; we do the same (pass-through).
+func outboundObject(e OutboundEntry) (map[string]any, error) {
+	if len(e.Outbound) == 0 {
+		return nil, fmt.Errorf("entry %q: empty outbound", e.ID)
+	}
+	var obj map[string]any
+	if err := json.Unmarshal(e.Outbound, &obj); err != nil {
+		return nil, fmt.Errorf("entry %q: outbound is not a JSON object: %w", e.ID, err)
+	}
+	return obj, nil
+}
+
+// coreTag is the outbound tag each core's config template routes to:
+// xray routing forces everything to "proxy-xray"; sing-box route.final is
+// "proxy-singbox" (recovered from the templates).
+func coreTag(core string) string {
+	if core == "xray" {
+		return "proxy-xray"
+	}
+	return "proxy-singbox"
+}
+
+// convertOutbound returns the single-outbound JSON for an entry, with the
+// tag for its core injected. Other fields pass through untouched --
+// protocol parameter defaults belong to the cores, not the glue -- with
+// one sanitization: "allowInsecure" is stripped recursively, because
+// current xray-core (v26.x) hard-errors on it instead of ignoring it
+// (RESEARCH_SINGBOX_XRAY.md section 2). Legacy sing-box fields in
+// server-supplied outbounds (1.10-era shapes) remain a compatibility risk
+// to test against the real subscription payload.
+func convertOutbound(e OutboundEntry) (string, error) {
+	obj, err := outboundObject(e)
+	if err != nil {
+		return "", err
+	}
+	stripKeyRecursive(obj, "allowInsecure")
+	obj["tag"] = coreTag(e.Core)
+	b, err := json.Marshal(obj)
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}
+
+// outboundType extracts the protocol label: xray dialect uses "protocol",
+// sing-box dialect uses "type".
+func outboundType(e OutboundEntry) string {
+	obj, err := outboundObject(e)
+	if err != nil {
+		return ""
+	}
+	for _, k := range []string{"protocol", "type"} {
+		if v, ok := obj[k].(string); ok && v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// outboundServerAddr extracts host:port of the remote server from either
+// dialect: sing-box {server, server_port}; xray vnext[0]/servers[0]
+// {address, port}. Falls back to the entry's address field.
+func outboundServerAddr(e OutboundEntry) (host string, port int, ok bool) {
+	obj, err := outboundObject(e)
+	if err == nil {
+		if s, isStr := obj["server"].(string); isStr && s != "" {
+			return s, intOf(obj["server_port"]), true
+		}
+		// xray dialect nests vnext/servers under "settings".
+		settings, _ := obj["settings"].(map[string]any)
+		for _, key := range []string{"vnext", "servers"} {
+			arr, isArr := settings[key].([]any)
+			if !isArr {
+				arr, isArr = obj[key].([]any)
+			}
+			if isArr && len(arr) > 0 {
+				if first, isObj := arr[0].(map[string]any); isObj {
+					if a, isStr := first["address"].(string); isStr && a != "" {
+						return a, intOf(first["port"]), true
+					}
+				}
+			}
+		}
+	}
+	if e.Address != "" {
+		if h, p, err := net.SplitHostPort(e.Address); err == nil {
+			n, _ := strconv.Atoi(p)
+			return h, n, true
+		}
+		return e.Address, 0, true
+	}
+	return "", 0, false
+}
+
+func stripKeyRecursive(v any, key string) {
+	switch node := v.(type) {
+	case map[string]any:
+		delete(node, key)
+		for _, child := range node {
+			stripKeyRecursive(child, key)
+		}
+	case []any:
+		for _, child := range node {
+			stripKeyRecursive(child, key)
+		}
+	}
+}
+
+func intOf(v any) int {
+	switch n := v.(type) {
+	case float64:
+		return int(n)
+	case string:
+		i, _ := strconv.Atoi(n)
+		return i
+	}
+	return 0
+}
+
+// probeFunc measures one entry's delay in milliseconds; -1 means
+// unreachable.
+type probeFunc func(e OutboundEntry) int64
+
+// outboundProbe is the probe used by Sco. Tests replace it.
+var outboundProbe probeFunc = throughOutboundProbe
+
+// probeTimeout bounds a single probe (core start excluded).
+// ASSUMPTION A-TIMEOUT: original value unknown (Kotlin staggers
+// per-server sco calls by 40 ms; Go-side timeout not recovered).
+var probeTimeout = 5 * time.Second
+
+// probeURL is the through-outbound delay target recovered from the
+// original binary. Tests override it with a local 204 server.
+var probeURL = "https://www.google.com/generate_204"
+
+// throughOutboundProbe implements the recovered delay measurement: spin
+// up an ephemeral core instance for the candidate outbound behind a
+// loopback SOCKS inbound, then time an HTTPS GET generate_204 (expect
+// 204) through it. Core start time is excluded from the measurement.
+//   - core "xray": ephemeral xray-core instance
+//   - core "singbox": ephemeral sing-box instance (mixed inbound)
+//   - core "wireguard": sing-box WireGuard endpoint; requires key
+//     material in the outbound (probing never registers a Warp identity)
+func throughOutboundProbe(e OutboundEntry) int64 {
+	converted, err := convertOutbound(e)
+	if err != nil {
+		return -1
+	}
+	port := GetFreePort()
+	if port <= 0 {
+		return -1
+	}
+	var stop func()
+	switch e.Core {
+	case "xray":
+		cfg := GenXrayJson(converted, "127.0.0.1", port)
+		if cfg == "" {
+			return -1
+		}
+		instance, err := startXray(cfg)
+		if err != nil {
+			return -1
+		}
+		stop = func() { _ = instance.Close() }
+	case "wireguard":
+		id, endpoint, ok := parseWarpOutbound(string(e.Outbound))
+		if !ok {
+			return -1
+		}
+		cfg, err := genWarpSocksConfig(id, endpoint, "127.0.0.1", port)
+		if err != nil {
+			return -1
+		}
+		instance, err := startSingBox(cfg)
+		if err != nil {
+			return -1
+		}
+		stop = func() { _ = instance.Close() }
+	default: // "singbox" and anything else: sing-box dialect
+		cfg := GenSingBoxMixedJson(converted, "127.0.0.1", port)
+		if cfg == "" {
+			return -1
+		}
+		instance, err := startSingBox(cfg)
+		if err != nil {
+			return -1
+		}
+		stop = func() { _ = instance.Close() }
+	}
+	defer stop()
+
+	proxyAddr := net.JoinHostPort("127.0.0.1", strconv.FormatInt(port, 10))
+	if !waitSocksReady(proxyAddr, 2*time.Second) {
+		return -1
+	}
+	start := time.Now()
+	if err := probeThroughSocks(proxyAddr, probeURL, probeTimeout); err != nil {
+		return -1
+	}
+	return time.Since(start).Milliseconds()
+}
+
+// waitSocksReady polls until the ephemeral SOCKS inbound accepts TCP.
+func waitSocksReady(proxyAddr string, timeout time.Duration) bool {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		conn, err := net.DialTimeout("tcp", proxyAddr, 200*time.Millisecond)
+		if err == nil {
+			_ = conn.Close()
+			return true
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return false
+}
+
+// Sco analyses one country's outbound list: probes every entry
+// concurrently, picks the lowest-delay reachable one, and returns it
+// converted + tagged. Kotlin uses the same call for "ping", Auto Connect
+// racing, and connect-time conversion.
+//
+// ASSUMPTION A-SCO-PICK: that sco itself races the entries and returns the
+// winner (rather than e.g. always entry[0]) is inferred from the Java call
+// sites; extraction/core-integration must confirm.
+// ASSUMPTION A-DELAY: unreachable entries report Delay=-1; if all entries
+// are unreachable, the first entry is returned with Delay=-1 so the UI can
+// still display/convert it.
+// ASSUMPTION A-GLASS: Glass is set to the entry's "class" value; its real
+// meaning is Go-internal and was not recoverable.
+func Sco(outboundsJSON string) *ConnectionOutbound {
+	entries, err := parseOutboundEntries(outboundsJSON)
+	if err != nil || len(entries) == 0 {
+		return &ConnectionOutbound{Delay: -1}
+	}
+	delays := make([]int64, len(entries))
+	var wg sync.WaitGroup
+	for i, e := range entries {
+		wg.Add(1)
+		go func(i int, e OutboundEntry) {
+			defer wg.Done()
+			delays[i] = outboundProbe(e)
+		}(i, e)
+	}
+	wg.Wait()
+
+	best := 0
+	for i := range entries {
+		if delays[i] >= 0 && (delays[best] < 0 || delays[i] < delays[best]) {
+			best = i
+		}
+	}
+	e := entries[best]
+	converted, err := convertOutbound(e)
+	if err != nil {
+		converted = string(e.Outbound)
+	}
+	id, _ := strconv.ParseInt(strings.TrimSpace(e.ID), 10, 64)
+	addr := e.Address
+	if host, port, ok := outboundServerAddr(e); ok && port != 0 {
+		addr = net.JoinHostPort(host, strconv.Itoa(port))
+	}
+	return &ConnectionOutbound{
+		Id:       id,
+		Address:  addr,
+		Core:     e.Core,
+		Glass:    int64(e.Classification),
+		Outbound: converted,
+		Delay:    delays[best],
+		Type:     outboundType(e),
+	}
+}

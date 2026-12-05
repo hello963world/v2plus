@@ -357,3 +357,71 @@ before the new core AAR exists:
 5. Subscription flows against the real endpoint, QR camera,
    QS tile, connection-owner lookups (process rules if the server
    config uses them).
+
+## v1.2.0 — new Go core integration (Go 1.27.4 / sing-box v1.14.7 / xray-core v26.11.9)
+
+The recovered prebuilt core (Go 1.22.1, sing-box v1.10.2, xray-core
+v1.8.24) is replaced by a from-scratch rebuild. The subscription
+endpoint and glue contract were extracted from the old binary
+(`GET https://sr3.tirtash.com/?token=<token>`, `User-Agent: v2plus`;
+one endpoint serves bja/bla/gsh). Glue source now lives in `core/`
+(module `github.com/hello963world/v2plus-gocore/glue`); the built
+artifact is `app/libs/libv2ray.aar` (gomobile, `-javapkg=io.nekohasekai`,
+`-androidapi 26`, arm64-v8a + armeabi-v7a), wired in Gradle as
+`implementation(files("libs/libv2ray.aar"))` with jniLibs `pickFirsts`
+(the same `.so` files also sit in `jniLibs/` for the manual sandbox
+pipeline). The vendored hand-mirrored binding sources
+(`io/nekohasekai/**`, `go/**`) are deleted; bindings come from the
+AAR's `classes.jar`.
+
+* Size growth: arm64 `libv2ray.so` 58,022,600 → 76,766,928 bytes
+  (v7a 53,246,944 → 72,874,240); signed APK 63,652,073 bytes.
+  Arm64 LOAD alignment 0x4000 (16 KB pages) on every shipped `.so`.
+* API adaptation: Kotlin call sites needed **no changes** — the port
+  had already targeted the generated surface, and the full app
+  compiled clean against the real `classes.jar`. The one TODO-VERIFY
+  from the port is resolved: generated `Libbox.DNSModeDisabled/
+  Native/Hijack` = `"disabled"/"native"/"hijack"`, exactly as
+  hand-mirrored; `InterfaceType` values likewise confirmed.
+* Warp is reimplemented without warp-plus (thin registration/scanner
+  + sing-box WireGuard endpoint). Generated sing-box configs use the
+  v1.14.7 schema; the v1 `.srs` Iran rule-sets remain readable.
+* Also in this release: edge-to-edge header fix (DrawerLayout
+  insets), Iran flag + all 28 remaining country flags (66 total),
+  per-app tunneling crash fix, server-selection restore on fresh
+  open, subscription-update/negative-ping fix, working kill switch
+  (blackhole TUN on unexpected drop, bounded reconnect, explicit
+  user disconnect always wins).
+
+### Build + test evidence (and its limits)
+
+* Manual pipeline (Gradle daemon still blocked in the sandbox):
+  manifest merge incl. the core AAR manifest, aapt2 link
+  (min 26 / target 36 / versionCode 3 / 1.2.0), kotlinc 2.5.0
+  (32 sources, zero errors against the real bindings), D8
+  `--min-api 26` (12 dex), zipalign `-P 16`, apksigner v1+v2+v3
+  with the owner's key (cert CN=WeTasks, O=Hamkar).
+* Verified: badging `com.hamkar.v2plus` 3/1.2.0, minSdk 26,
+  targetSdk 36, both ABIs; `zipalign -c -P 16` passes; Robolectric
+  launch test (SDK 36) **2/2 pass** with the new bindings on the
+  classpath (native core unavailable on JVM, guarded path).
+* Not device-verified: everything below needs the owner's phone.
+
+### Device-test checklist (Redmi Note 14)
+
+1. Launch: no crash, header/toolbar fully below the status bar,
+   drawer header/footer clear of system bars.
+2. Subscription update with the real token, pressed repeatedly:
+   server list refreshes, ping shows fresh values (no stale
+   negatives), no restart needed after config/protocol changes.
+3. Fresh open with a previously selected server: Connect works
+   immediately (no "select a server" detour).
+4. Connect in each mode (singbox / xray upstream / Warp); traffic
+   passes, DNS resolves, IR-direct rules apply.
+5. Per-app tunneling screen opens, toggles persist, excluded apps
+   bypass the tunnel.
+6. Kill switch ON: force a tunnel drop (airplane-mode toggle /
+   kill core) — traffic must not leak; explicit disconnect still
+   restores normal networking. (Hard guarantee remains Android's
+   Always-on VPN + "Block connections without VPN".)
+7. QR scan import, QS tile toggle, Auto Connect.
