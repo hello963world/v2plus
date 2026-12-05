@@ -123,7 +123,7 @@ object SubscriptionFlows {
             return
         }
         if (host?.isOnline() == false) {
-            toast("Please check your internet connection")
+            toast(AppState.appCtx.getString(R.string.check_connection))
             return
         }
         if (!importInFlight.compareAndSet(false, true)) {

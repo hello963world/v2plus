@@ -184,6 +184,7 @@
     <string name="qr_no_code_in_image">No QR code found in that image</string>
     <string name="qr_camera_start_failed">Couldn\'t start the camera: %1$s</string>
     <string name="qr_no_token">QR code does not contain a subscription token</string>
+    <string name="check_connection">Please check your internet connection</string>
     <string name="qr_check_connection">Please check your internet connection</string>
     <string name="qr_invalid_token">Invalid subscription token</string>
     <string name="qr_server_unreachable">Couldn\'t reach the subscription server. Try again.</string>

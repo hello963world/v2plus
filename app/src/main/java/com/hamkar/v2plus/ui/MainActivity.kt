@@ -391,7 +391,7 @@ class MainActivity : AppCompatActivity(),
             return
         }
         if (!isOnline()) {
-            toastLong("Please check your internet connection")
+            toastLong(getString(R.string.check_connection))
             return
         }
         AppState.isConnecting = true
@@ -555,7 +555,7 @@ class MainActivity : AppCompatActivity(),
                     AppState.isConnected -> toastLong("Disconnect the VPN first, then update")
                     AppState.isUpdating || AppState.isPinging -> toastLong("Please wait…")
                     AppState.subToken.isEmpty() -> toastLong("Add your subscription token first")
-                    !isOnline() -> toastLong("Please check your internet connection")
+                    !isOnline() -> toastLong(getString(R.string.check_connection))
                     else -> SubscriptionFlows.updateSubscription(explicit = true)
                 }
                 return true
@@ -566,7 +566,7 @@ class MainActivity : AppCompatActivity(),
                     // is excluded from the TUN, so probe sockets bypass
                     // the tunnel and measure the direct path.
                     AppState.isUpdating || AppState.isPinging -> toastLong("Please wait…")
-                    !isOnline() -> toastLong("Please check your internet connection")
+                    !isOnline() -> toastLong(getString(R.string.check_connection))
                     else -> SubscriptionFlows.pingAll(explicit = true)
                 }
                 return true
@@ -643,7 +643,7 @@ class MainActivity : AppCompatActivity(),
             if (isOnline()) {
                 SubscriptionFlows.updateSubscription(explicit = true)
             } else {
-                toastLong("Please check your internet connection")
+                toastLong(getString(R.string.check_connection))
             }
         }
     }
@@ -900,7 +900,7 @@ class MainActivity : AppCompatActivity(),
                     showPanel(locations = true)
                     when {
                         AppState.isUpdating || AppState.isPinging -> toastLong("Please wait…")
-                        !isOnline() -> toastLong("Please check your internet connection")
+                        !isOnline() -> toastLong(getString(R.string.check_connection))
                         else -> SubscriptionFlows.pingAll(explicit = true)
                     }
                     true
@@ -1206,7 +1206,7 @@ class MainActivity : AppCompatActivity(),
                 if (isOnline()) {
                     SubscriptionFlows.updateSubscription(explicit = true)
                 } else {
-                    toastLong("Please check your internet connection")
+                    toastLong(getString(R.string.check_connection))
                 }
             }
             .setNegativeButton("Close", null)

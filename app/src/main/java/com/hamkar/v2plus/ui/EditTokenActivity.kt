@@ -150,7 +150,7 @@ class EditTokenActivity : AppCompatActivity() {
             return
         }
         if (!isOnline()) {
-            showStatus("Please check your internet connection", error = true)
+            showStatus(getString(R.string.check_connection), error = true)
             card.errorShake()
             return
         }
