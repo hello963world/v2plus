@@ -145,9 +145,7 @@
                         android:layout_marginTop="@dimen/space_20"
                         app:cardBackgroundColor="?attr/colorSurface"
                         app:cardCornerRadius="@dimen/home_card_radius"
-                        app:cardElevation="@dimen/elevation_flat"
-                        app:strokeColor="?attr/colorOutlineVariant"
-                        app:strokeWidth="@dimen/hairline">
+                        app:cardElevation="@dimen/home_card_elevation">
                         <LinearLayout
                             android:orientation="horizontal"
                             android:gravity="center_vertical"
@@ -203,6 +201,211 @@
                                 android:importantForAccessibility="no" />
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
+
+                    <!-- Smart / Recent mini cards (D7) -->
+                    <LinearLayout
+                        android:orientation="horizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/screen_padding_h"
+                        android:layout_marginEnd="@dimen/screen_padding_h"
+                        android:layout_marginTop="@dimen/card_gap">
+                        <com.google.android.material.card.MaterialCardView
+                            android:id="@+id/home_smart_card"
+                            android:focusable="true"
+                            android:clickable="true"
+                            android:foreground="?attr/selectableItemBackground"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="@dimen/space_6"
+                            app:cardBackgroundColor="?attr/colorSurface"
+                            app:cardCornerRadius="@dimen/home_card_radius"
+                            app:cardElevation="@dimen/home_card_elevation">
+                            <LinearLayout
+                                android:orientation="vertical"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:minHeight="@dimen/home_mini_min_height"
+                                android:padding="@dimen/card_padding">
+                                <LinearLayout
+                                    android:orientation="horizontal"
+                                    android:gravity="center_vertical"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content">
+                                    <ImageView
+                                        android:layout_width="@dimen/home_mini_icon_size"
+                                        android:layout_height="@dimen/home_mini_icon_size"
+                                        android:src="@drawable/ic_zap"
+                                        android:tint="?attr/colorPrimary"
+                                        android:importantForAccessibility="no" />
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginStart="@dimen/space_6"
+                                        android:text="@string/home_smart_location"
+                                        android:textSize="12sp"
+                                        android:textColor="?attr/colorOnSurfaceVariant" />
+                                </LinearLayout>
+                                <TextView
+                                    android:id="@+id/home_smart_name"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="@dimen/space_4"
+                                    android:maxLines="1"
+                                    android:ellipsize="end"
+                                    android:text="@string/home_no_server"
+                                    android:textSize="15sp"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:textColor="?attr/colorOnSurface" />
+                                <TextView
+                                    android:id="@+id/home_smart_sub"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:maxLines="1"
+                                    android:ellipsize="end"
+                                    android:text="@string/home_fastest_server"
+                                    android:textSize="12sp"
+                                    android:textColor="?attr/colorOnSurfaceVariant" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+                        <com.google.android.material.card.MaterialCardView
+                            android:id="@+id/home_recent_card"
+                            android:focusable="true"
+                            android:clickable="true"
+                            android:foreground="?attr/selectableItemBackground"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="@dimen/space_6"
+                            app:cardBackgroundColor="?attr/colorSurface"
+                            app:cardCornerRadius="@dimen/home_card_radius"
+                            app:cardElevation="@dimen/home_card_elevation">
+                            <LinearLayout
+                                android:orientation="vertical"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:minHeight="@dimen/home_mini_min_height"
+                                android:padding="@dimen/card_padding">
+                                <LinearLayout
+                                    android:orientation="horizontal"
+                                    android:gravity="center_vertical"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content">
+                                    <ImageView
+                                        android:layout_width="@dimen/home_mini_icon_size"
+                                        android:layout_height="@dimen/home_mini_icon_size"
+                                        android:src="@drawable/ic_history"
+                                        android:tint="?attr/colorPrimary"
+                                        android:importantForAccessibility="no" />
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginStart="@dimen/space_6"
+                                        android:text="@string/home_recent_location"
+                                        android:textSize="12sp"
+                                        android:textColor="?attr/colorOnSurfaceVariant" />
+                                </LinearLayout>
+                                <TextView
+                                    android:id="@+id/home_recent_name"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="@dimen/space_4"
+                                    android:maxLines="1"
+                                    android:ellipsize="end"
+                                    android:text="@string/home_none_yet"
+                                    android:textSize="15sp"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:textColor="?attr/colorOnSurface" />
+                                <TextView
+                                    android:id="@+id/home_recent_sub"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:maxLines="1"
+                                    android:ellipsize="end"
+                                    android:text="@string/home_recent_location"
+                                    android:textSize="12sp"
+                                    android:textColor="?attr/colorOnSurfaceVariant" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+                    </LinearLayout>
+                    <!-- Map card (D6): static world map, pin, server label.
+                         Non-interactive visual confirmation only. -->
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/home_map_card"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/screen_padding_h"
+                        android:layout_marginEnd="@dimen/screen_padding_h"
+                        android:layout_marginTop="@dimen/card_gap"
+                        app:cardBackgroundColor="@color/ev_map_tint"
+                        app:cardCornerRadius="@dimen/home_card_radius"
+                        app:cardElevation="@dimen/home_card_elevation">
+                        <FrameLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="@dimen/home_map_height">
+                            <ImageView
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:src="@drawable/bg_world_map"
+                                android:scaleType="centerCrop"
+                                android:importantForAccessibility="no" />
+                            <ImageView
+                                android:layout_width="@dimen/home_map_pin_size"
+                                android:layout_height="@dimen/home_map_pin_size"
+                                android:layout_gravity="center"
+                                android:src="@drawable/ic_map_pin"
+                                android:tint="?attr/colorPrimary"
+                                android:importantForAccessibility="no" />
+                            <LinearLayout
+                                android:orientation="horizontal"
+                                android:gravity="center_vertical"
+                                android:layout_gravity="bottom|start"
+                                android:layout_margin="@dimen/space_12"
+                                android:background="@drawable/bg_express_card"
+                                android:paddingStart="@dimen/space_8"
+                                android:paddingEnd="@dimen/space_12"
+                                android:paddingTop="@dimen/space_6"
+                                android:paddingBottom="@dimen/space_6"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content">
+                                <ImageView
+                                    android:id="@+id/home_map_flag"
+                                    android:layout_width="@dimen/home_map_flag_size"
+                                    android:layout_height="@dimen/home_map_flag_size"
+                                    android:background="@drawable/bg_flag_frame"
+                                    android:clipToOutline="true"
+                                    android:scaleType="centerCrop"
+                                    android:src="@drawable/unknown_country"
+                                    android:importantForAccessibility="no" />
+                                <LinearLayout
+                                    android:orientation="vertical"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="@dimen/space_8">
+                                    <TextView
+                                        android:id="@+id/home_map_name"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:maxLines="1"
+                                        android:ellipsize="end"
+                                        android:text="@string/home_no_server"
+                                        android:textSize="14sp"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:textColor="?attr/colorOnSurface" />
+                                    <TextView
+                                        android:id="@+id/home_map_sub"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:maxLines="1"
+                                        android:ellipsize="end"
+                                        android:text="@string/home_map_server"
+                                        android:textSize="11sp"
+                                        android:textColor="?attr/colorOnSurfaceVariant" />
+                                </LinearLayout>
+                            </LinearLayout>
+                        </FrameLayout>
+                    </com.google.android.material.card.MaterialCardView>
                     <!-- Info cards row -->
                     <LinearLayout
                         android:orientation="horizontal"
@@ -218,9 +421,7 @@
                             android:layout_marginEnd="@dimen/space_6"
                             app:cardBackgroundColor="?attr/colorSurface"
                             app:cardCornerRadius="@dimen/home_card_radius"
-                            app:cardElevation="@dimen/elevation_flat"
-                            app:strokeColor="?attr/colorOutlineVariant"
-                            app:strokeWidth="@dimen/hairline">
+                            app:cardElevation="@dimen/home_card_elevation">
                             <LinearLayout
                                 android:orientation="vertical"
                                 android:layout_width="match_parent"
@@ -230,7 +431,7 @@
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="@string/home_session"
+                                    android:text="@string/home_time_protected"
                                     android:textSize="12sp"
                                     android:textColor="?attr/colorOnSurfaceVariant" />
                                 <TextView
@@ -250,9 +451,30 @@
                                     android:layout_height="wrap_content"
                                     android:maxLines="1"
                                     android:ellipsize="end"
-                                    android:text="@string/home_session_idle"
+                                    android:text="@string/home_this_week"
                                     android:textSize="12sp"
                                     android:textColor="?attr/colorOnSurfaceVariant" />
+                                <LinearLayout
+                                    android:id="@+id/home_time_bars"
+                                    android:orientation="horizontal"
+                                    android:gravity="bottom"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="@dimen/home_bar_area_height"
+                                    android:layout_marginTop="@dimen/space_6" />
+                                <LinearLayout
+                                    android:orientation="horizontal"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="@dimen/space_2">
+                                    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:gravity="center" android:text="M" android:textSize="9sp" android:textColor="?attr/colorOnSurfaceVariant" />
+                                    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:gravity="center" android:text="T" android:textSize="9sp" android:textColor="?attr/colorOnSurfaceVariant" />
+                                    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:gravity="center" android:text="W" android:textSize="9sp" android:textColor="?attr/colorOnSurfaceVariant" />
+                                    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:gravity="center" android:text="T" android:textSize="9sp" android:textColor="?attr/colorOnSurfaceVariant" />
+                                    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:gravity="center" android:text="F" android:textSize="9sp" android:textColor="?attr/colorOnSurfaceVariant" />
+                                    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:gravity="center" android:text="S" android:textSize="9sp" android:textColor="?attr/colorOnSurfaceVariant" />
+                                    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:gravity="center" android:text="S" android:textSize="9sp" android:textColor="?attr/colorOnSurfaceVariant" />
+                                </LinearLayout>
+
                             </LinearLayout>
                         </com.google.android.material.card.MaterialCardView>
                         <com.google.android.material.card.MaterialCardView
@@ -266,9 +488,7 @@
                             android:layout_marginStart="@dimen/space_6"
                             app:cardBackgroundColor="?attr/colorSurface"
                             app:cardCornerRadius="@dimen/home_card_radius"
-                            app:cardElevation="@dimen/elevation_flat"
-                            app:strokeColor="?attr/colorOutlineVariant"
-                            app:strokeWidth="@dimen/hairline">
+                            app:cardElevation="@dimen/home_card_elevation">
                             <LinearLayout
                                 android:orientation="vertical"
                                 android:layout_width="match_parent"
@@ -304,6 +524,65 @@
                             </LinearLayout>
                         </com.google.android.material.card.MaterialCardView>
                     </LinearLayout>
+
+                    <!-- Security assistant row (D9) -->
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/home_security_card"
+                            android:focusable="true"
+                            android:clickable="true"
+                            android:foreground="?attr/selectableItemBackground"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/screen_padding_h"
+                        android:layout_marginEnd="@dimen/screen_padding_h"
+                        android:layout_marginTop="@dimen/card_gap"
+                        app:cardBackgroundColor="?attr/colorSurface"
+                        app:cardCornerRadius="@dimen/home_card_radius"
+                        app:cardElevation="@dimen/home_card_elevation">
+                        <LinearLayout
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:minHeight="@dimen/home_assistant_min_height"
+                            android:padding="@dimen/card_padding">
+                            <ImageView
+                                android:layout_width="@dimen/icon_size"
+                                android:layout_height="@dimen/icon_size"
+                                android:src="@drawable/ic_killswitch_black"
+                                android:tint="?attr/colorPrimary"
+                                android:importantForAccessibility="no" />
+                            <LinearLayout
+                                android:orientation="vertical"
+                                android:layout_width="0dp"
+                                android:layout_weight="1"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="@dimen/space_12">
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/home_security"
+                                    android:textSize="15sp"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:textColor="?attr/colorOnSurface" />
+                                <TextView
+                                    android:id="@+id/home_security_sub"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:maxLines="1"
+                                    android:ellipsize="end"
+                                    android:text="@string/home_security_kill_on"
+                                    android:textSize="12sp"
+                                    android:textColor="?attr/colorOnSurfaceVariant" />
+                            </LinearLayout>
+                            <ImageView
+                                android:layout_width="@dimen/icon_size"
+                                android:layout_height="@dimen/icon_size"
+                                android:src="@drawable/ic_chevron_right"
+                                android:tint="?attr/colorOnSurfaceVariant"
+                                android:importantForAccessibility="no" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
                     <!-- Connection test bar (existing flow) -->
                     <LinearLayout
                         android:id="@+id/layout_test"

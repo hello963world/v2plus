@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Static simplified world map for the home map card (design
+     reference: docs/design-expressvpn.md section 2 item 5). Original
+     abstract continent shapes drawn for V2PLUS; no map tiles, no
+     copied artwork. Land is a translucent teal so the same drawable
+     reads on both the light and dark map-card tints. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="360dp"
+    android:height="180dp"
+    android:viewportWidth="360"
+    android:viewportHeight="180">
+    <!-- North America -->
+    <path
+        android:fillColor="#4D5E8C7B"
+        android:pathData="M14,58 L34,42 L62,32 L96,28 L122,36 L132,50 L116,60 L110,76 L92,84 L80,70 L62,80 L50,68 L28,66 Z" />
+    <!-- Greenland -->
+    <path
+        android:fillColor="#4D5E8C7B"
+        android:pathData="M122,20 L146,15 L154,26 L134,33 L120,29 Z" />
+    <!-- South America -->
+    <path
+        android:fillColor="#4D5E8C7B"
+        android:pathData="M90,94 L110,90 L122,106 L116,138 L102,164 L91,140 L85,114 Z" />
+    <!-- Europe -->
+    <path
+        android:fillColor="#4D5E8C7B"
+        android:pathData="M166,44 L182,31 L204,34 L214,47 L200,55 L198,66 L183,63 L171,56 Z" />
+    <!-- Africa -->
+    <path
+        android:fillColor="#4D5E8C7B"
+        android:pathData="M168,74 L198,67 L218,79 L215,110 L201,139 L184,141 L171,112 L164,90 Z" />
+    <!-- Asia -->
+    <path
+        android:fillColor="#4D5E8C7B"
+        android:pathData="M216,40 L250,27 L298,28 L332,42 L326,60 L298,59 L284,75 L263,66 L247,79 L233,62 L218,57 Z" />
+    <!-- South-East Asia islands -->
+    <path
+        android:fillColor="#4D5E8C7B"
+        android:pathData="M266,88 L282,85 L287,93 L271,97 Z" />
+    <path
+        android:fillColor="#4D5E8C7B"
+        android:pathData="M292,93 L306,90 L309,99 L295,101 Z" />
+    <!-- Australia -->
+    <path
+        android:fillColor="#4D5E8C7B"
+        android:pathData="M286,118 L318,111 L334,123 L326,143 L297,145 L283,132 Z" />
+    <!-- New Zealand -->
+    <path
+        android:fillColor="#4D5E8C7B"
+        android:pathData="M340,148 L348,146 L350,153 L342,155 Z" />
+</vector>

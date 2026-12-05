@@ -185,4 +185,16 @@
     <dimen name="home_card_radius">14dp</dimen>
     <dimen name="home_status_icon_size">16dp</dimen>
     <dimen name="home_pin_size">16dp</dimen>
+    <!-- Home cards v2 (D6-D10): soft shadow, map + mini cards, week bars -->
+    <dimen name="home_card_elevation">2dp</dimen>
+    <dimen name="home_map_height">118dp</dimen>
+    <dimen name="home_map_pin_size">28dp</dimen>
+    <dimen name="home_map_flag_size">24dp</dimen>
+    <dimen name="home_mini_min_height">68dp</dimen>
+    <dimen name="home_mini_icon_size">18dp</dimen>
+    <dimen name="home_bar_area_height">30dp</dimen>
+    <dimen name="home_bar_width">10dp</dimen>
+    <dimen name="home_bar_max_height">26dp</dimen>
+    <dimen name="home_bar_min_height">3dp</dimen>
+    <dimen name="home_assistant_min_height">56dp</dimen>
 </resources>

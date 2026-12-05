@@ -118,6 +118,16 @@
     <string name="home_protocol_auto">Automatic</string>
     <string name="home_protocol_sub">Selected core</string>
     <string name="home_locations">VPN Locations</string>
+    <string name="home_smart_location">Smart Location</string>
+    <string name="home_recent_location">Recent Location</string>
+    <string name="home_fastest_server">Fastest server</string>
+    <string name="home_none_yet">None yet</string>
+    <string name="home_time_protected">Time Protected</string>
+    <string name="home_this_week">This week</string>
+    <string name="home_map_server">VPN server</string>
+    <string name="home_security">Security</string>
+    <string name="home_security_kill_on">Kill switch is on</string>
+    <string name="home_security_kill_off">Kill switch is off</string>
     <string name="bottom_nav_vpn">VPN</string>
     <string name="bottom_nav_locations">Locations</string>
     <string name="bottom_nav_ping">Ping</string>

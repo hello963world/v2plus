@@ -8,6 +8,19 @@ object HomeLogic {
         return "%02d:%02d:%02d".format(s / 3600, (s % 3600) / 60, s % 60)
     }
 
+    /**
+     * Weekly protected time -> ExpressVPN-style compact value:
+     * "<1h" under an hour, otherwise hours with at most one decimal
+     * ("3h", "2.5h"); days fold into hours ("49h").
+     */
+    fun formatProtected(totalSeconds: Long): String {
+        val s = totalSeconds.coerceAtLeast(0)
+        if (s < 3600) return "<1h"
+        val hours = s / 3600.0
+        return if (hours % 1.0 == 0.0) "${hours.toLong()}h"
+        else "%.1fh".format(hours)
+    }
+
     /** Bytes -> compact human size, e.g. 1.4 GB. */
     fun formatBytes(bytes: Long): String {
         val b = bytes.coerceAtLeast(0).toDouble()

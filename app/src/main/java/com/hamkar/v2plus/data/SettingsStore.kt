@@ -226,6 +226,28 @@ object SettingsStore {
         )
     }
 
+    /**
+     * Weekly protected-time buckets (Monday..Sunday, seconds) for the
+     * home "Time Protected" card. Stored buckets from a previous week
+     * read as zeros; see [ProtectedTime].
+     */
+    fun protectedWeekBuckets(nowMs: Long = System.currentTimeMillis()): List<Long> {
+        val (stamp, buckets) = ProtectedTime.decode(getString(KEY_PROTECTED_WEEK))
+        return ProtectedTime.currentBuckets(stamp, buckets, nowMs)
+    }
+
+    /** Record a finished session's duration into today's bucket. */
+    fun addProtectedSeconds(seconds: Long, nowMs: Long = System.currentTimeMillis()) {
+        if (seconds <= 0) return
+        val (stamp, buckets) = ProtectedTime.decode(getString(KEY_PROTECTED_WEEK))
+        val current = ProtectedTime.currentBuckets(stamp, buckets, nowMs)
+        val updated = ProtectedTime.add(current, nowMs, seconds)
+        putString(
+            KEY_PROTECTED_WEEK,
+            ProtectedTime.encode(ProtectedTime.weekStartMs(nowMs), updated),
+        )
+    }
+
     fun clearVpnSession() {
         vpnUserIntent = false
         vpnSessionName = ""
@@ -261,6 +283,7 @@ object SettingsStore {
     const val KEY_VPN_SESSION_OUTBOUND = "VpnSessionOutbound"
     const val KEY_VPN_SESSION_CORE = "VpnSessionCoreType"
     const val KEY_RECENT_LOCATIONS = "RecentLocations"
+    const val KEY_PROTECTED_WEEK = "ProtectedWeek"
 
     const val DEFAULT_PROXY_ADDR = "0.0.0.0:20800"
 }

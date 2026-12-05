@@ -49,6 +49,8 @@ import com.hamkar.v2plus.core.CoreBridge
 import com.hamkar.v2plus.core.DefaultNetworkMonitor
 import com.hamkar.v2plus.core.SelectionRestore
 import com.hamkar.v2plus.core.log.AppLog
+import com.hamkar.v2plus.data.ProtectedTime
+import com.hamkar.v2plus.data.RecentLocations
 import com.hamkar.v2plus.data.SettingsStore
 import com.hamkar.v2plus.types.ServerConfig
 import com.hamkar.v2plus.ui.ConnectButtonVisual.cancelConnectVisual
@@ -93,7 +95,20 @@ class MainActivity : AppCompatActivity(),
     private var homePanel: View? = null
     private var locationsPanel: View? = null
     private var bottomNav: BottomNavigationView? = null
+
+    /**
+     * True while [showPanel] programmatically syncs the bottom-nav
+     * selection. Setting `selectedItemId` re-enters the item-selected
+     * listener through MenuBuilder dispatch; without this guard a
+     * tap on Locations/VPN re-enters showPanel -> setSelectedItemId
+     * -> listener -> … until the item is finally checked, which on
+     * some Material versions recurses into a StackOverflowError —
+     * a crash on the most common tap in the app. The nested call is
+     * a no-op that returns true so the item still gets checked.
+     */
+    private var panelSwitching = false
     private var sessionStartedAtMs: Long = 0L
+    private var lastBarsKey: String = ""
     private var sessionRxBaseline: Long = -1L
     private var sessionTxBaseline: Long = -1L
     private val homeTickHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -411,6 +426,12 @@ class MainActivity : AppCompatActivity(),
         AppState.isConnecting = false
         AppState.isAutoConnecting = false
         if (!AppState.isKillSwitchBlocking) {
+            // Persist the finished session into the weekly
+            // Time Protected buckets (D8) before the timer resets.
+            if (sessionStartedAtMs > 0L) {
+                val elapsed = (android.os.SystemClock.elapsedRealtime() - sessionStartedAtMs) / 1000
+                if (elapsed > 0) SettingsStore.addProtectedSeconds(elapsed)
+            }
             sessionStartedAtMs = 0L
             sessionRxBaseline = -1L
             sessionTxBaseline = -1L
@@ -814,7 +835,30 @@ class MainActivity : AppCompatActivity(),
         findViewById<View>(R.id.home_protocol_card)?.setOnClickListener {
             with(Motion) { startActivitySmooth(Intent(this@MainActivity, SettingsActivity::class.java)) }
         }
+        findViewById<View>(R.id.home_security_card)?.setOnClickListener {
+            with(Motion) { startActivitySmooth(Intent(this@MainActivity, SettingsActivity::class.java)) }
+        }
+        findViewById<View>(R.id.home_smart_card)?.setOnClickListener {
+            val fastest = AppState.configs.indices
+                .filter { AppState.configs[it].pingVal > 0 }
+                .minByOrNull { AppState.configs[it].pingVal }
+                ?: AppState.configs.indices.firstOrNull { it > 0 }
+            if (fastest != null) selectHomeConfig(fastest)
+        }
+        findViewById<View>(R.id.home_recent_card)?.setOnClickListener {
+            val recentKey = SettingsStore.recentLocationKeys.firstOrNull()
+            val index = if (recentKey != null) {
+                AppState.configs.indexOfFirst {
+                    RecentLocations.keyFor(it) == recentKey
+                }
+            } else -1
+            if (index >= 0) selectHomeConfig(index) else showPanel(locations = true)
+        }
         bottomNav?.setOnItemSelectedListener { item ->
+            // Nested dispatch from showPanel's selectedItemId sync:
+            // panels are already switched; just let the check proceed.
+            if (panelSwitching) return@setOnItemSelectedListener true
+            Breadcrumbs.record("bottomNav:${item.itemId}")
             when (item.itemId) {
                 R.id.bottom_vpn -> { showPanel(locations = false); true }
                 R.id.bottom_locations -> { showPanel(locations = true); true }
@@ -844,8 +888,38 @@ class MainActivity : AppCompatActivity(),
     private fun showPanel(locations: Boolean) {
         homePanel?.visibility = if (locations) View.GONE else View.VISIBLE
         locationsPanel?.visibility = if (locations) View.VISIBLE else View.GONE
-        bottomNav?.selectedItemId =
-            if (locations) R.id.bottom_locations else R.id.bottom_vpn
+        val target = if (locations) R.id.bottom_locations else R.id.bottom_vpn
+        if (bottomNav?.selectedItemId != target) {
+            panelSwitching = true
+            try {
+                bottomNav?.selectedItemId = target
+            } finally {
+                panelSwitching = false
+            }
+        }
+    }
+
+    /**
+     * Mini-card selection (Smart / Recent): mirrors ConfigAdapter's
+     * selection writes. Guarded — while a tunnel is up or connecting,
+     * taps only open the Locations panel instead of switching the
+     * selected server mid-session.
+     */
+    private fun selectHomeConfig(index: Int) {
+        if (index !in AppState.configs.indices) return
+        if (AppState.isConnected || AppState.isConnecting || AppState.isAutoConnecting) {
+            showPanel(locations = true)
+            return
+        }
+        val previous = AppState.selectedPos
+        AppState.selectedConfig = AppState.configs[index]
+        AppState.selectedPos = index
+        SettingsStore.selectedPos = index
+        if (previous != index) {
+            adapter?.notifyConfigIndex(previous, ConfigAdapter.PAYLOAD_SELECTION)
+        }
+        adapter?.notifyConfigIndex(index, ConfigAdapter.PAYLOAD_SELECTION)
+        refreshHome()
     }
 
     /** Status, timer, selected location, session traffic, protocol. */
@@ -874,21 +948,38 @@ class MainActivity : AppCompatActivity(),
             else -> getString(R.string.home_not_protected)
         }
         timer?.text = HomeLogic.formatElapsed(elapsedSec)
+        // Time Protected card (D8): real accumulated protected seconds
+        // for this week (persisted on disconnect) plus the live
+        // session, with Mon-Sun bars. Nothing is estimated.
+        val weekBuckets = SettingsStore.protectedWeekBuckets()
+        val liveSec = if (AppState.isConnected) elapsedSec else 0L
+        val weekWithLive = if (liveSec > 0) {
+            ProtectedTime.add(weekBuckets, System.currentTimeMillis(), liveSec)
+        } else weekBuckets
         findViewById<TextView>(R.id.home_session_value)?.text =
-            HomeLogic.formatElapsed(elapsedSec)
-        findViewById<TextView>(R.id.home_session_sub)?.text = when {
-            AppState.isKillSwitchBlocking -> getString(R.string.home_blocked)
-            AppState.isConnected && sessionRxBaseline >= 0L -> {
-                val uid = android.os.Process.myUid()
-                val rx = android.net.TrafficStats.getUidRxBytes(uid)
-                val tx = android.net.TrafficStats.getUidTxBytes(uid)
-                if (rx >= 0 && tx >= 0) {
-                    "↓ " + HomeLogic.formatBytes((rx - sessionRxBaseline).coerceAtLeast(0)) +
-                        "  ↑ " + HomeLogic.formatBytes((tx - sessionTxBaseline).coerceAtLeast(0))
-                } else getString(R.string.home_protected)
+            HomeLogic.formatProtected(ProtectedTime.totalSeconds(weekWithLive))
+        findViewById<TextView>(R.id.home_session_sub)?.text =
+            getString(R.string.home_this_week)
+        val bars = findViewById<android.widget.LinearLayout>(R.id.home_time_bars)
+        if (bars != null) {
+            val fractions = ProtectedTime.barFractions(weekWithLive)
+            val barsKey = fractions.joinToString(",") { "%.2f".format(it) }
+            if (barsKey != lastBarsKey) {
+                lastBarsKey = barsKey
+                bars.removeAllViews()
+                val minH = resources.getDimensionPixelSize(R.dimen.home_bar_min_height)
+                val maxHPx = resources.getDimensionPixelSize(R.dimen.home_bar_max_height)
+                fractions.forEachIndexed { i, f ->
+                    val h = minH + ((maxHPx - minH) * f).toInt()
+                    val bar = View(this)
+                    bar.background = androidx.core.content.ContextCompat
+                        .getDrawable(this, R.drawable.bg_week_bar)
+                    bar.layoutParams = android.widget.LinearLayout.LayoutParams(
+                        0, h, 1f,
+                    ).apply { if (i < fractions.lastIndex) marginEnd = dp(3) }
+                    bars.addView(bar)
+                }
             }
-            AppState.isConnected -> getString(R.string.home_protected)
-            else -> getString(R.string.home_session_idle)
         }
         val selected = AppState.selectedConfig
             ?: AppState.configs.getOrNull(AppState.selectedPos)
@@ -902,6 +993,51 @@ class MainActivity : AppCompatActivity(),
         val proto = selected?.proto?.trim().orEmpty()
         findViewById<TextView>(R.id.home_protocol_value)?.text =
             proto.ifEmpty { getString(R.string.home_protocol_auto) }
+        // Map card (D6): same selected server, visual only.
+        findViewById<TextView>(R.id.home_map_name)?.text =
+            resolved?.displayName?.ifEmpty { selected?.name }
+                ?: getString(R.string.home_no_server)
+        findViewById<ImageView>(R.id.home_map_flag)?.setImageResource(
+            resolved?.country?.resource ?: R.drawable.unknown_country
+        )
+        findViewById<TextView>(R.id.home_map_sub)?.text =
+            if (proto.isNotEmpty()) {
+                "$proto · ${getString(R.string.home_map_server)}"
+            } else getString(R.string.home_map_server)
+        // Smart mini card (D7): lowest measured ping, else first server.
+        val smartIndex = AppState.configs.indices
+            .filter { AppState.configs[it].pingVal > 0 }
+            .minByOrNull { AppState.configs[it].pingVal }
+            ?: AppState.configs.indices.firstOrNull { it > 0 }
+        val smart = smartIndex?.let { AppState.configs.getOrNull(it) }
+        val smartResolved = smart?.let { FlagResolver.resolve(it.name, AppState.countries) }
+        findViewById<TextView>(R.id.home_smart_name)?.text =
+            smartResolved?.displayName?.ifEmpty { smart?.name }
+                ?: getString(R.string.home_no_server)
+        findViewById<TextView>(R.id.home_smart_sub)?.text =
+            if (smart != null && smart.pingVal > 0) {
+                "${getString(R.string.home_fastest_server)} · ${smart.pingVal}ms"
+            } else getString(R.string.home_fastest_server)
+        // Recent mini card (D7): most recent actually-connected server.
+        val recentKey = SettingsStore.recentLocationKeys.firstOrNull()
+        val recent = if (recentKey != null) {
+            AppState.configs.firstOrNull { RecentLocations.keyFor(it) == recentKey }
+        } else null
+        val recentResolved = recent?.let { FlagResolver.resolve(it.name, AppState.countries) }
+        findViewById<TextView>(R.id.home_recent_name)?.text =
+            recentResolved?.displayName?.ifEmpty { recent?.name }
+                ?: getString(R.string.home_none_yet)
+        findViewById<TextView>(R.id.home_recent_sub)?.text =
+            recent?.proto?.trim()?.takeIf { it.isNotEmpty() }
+                ?: getString(R.string.home_recent_location)
+        // Security assistant row (D9).
+        findViewById<TextView>(R.id.home_security_sub)?.text = getString(
+            if (SettingsStore.killSwitchEnabled) {
+                R.string.home_security_kill_on
+            } else {
+                R.string.home_security_kill_off
+            },
+        )
     }
 
     /**
