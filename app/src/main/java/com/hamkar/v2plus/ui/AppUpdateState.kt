@@ -33,6 +33,17 @@ internal sealed interface AppUpdateState {
     data class UpToDate(val installedVersion: String) : AppUpdateState
 
     /**
+     * Beta check found nothing installable: either no beta release
+     * exists ([betaVersion] null) or the newest beta is not newer
+     * than the installed build. Explained in the sheet with a way
+     * back to the stable check, never a dead end.
+     */
+    data class BetaUnavailable(
+        val installedVersion: String,
+        val betaVersion: String?,
+    ) : AppUpdateState
+
+    /**
      * A newer release exists. [resumableBytes] > 0 when a partial
      * download of this exact asset is already on disk, so the primary
      * action becomes "Resume download" instead of starting over.
@@ -102,6 +113,8 @@ internal sealed interface AppUpdateState {
         val error: UpdateCheckError = UpdateCheckError.GENERIC,
         val release: AppRelease? = null,
         val downloadedBytes: Long = 0L,
+        /** Channel whose check failed; Retry repeats that channel. */
+        val channel: UpdateChannel = UpdateChannel.STABLE,
     ) : AppUpdateState
 
     /** Short stable name for AppLog transition lines. */
@@ -110,6 +123,7 @@ internal sealed interface AppUpdateState {
             Idle -> "Idle"
             Checking -> "Checking"
             is UpToDate -> "UpToDate"
+            is BetaUnavailable -> "BetaUnavailable"
             is Available -> "Available"
             is Downloading -> "Downloading"
             is Paused -> "Paused"
@@ -131,7 +145,16 @@ internal sealed interface AppUpdateEvent {
         val resumableBytes: Long = 0L,
     ) : AppUpdateEvent
 
-    data class CheckFailed(val error: UpdateCheckError) : AppUpdateEvent
+    data class CheckFailed(
+        val error: UpdateCheckError,
+        val channel: UpdateChannel = UpdateChannel.STABLE,
+    ) : AppUpdateEvent
+
+    /** Beta check completed with nothing installable to offer. */
+    data class BetaCheckUnavailable(
+        val installedVersion: String,
+        val betaVersion: String?,
+    ) : AppUpdateEvent
     data object DownloadRequested : AppUpdateEvent
     data class DownloadProgress(
         val downloadedBytes: Long,
@@ -164,7 +187,10 @@ internal object AppUpdateStateMachine {
     fun reduce(state: AppUpdateState, event: AppUpdateEvent): AppUpdateState =
         when (event) {
             AppUpdateEvent.CheckRequested -> when (state) {
+                // Available/BetaUnavailable included: switching
+                // between the stable and beta channels re-checks.
                 AppUpdateState.Idle, is AppUpdateState.UpToDate,
+                is AppUpdateState.Available, is AppUpdateState.BetaUnavailable,
                 is AppUpdateState.Failed -> AppUpdateState.Checking
                 // A check/download already in flight is re-shown, not
                 // restarted (also protects the GitHub rate limit).
@@ -192,7 +218,19 @@ internal object AppUpdateStateMachine {
 
             is AppUpdateEvent.CheckFailed ->
                 if (state == AppUpdateState.Checking) {
-                    AppUpdateState.Failed(AppUpdateState.Stage.CHECK, event.error)
+                    AppUpdateState.Failed(
+                        AppUpdateState.Stage.CHECK, event.error,
+                        channel = event.channel,
+                    )
+                } else {
+                    state
+                }
+
+            is AppUpdateEvent.BetaCheckUnavailable ->
+                if (state == AppUpdateState.Checking) {
+                    AppUpdateState.BetaUnavailable(
+                        event.installedVersion, event.betaVersion,
+                    )
                 } else {
                     state
                 }
@@ -329,6 +367,7 @@ internal object AppUpdateStateMachine {
                             ?: AppUpdateState.Checking
                 }
                 is AppUpdateState.UpToDate -> AppUpdateState.Checking
+                is AppUpdateState.BetaUnavailable -> AppUpdateState.Checking
                 else -> state
             }
 

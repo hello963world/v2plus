@@ -77,6 +77,14 @@
     <string name="app_update_error_install">The installer could not be opened. The downloaded update is kept — try again.</string>
     <string name="app_update_permission_denied_message">Install permission is still off, so the update cannot be installed yet. Allow V2PLUS to install apps, then return here.</string>
     <string name="app_update_checking_subtitle">Contacting GitHub Releases…</string>
+    <string name="app_update_download_beta">Download beta</string>
+    <string name="app_update_beta_checking">Checking for beta…</string>
+    <string name="app_update_beta_available_title">Beta update available</string>
+    <string name="app_update_beta_available_subtitle">Beta %1$s · Download size: %2$s. Beta builds may be unstable — install at your own risk.</string>
+    <string name="app_update_beta_none_title">No beta available</string>
+    <string name="app_update_beta_none_message">There is no beta release right now. You are on V2PLUS %1$s.</string>
+    <string name="app_update_beta_not_newer_message">The newest beta (%1$s) is not newer than your installed version (%2$s), so it cannot be installed over it.</string>
+    <string name="app_update_check_stable">Check stable instead</string>
 
     <!-- Token import (edit page + clipboard sheet) -->
     <string name="token_title">Subscription token</string>

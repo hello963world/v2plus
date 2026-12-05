@@ -4,13 +4,24 @@ import com.google.gson.JsonParser
 import java.net.URI
 import java.util.Locale
 
-/** A downloadable APK from the latest GitHub release. */
+/** Update channel a release belongs to. */
+internal enum class UpdateChannel {
+    /** Normal published releases (GitHub "latest"). */
+    STABLE,
+
+    /** Pre-releases the user explicitly opts into ("Download beta"). */
+    BETA,
+}
+
+/** A downloadable APK from a GitHub release. */
 internal data class AppRelease(
     val tagName: String,
     val versionName: String,
     val assetName: String,
     val downloadUrl: String,
     val sizeBytes: Long,
+    /** Channel this release was found on; drives beta UI copy. */
+    val channel: UpdateChannel = UpdateChannel.STABLE,
     /** Release title from GitHub (may be blank). */
     val releaseName: String = "",
     /** Plain-text excerpt of the release notes for the update sheet. */
@@ -46,6 +57,18 @@ internal object AppUpdateLogic {
 
     const val LATEST_RELEASE_API_URL =
         "https://api.github.com/repos/hello963world/v2plus/releases/latest"
+
+    /**
+     * Release list for the beta channel. /latest never returns
+     * pre-releases, so beta lookup lists recent releases and picks
+     * the newest pre-release itself. Only two releases are kept on
+     * GitHub, so a small page is plenty.
+     */
+    const val RELEASES_API_URL =
+        "https://api.github.com/repos/hello963world/v2plus/releases?per_page=10"
+
+    /** API URLs the updater may contact (exact-match allow-list). */
+    val RELEASE_API_URLS = setOf(LATEST_RELEASE_API_URL, RELEASES_API_URL)
 
     private const val RELEASE_DOWNLOAD_PREFIX =
         "/hello963world/v2plus/releases/download/"
@@ -84,6 +107,84 @@ internal object AppUpdateLogic {
         ) {
             return null
         }
+        return parseReleaseObject(root, supportedAbis, UpdateChannel.STABLE)
+    }
+
+    /** True for beta tags/versions such as v1.2.6-beta.1. */
+    fun isBetaVersion(versionOrTag: String): Boolean =
+        normalizeVersion(versionOrTag).lowercase(Locale.US).contains("-beta")
+
+    /** Channel a version belongs to, for rediscovered downloads. */
+    fun channelForVersion(version: String): UpdateChannel =
+        if (isBetaVersion(version)) UpdateChannel.BETA else UpdateChannel.STABLE
+
+    /**
+     * Pick the newest beta from the GitHub release-list JSON.
+     *
+     * A release counts as beta when GitHub marks it a pre-release
+     * or its tag carries a -beta suffix; drafts never count. The
+     * winner is the highest version (publish time breaks ties),
+     * with the same ABI-aware asset choice and URL trust checks as
+     * the stable channel. Returns null when no beta exists or none
+     * carries a usable APK asset.
+     */
+    fun selectBetaRelease(
+        json: String,
+        supportedAbis: List<String> = emptyList(),
+    ): AppRelease? {
+        val array = try {
+            JsonParser.parseString(json).takeIf { it.isJsonArray }?.asJsonArray
+        } catch (e: Exception) {
+            null
+        } ?: return null
+
+        return array.mapNotNull { element ->
+            val root = element.takeIf { it.isJsonObject }?.asJsonObject
+                ?: return@mapNotNull null
+            if (root.get("draft")?.takeIf { it.isJsonPrimitive }?.asBoolean == true) {
+                return@mapNotNull null
+            }
+            val prerelease =
+                root.get("prerelease")?.takeIf { it.isJsonPrimitive }?.asBoolean == true
+            val tagName = root.get("tag_name")
+                ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
+                ?.asString
+                .orEmpty()
+            if (!prerelease && !isBetaVersion(tagName)) return@mapNotNull null
+            parseReleaseObject(root, supportedAbis, UpdateChannel.BETA)
+        }.maxWithOrNull { a, b ->
+            val byVersion = compareVersions(a.versionName, b.versionName)
+            if (byVersion != 0) byVersion else a.publishedAt.compareTo(b.publishedAt)
+        }
+    }
+
+    /** Whether the newest beta can be offered to this install. */
+    enum class BetaOffer {
+        /** Beta is newer than installed: download + install. */
+        AVAILABLE,
+
+        /** No beta release exists. */
+        NONE,
+
+        /**
+         * A beta exists but is not newer than the installed build
+         * (e.g. stable already passed it); Android cannot install
+         * it over this build, so it is explained, not offered.
+         */
+        NOT_NEWER,
+    }
+
+    fun betaOffer(beta: AppRelease?, installedVersion: String): BetaOffer = when {
+        beta == null -> BetaOffer.NONE
+        isNewerVersion(beta.versionName, installedVersion) -> BetaOffer.AVAILABLE
+        else -> BetaOffer.NOT_NEWER
+    }
+
+    private fun parseReleaseObject(
+        root: com.google.gson.JsonObject,
+        supportedAbis: List<String>,
+        channel: UpdateChannel,
+    ): AppRelease? {
 
         val tagName = root.get("tag_name")
             ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
@@ -175,6 +276,7 @@ internal object AppUpdateLogic {
             assetName = chosen.name,
             downloadUrl = chosen.url,
             sizeBytes = chosen.size,
+            channel = channel,
             releaseName = stringField("name"),
             notesExcerpt = notesExcerpt(stringField("body")),
             publishedAt = stringField("published_at"),
@@ -425,6 +527,10 @@ internal object AppUpdateLogic {
         checkFailed: Boolean,
     ): RediscoveryAction = when {
         rediscoveredVersion.isNullOrBlank() -> RediscoveryAction.DISCARD
+        // A downloaded beta is never the stable "latest", so the
+        // stable comparison must not discard it: the user opted
+        // into that exact build and it stays installable.
+        isBetaVersion(rediscoveredVersion) -> RediscoveryAction.KEEP_AND_OFFER
         checkFailed -> RediscoveryAction.OFFER_AS_FALLBACK
         latestVersion != null &&
             compareVersions(rediscoveredVersion, latestVersion) == 0 ->

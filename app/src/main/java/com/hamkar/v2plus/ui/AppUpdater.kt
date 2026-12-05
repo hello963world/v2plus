@@ -95,7 +95,9 @@ object AppUpdater {
     @Volatile
     private var pendingRediscovered: AppRelease? = null
 
+    /** Channel of the in-flight/last check; drives sheet copy. */
     @Volatile
+    private var checkChannel: UpdateChannel = UpdateChannel.STABLE
 
     /** Incremented to invalidate stale check/download callbacks. */
     private val generation = AtomicInteger(0)
@@ -213,6 +215,7 @@ object AppUpdater {
     // -- check -------------------------------------------------------------------
 
     private fun startCheck(activity: Activity) {
+        checkChannel = UpdateChannel.STABLE
         installedVersion = installedVersionName(activity)
         transition(AppUpdateEvent.CheckRequested)
         if (state != AppUpdateState.Checking) {
@@ -256,14 +259,23 @@ object AppUpdater {
                                 }
                             }
                             AppUpdateLogic.RediscoveryAction.KEEP_AND_OFFER -> {
-                                // Still the latest: install from disk,
-                                // enriched with the release metadata.
-                                val ready = rediscovered!!.copy(
-                                    tagName = latest!!.tagName,
-                                    releaseName = latest.releaseName,
-                                    notesExcerpt = latest.notesExcerpt,
-                                    publishedAt = latest.publishedAt,
-                                )
+                                // Still the latest (or a downloaded
+                                // beta, which the stable check must
+                                // not discard): install from disk,
+                                // enriched with release metadata only
+                                // when it is the same release.
+                                val ready = if (latest != null &&
+                                    rediscovered!!.channel == latest.channel
+                                ) {
+                                    rediscovered.copy(
+                                        tagName = latest.tagName,
+                                        releaseName = latest.releaseName,
+                                        notesExcerpt = latest.notesExcerpt,
+                                        publishedAt = latest.publishedAt,
+                                    )
+                                } else {
+                                    rediscovered!!
+                                }
                                 AppLog.i(
                                     "Updater",
                                     "downloaded ${ready.versionName} is " +
@@ -334,6 +346,98 @@ object AppUpdater {
         }
     }
 
+    /**
+     * Beta channel check ("Download beta"): list recent releases,
+     * pick the newest pre-release, and offer it through the same
+     * Available -> download -> verify -> install flow as stable.
+     * No beta / beta not newer than installed is an explained
+     * state, not an error.
+     */
+    private fun startBetaCheck(activity: Activity) {
+        checkChannel = UpdateChannel.BETA
+        installedVersion = installedVersionName(activity)
+        transition(AppUpdateEvent.CheckRequested)
+        if (state != AppUpdateState.Checking) {
+            showSheet(activity)
+            return
+        }
+        showSheet(activity)
+        val gen = generation.incrementAndGet()
+        val version = installedVersion
+        val appContext = activity.applicationContext
+        AppLog.i("Updater", "checking GitHub Releases for beta (installed=$version)")
+        executor.execute {
+            val result = runCatching { fetchBetaRelease(version) }
+            mainHandler.post {
+                if (gen != generation.get()) {
+                    AppLog.i("Updater", "ignoring stale beta check result")
+                    return@post
+                }
+                result.fold(
+                    onSuccess = { beta ->
+                        when (AppUpdateLogic.betaOffer(beta, version)) {
+                            AppUpdateLogic.BetaOffer.AVAILABLE -> {
+                                val release = beta!!
+                                val part = partFile(appContext, release)
+                                val resumable = if (part.isFile) {
+                                    part.length().coerceIn(0L, release.sizeBytes)
+                                } else {
+                                    0L
+                                }
+                                AppLog.i(
+                                    "Updater",
+                                    "beta available: ${release.versionName} " +
+                                        "asset=${release.assetName} " +
+                                        "size=${release.sizeBytes} resumable=$resumable",
+                                )
+                                transition(
+                                    AppUpdateEvent.CheckAvailable(
+                                        release, version, resumable,
+                                    ),
+                                )
+                            }
+                            AppUpdateLogic.BetaOffer.NONE -> {
+                                AppLog.i("Updater", "no beta release found")
+                                transition(
+                                    AppUpdateEvent.BetaCheckUnavailable(version, null),
+                                )
+                            }
+                            AppUpdateLogic.BetaOffer.NOT_NEWER -> {
+                                AppLog.i(
+                                    "Updater",
+                                    "beta ${beta?.versionName} not newer " +
+                                        "than installed $version",
+                                )
+                                transition(
+                                    AppUpdateEvent.BetaCheckUnavailable(
+                                        version, beta?.versionName,
+                                    ),
+                                )
+                            }
+                        }
+                    },
+                    onFailure = { error ->
+                        val checkError = (error as? UpdateCheckException)?.error
+                            ?: UpdateCheckError.GENERIC
+                        AppLog.w(
+                            "Updater",
+                            "beta check failed: $checkError (${error.message})",
+                        )
+                        transition(
+                            AppUpdateEvent.CheckFailed(checkError, UpdateChannel.BETA),
+                        )
+                    },
+                )
+            }
+        }
+    }
+
+    /** Re-check the channel a release/failure belongs to. */
+    private fun startChannelCheck(activity: Activity, channel: UpdateChannel) {
+        if (channel == UpdateChannel.BETA) startBetaCheck(activity)
+        else startCheck(activity)
+    }
+
     private fun cancelCheck() {
         generation.incrementAndGet()
         try {
@@ -352,9 +456,23 @@ object AppUpdater {
         message: String,
     ) : IOException(message)
 
-    private fun fetchLatestRelease(installedVersion: String): AppRelease? {
+    private fun fetchLatestRelease(installedVersion: String): AppRelease? =
+        fetchRelease(AppUpdateLogic.LATEST_RELEASE_API_URL, installedVersion) { body ->
+            AppUpdateLogic.parseLatestRelease(body, Build.SUPPORTED_ABIS.toList())
+        }
+
+    private fun fetchBetaRelease(installedVersion: String): AppRelease? =
+        fetchRelease(AppUpdateLogic.RELEASES_API_URL, installedVersion) { body ->
+            AppUpdateLogic.selectBetaRelease(body, Build.SUPPORTED_ABIS.toList())
+        }
+
+    private fun fetchRelease(
+        apiUrl: String,
+        installedVersion: String,
+        parse: (String) -> AppRelease?,
+    ): AppRelease? {
         val connection = openConnection(
-            AppUpdateLogic.LATEST_RELEASE_API_URL,
+            apiUrl,
             installedVersion,
             initialAssetUrl = false,
         )
@@ -378,14 +496,12 @@ object AppUpdater {
                 }
                 output.toString(Charsets.UTF_8.name())
             }
-            val release = AppUpdateLogic.parseLatestRelease(
-                body,
-                Build.SUPPORTED_ABIS.toList(),
-            )
+            val release = parse(body)
             if (release != null) {
                 AppLog.i(
                     "Updater",
-                    "latest release ${release.tagName}, asset ${release.assetName} " +
+                    "${release.channel} release ${release.tagName}, " +
+                        "asset ${release.assetName} " +
                         "(${AppUpdateLogic.formatBytes(release.sizeBytes)})",
                 )
             }
@@ -404,7 +520,7 @@ object AppUpdater {
             // fresh check is the only safe source for a download URL.
             AppLog.i("Updater", "no download URL for rediscovered APK; re-checking")
             transitionTo(AppUpdateState.Idle, "rediscovered without URL")
-            startCheck(activity)
+            startChannelCheck(activity, release.channel)
             return
         }
         val finalFile = finalFile(activity, release)
@@ -485,7 +601,7 @@ object AppUpdater {
                         "release ${release.versionName} gone; re-checking",
                     )
                     transitionTo(AppUpdateState.Idle, "stale release")
-                    liveActivity()?.let { startCheck(it) }
+                    liveActivity()?.let { startChannelCheck(it, release.channel) }
                 }
             } catch (e: Exception) {
                 val wasCancelled = cancelRequested.get()
@@ -704,7 +820,7 @@ object AppUpdater {
             val trusted = if (redirects == 0 && initialAssetUrl) {
                 AppUpdateLogic.isTrustedReleaseAssetUrl(currentUrl)
             } else if (redirects == 0) {
-                currentUrl == AppUpdateLogic.LATEST_RELEASE_API_URL
+                currentUrl in AppUpdateLogic.RELEASE_API_URLS
             } else {
                 AppUpdateLogic.isTrustedRedirectUrl(currentUrl)
             }
@@ -1053,6 +1169,7 @@ object AppUpdater {
                     assetName = file.name,
                     downloadUrl = "",
                     sizeBytes = file.length(),
+                    channel = AppUpdateLogic.channelForVersion(version),
                 )
             } else {
                 AppLog.w(
@@ -1154,12 +1271,24 @@ object AppUpdater {
 
         // Badge + ring
         badgeIcon?.setImageResource(
-            when (current) {
-                AppUpdateState.Checking -> R.drawable.ic_app_update_refresh
-                is AppUpdateState.UpToDate, is AppUpdateState.Ready,
-                is AppUpdateState.PermissionRequired,
-                is AppUpdateState.Installing -> R.drawable.ic_app_update_check
-                is AppUpdateState.Failed -> R.drawable.ic_app_update_alert
+            when {
+                current is AppUpdateState.BetaUnavailable ->
+                    R.drawable.ic_app_update_beta
+                release?.channel == UpdateChannel.BETA &&
+                    current !is AppUpdateState.Failed ->
+                    R.drawable.ic_app_update_beta
+                current == AppUpdateState.Checking &&
+                    checkChannel == UpdateChannel.BETA ->
+                    R.drawable.ic_app_update_beta
+                current == AppUpdateState.Checking ->
+                    R.drawable.ic_app_update_refresh
+                current is AppUpdateState.UpToDate ||
+                    current is AppUpdateState.Ready ||
+                    current is AppUpdateState.PermissionRequired ||
+                    current is AppUpdateState.Installing ->
+                    R.drawable.ic_app_update_check
+                current is AppUpdateState.Failed ->
+                    R.drawable.ic_app_update_alert
                 else -> R.drawable.ic_app_update_download
             },
         )
@@ -1185,8 +1314,29 @@ object AppUpdater {
         when (current) {
             AppUpdateState.Idle -> dismissSheet()
             AppUpdateState.Checking -> {
-                titleText?.setText(R.string.app_update_checking)
+                titleText?.setText(
+                    if (checkChannel == UpdateChannel.BETA) {
+                        R.string.app_update_beta_checking
+                    } else {
+                        R.string.app_update_checking
+                    },
+                )
                 subtitleText?.setText(R.string.app_update_checking_subtitle)
+            }
+            is AppUpdateState.BetaUnavailable -> {
+                titleText?.setText(R.string.app_update_beta_none_title)
+                subtitleText?.text = if (current.betaVersion == null) {
+                    activity.getString(
+                        R.string.app_update_beta_none_message,
+                        current.installedVersion,
+                    )
+                } else {
+                    activity.getString(
+                        R.string.app_update_beta_not_newer_message,
+                        current.betaVersion,
+                        current.installedVersion,
+                    )
+                }
             }
             is AppUpdateState.UpToDate -> {
                 titleText?.setText(R.string.app_update_latest_title)
@@ -1195,11 +1345,23 @@ object AppUpdater {
                 )
             }
             is AppUpdateState.Available -> {
-                titleText?.setText(R.string.app_update_available_title)
+                titleText?.setText(
+                    if (current.release.channel == UpdateChannel.BETA) {
+                        R.string.app_update_beta_available_title
+                    } else {
+                        R.string.app_update_available_title
+                    },
+                )
                 subtitleText?.text = if (current.resumableBytes > 0L) {
                     activity.getString(
                         R.string.app_update_resume_subtitle,
                         AppUpdateLogic.formatBytes(current.resumableBytes),
+                        AppUpdateLogic.formatBytes(current.release.sizeBytes),
+                    )
+                } else if (current.release.channel == UpdateChannel.BETA) {
+                    activity.getString(
+                        R.string.app_update_beta_available_subtitle,
+                        current.release.versionName,
                         AppUpdateLogic.formatBytes(current.release.sizeBytes),
                     )
                 } else {
@@ -1362,15 +1524,18 @@ object AppUpdater {
         fun button(
             view: MaterialButton?,
             textRes: Int?,
+            iconRes: Int = 0,
             action: (() -> Unit)? = null,
         ) {
             if (view == null) return
             if (textRes == null || action == null) {
                 view.visibility = View.GONE
                 view.setOnClickListener(null)
+                view.icon = null
             } else {
                 view.visibility = View.VISIBLE
                 view.setText(textRes)
+                if (iconRes != 0) view.setIconResource(iconRes) else view.icon = null
                 view.setOnClickListener { action() }
             }
         }
@@ -1391,6 +1556,17 @@ object AppUpdater {
                 button(secondaryButton, R.string.app_update_check_again) {
                     startCheck(activity)
                 }
+                button(
+                    tertiaryButton,
+                    R.string.app_update_download_beta,
+                    R.drawable.ic_app_update_beta,
+                ) { startBetaCheck(activity) }
+            }
+            is AppUpdateState.BetaUnavailable -> {
+                button(primaryButton, R.string.app_update_check_stable) {
+                    startCheck(activity)
+                }
+                button(secondaryButton, R.string.app_update_ok) { dismissToIdle() }
                 button(tertiaryButton, null)
             }
             is AppUpdateState.Available -> {
@@ -1403,7 +1579,15 @@ object AppUpdater {
                     },
                 ) { beginDownload(activity, current.release) }
                 button(secondaryButton, R.string.app_update_later) { dismissToIdle() }
-                button(tertiaryButton, null)
+                if (current.release.channel == UpdateChannel.STABLE) {
+                    button(
+                        tertiaryButton,
+                        R.string.app_update_download_beta,
+                        R.drawable.ic_app_update_beta,
+                    ) { startBetaCheck(activity) }
+                } else {
+                    button(tertiaryButton, null)
+                }
             }
             is AppUpdateState.Downloading -> {
                 button(primaryButton, R.string.app_update_pause) {
@@ -1436,7 +1620,7 @@ object AppUpdater {
                     AppLog.i("Updater", "re-download requested from Ready")
                     if (current.release.downloadUrl.isBlank()) {
                         transitionTo(AppUpdateState.Idle, "re-download rediscovered")
-                        startCheck(activity)
+                        startChannelCheck(activity, current.release.channel)
                     } else {
                         transition(AppUpdateEvent.DownloadRequested)
                         beginDownload(activity, current.release)
@@ -1467,7 +1651,17 @@ object AppUpdater {
                     },
                 ) { retry(activity, current) }
                 button(secondaryButton, R.string.app_update_cancel) { dismissToIdle() }
-                button(tertiaryButton, null)
+                if (current.stage == AppUpdateState.Stage.CHECK &&
+                    current.channel == UpdateChannel.STABLE
+                ) {
+                    button(
+                        tertiaryButton,
+                        R.string.app_update_download_beta,
+                        R.drawable.ic_app_update_beta,
+                    ) { startBetaCheck(activity) }
+                } else {
+                    button(tertiaryButton, null)
+                }
             }
         }
     }
@@ -1475,12 +1669,12 @@ object AppUpdater {
     private fun retry(activity: Activity, failed: AppUpdateState.Failed) {
         AppLog.i("Updater", "retry requested from Failed(${failed.stage.name})")
         when (failed.stage) {
-            AppUpdateState.Stage.CHECK -> startCheck(activity)
+            AppUpdateState.Stage.CHECK -> startChannelCheck(activity, failed.channel)
             AppUpdateState.Stage.DOWNLOAD, AppUpdateState.Stage.VERIFY -> {
                 val release = failed.release
                 if (release == null || release.downloadUrl.isBlank()) {
                     transitionTo(AppUpdateState.Idle, "retry without release")
-                    startCheck(activity)
+                    startChannelCheck(activity, failed.channel)
                 } else {
                     if (failed.stage == AppUpdateState.Stage.VERIFY) {
                         finalFile(activity, release).delete()
@@ -1494,7 +1688,7 @@ object AppUpdater {
                 val release = failed.release
                 if (release == null) {
                     transitionTo(AppUpdateState.Idle, "retry install without release")
-                    startCheck(activity)
+                    startChannelCheck(activity, failed.channel)
                 } else {
                     transition(AppUpdateEvent.RetryRequested)
                     promptInstall(activity, release)
