@@ -61,6 +61,14 @@ object SubscriptionFlows {
     private val updateInFlight = AtomicBoolean(false)
 
     /**
+     * Update coalescing/debounce, same policy as ping-all: one run
+     * in flight, automatic triggers (startup hash check) at most one
+     * start per 10 s, explicit user updates always run. Device log
+     * showed "update started" 3x within ~3 s after a disconnect.
+     */
+    private val updateGate = com.hamkar.v2plus.core.PingGate()
+
+    /**
      * Ping-all coalescing/debounce (see PingGate): one run in flight,
      * automatic triggers at most one start per 10 s, explicit toolbar
      * taps always run. Without this, runs whose probes all fail
@@ -140,7 +148,7 @@ object SubscriptionFlows {
                             toast("This subscription is already saved")
                             // Nothing loaded yet (fresh install / wiped
                             // list): fetch the servers right away.
-                            if (AppState.configs.size <= 1) updateSubscription()
+                            if (AppState.configs.size <= 1) updateSubscription(explicit = true)
                             return@Thread
                         }
                         AppState.subToken = token
@@ -149,7 +157,7 @@ object SubscriptionFlows {
                         toast("Subscription saved")
                         runOnUi {
                             host?.wipeSubscription()
-                            updateSubscription()
+                            updateSubscription(explicit = true)
                         }
                     }
                 }
@@ -161,13 +169,20 @@ object SubscriptionFlows {
 
     // -- subscription update (ui.d modes 2 and 3, entered via z()) ------------
 
-    fun updateSubscription() {
+    fun updateSubscription(explicit: Boolean = false) {
         val host = host ?: return
         // Serialize: a second press (or a racing entry point) while an
         // update is in flight is a no-op instead of a competing fetch.
-        if (!updateInFlight.compareAndSet(false, true)) {
-            AppLog.d("Subscription", "update ignored: already in flight")
-            return
+        when (updateGate.tryAcquire(android.os.SystemClock.elapsedRealtime(), explicit)) {
+            com.hamkar.v2plus.core.PingGate.Decision.COALESCE_IN_FLIGHT -> {
+                AppLog.d("Subscription", "update coalesced into in-flight run")
+                return
+            }
+            com.hamkar.v2plus.core.PingGate.Decision.DEBOUNCE -> {
+                AppLog.d("Subscription", "update debounced (min interval not elapsed)")
+                return
+            }
+            com.hamkar.v2plus.core.PingGate.Decision.RUN -> Unit
         }
         AppLog.i("Subscription", "update started (configs=${AppState.configs.size})")
         AppState.isUpdating = true
@@ -329,7 +344,17 @@ object SubscriptionFlows {
 
     fun startupHashCheck() {
         Thread {
+            // Cross-process minimum interval (see HashCheckGate).
+            val nowMs = System.currentTimeMillis()
+            if (!com.hamkar.v2plus.core.HashCheckGate.shouldCheck(
+                    nowMs, SettingsStore.lastHashCheckMs
+                )
+            ) {
+                AppLog.d("Subscription", "startup hash check skipped (min interval)")
+                return@Thread
+            }
             val hash = CoreBridge.updateHash(AppState.subToken) ?: return@Thread
+            SettingsStore.lastHashCheckMs = nowMs
             if (hash == "end") {
                 runOnUi { host?.showExpiredDialog() }
                 return@Thread
