@@ -1,117 +1,120 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Server card: flat (0dp elevation) + 1dp outline, 20dp radius.
-     Single horizontal row with weight-based name column; no fixed
-     end padding. All geometry from dimens.xml tokens. -->
+<!-- Telegram chat-list row: full-bleed flat row (no card margins,
+     radius or outline), square flag at the start, single-line title
+     with brand subtitle, right-aligned protocol/ping meta, and a
+     hairline divider inset to the text column (72dp). Selection is
+     a flat tint on the row; pressed state is the platform ripple. -->
 <com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:nextFocusRight="@+id/layout_test"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginStart="@dimen/screen_padding_h"
-    android:layout_marginEnd="@dimen/screen_padding_h"
-    android:layout_marginTop="@dimen/card_gap"
-    app:cardCornerRadius="@dimen/corner_large"
+    app:cardCornerRadius="@dimen/corner_none"
     app:cardElevation="@dimen/elevation_flat"
-    app:strokeWidth="@dimen/hairline"
-    app:strokeColor="?attr/colorOutlineVariant"
+    app:strokeWidth="@dimen/corner_none"
     app:cardBackgroundColor="@color/ConfBgDark">
     <LinearLayout
-        android:id="@+id/config_body"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:background="?attr/selectableItemBackground"
+        android:orientation="vertical"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:minHeight="@dimen/server_row_min_height"
-        android:paddingStart="@dimen/card_padding"
-        android:paddingEnd="@dimen/card_padding"
-        android:paddingTop="@dimen/space_12"
-        android:paddingBottom="@dimen/space_12">
-        <ImageView
-            android:id="@+id/config_contry"
-            android:layout_width="@dimen/server_flag_size"
-            android:layout_height="@dimen/server_flag_size"
-            android:background="@drawable/bg_flag_frame"
-            android:clipToOutline="true"
-            android:scaleType="matrix"
-            android:contentDescription="@null"
-            android:importantForAccessibility="no" />
+        android:layout_height="wrap_content">
         <LinearLayout
-            android:orientation="vertical"
-            android:layout_width="0dp"
-            android:layout_weight="1"
+            android:id="@+id/config_body"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="?attr/selectableItemBackground"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/icon_text_gap"
-            android:layout_marginEnd="@dimen/icon_text_gap">
-            <TextView
-                android:id="@+id/config_name"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textAppearance="@style/TextAppearance.V2PLUS.ServerName"
-                android:textColor="?attr/colorOnSurface"
-                android:maxLines="1"
-                android:singleLine="true"
-                android:ellipsize="end" />
-            <!-- Brand/datacenter subtitle: small icon + label under
-                 the name; gone when the provider is unknown. -->
+            android:minHeight="@dimen/server_row_min_height"
+            android:paddingStart="@dimen/screen_padding_h"
+            android:paddingEnd="@dimen/screen_padding_h"
+            android:paddingTop="@dimen/server_row_padding_v"
+            android:paddingBottom="@dimen/server_row_padding_v">
+            <ImageView
+                android:id="@+id/config_contry"
+                android:layout_width="@dimen/server_flag_size"
+                android:layout_height="@dimen/server_flag_size"
+                android:background="@drawable/bg_flag_frame"
+                android:clipToOutline="true"
+                android:scaleType="matrix"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no" />
             <LinearLayout
-                android:id="@+id/config_brand_row"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_width="match_parent"
+                android:orientation="vertical"
+                android:layout_width="0dp"
+                android:layout_weight="1"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_4"
-                android:visibility="gone">
-                <ImageView
-                    android:id="@+id/config_brand_icon"
-                    android:layout_width="@dimen/brand_icon_size"
-                    android:layout_height="@dimen/brand_icon_size"
-                    android:contentDescription="@null"
-                    android:importantForAccessibility="no" />
+                android:layout_marginStart="@dimen/icon_text_gap"
+                android:layout_marginEnd="@dimen/icon_text_gap">
                 <TextView
-                    android:id="@+id/config_group"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
+                    android:id="@+id/config_name"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="@dimen/space_4"
+                    android:textAppearance="@style/TextAppearance.V2PLUS.ServerName"
+                    android:textColor="?attr/colorOnSurface"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
+                <!-- Brand/datacenter subtitle: small icon + label under
+                     the name; gone when the provider is unknown. -->
+                <LinearLayout
+                    android:id="@+id/config_brand_row"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_4"
+                    android:visibility="gone">
+                    <ImageView
+                        android:id="@+id/config_brand_icon"
+                        android:layout_width="@dimen/brand_icon_size"
+                        android:layout_height="@dimen/brand_icon_size"
+                        android:contentDescription="@null"
+                        android:importantForAccessibility="no" />
+                    <TextView
+                        android:id="@+id/config_group"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/space_4"
+                        android:text=""
+                        android:maxLines="1"
+                        android:ellipsize="end"
+                        android:textAppearance="@style/TextAppearance.V2PLUS.ServerSubtitle"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout
+                android:orientation="vertical"
+                android:gravity="end"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content">
+                <TextView
+                    android:id="@+id/config_proto"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
                     android:text=""
                     android:maxLines="1"
                     android:ellipsize="end"
                     android:textAppearance="@style/TextAppearance.V2PLUS.Caption"
                     android:textColor="?attr/colorOnSurfaceVariant" />
+                <TextView
+                    android:id="@+id/config_ping"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_4"
+                    android:gravity="end"
+                    android:text=""
+                    android:lines="1"
+                    android:textAppearance="@style/TextAppearance.V2PLUS.Ping" />
             </LinearLayout>
         </LinearLayout>
-        <LinearLayout
-            android:orientation="vertical"
-            android:gravity="end"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content">
-            <TextView
-                android:id="@+id/config_proto"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="end"
-                android:text=""
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:textAppearance="@style/TextAppearance.V2PLUS.Caption"
-                android:textColor="?attr/colorOnSurfaceVariant" />
-            <TextView
-                android:id="@+id/config_ping"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minHeight="@dimen/ping_pill_min_height"
-                android:layout_marginTop="@dimen/space_8"
-                android:gravity="center"
-                android:background="@drawable/bg_ping_pill"
-                android:paddingStart="@dimen/ping_pill_padding_h"
-                android:paddingEnd="@dimen/ping_pill_padding_h"
-                android:paddingTop="@dimen/ping_pill_padding_v"
-                android:paddingBottom="@dimen/ping_pill_padding_v"
-                android:text=""
-                android:lines="1"
-                android:textAppearance="@style/TextAppearance.V2PLUS.Ping" />
-        </LinearLayout>
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/hairline"
+            android:layout_marginStart="@dimen/list_divider_inset"
+            android:background="?attr/colorOutlineVariant"
+            android:importantForAccessibility="no" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

@@ -289,21 +289,19 @@ class ConfigAdapter(
     }
 
     private fun bindSelection(holder: Holder, position: Int, dark: Boolean, animate: Boolean) {
-        // Selection tint goes on the card itself so the 20dp corners and
-        // 1dp outline stay correct (the row is the card's only child).
-        val card = holder.bodyLayout.parent as? com.google.android.material.card.MaterialCardView
+        // Telegram chat-list selection: flat tint on the whole row,
+        // no outline stroke (the divider stays inset under the text).
+        val card = holder.itemView as? com.google.android.material.card.MaterialCardView
         if (position == AppState.selectedPos) {
             card?.setCardBackgroundColor(
                 cachedColor(if (dark) R.color.selectedConfBgDark else R.color.selectedConfBgLight)
             )
-            card?.strokeColor = cachedColor(R.color.selectedConfStroke)
-            card?.strokeWidth = (2 * context.resources.displayMetrics.density).toInt()
+            card?.strokeWidth = 0
         } else {
             card?.setCardBackgroundColor(
                 cachedColor(if (dark) R.color.ConfBgDark else R.color.ConfBgLight)
             )
-            card?.strokeColor = cachedColor(if (dark) R.color.cardStrokeDark else R.color.cardStrokeLight)
-            card?.strokeWidth = (1 * context.resources.displayMetrics.density).toInt()
+            card?.strokeWidth = 0
         }
         if (animate) {
             with(Motion) { holder.itemView.pulse() }

@@ -644,7 +644,7 @@ class MainActivity : AppCompatActivity(),
         }
     }
 
-    /** Placeholder rows mirroring a server card: flag square + lines. */
+    /** Placeholder rows mirroring a Telegram-style server row. */
     private fun buildSkeleton(): View {
         val density = resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
@@ -662,22 +662,22 @@ class MainActivity : AppCompatActivity(),
                 setColor(color)
                 cornerRadius = radiusDp * density
             }
-        val cardColor = themeColor(android.R.attr.colorBackground)
+        val cardColor = themeColor(com.google.android.material.R.attr.colorSurface)
         val blockColor = themeColor(com.google.android.material.R.attr.colorSurfaceVariant)
         val container = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), 0)
+            setPadding(0, 0, 0, 0)
             visibility = View.GONE
         }
         repeat(5) {
             val row = android.widget.LinearLayout(this).apply {
                 orientation = android.widget.LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
-                background = rounded(cardColor, 20)
-                setPadding(dp(16), dp(16), dp(16), dp(16))
+                background = rounded(cardColor, 0)
+                setPadding(dp(16), dp(10), dp(16), dp(10))
                 layoutParams = android.widget.LinearLayout.LayoutParams(
-                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(80),
-                ).apply { bottomMargin = dp(12) }
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(72),
+                )
             }
             row.addView(View(this).apply {
                 background = rounded(blockColor, 12)
@@ -700,10 +700,18 @@ class MainActivity : AppCompatActivity(),
             })
             row.addView(lines)
             row.addView(View(this).apply {
-                background = rounded(blockColor, 10)
-                layoutParams = android.widget.LinearLayout.LayoutParams(dp(56), dp(24))
+                background = rounded(blockColor, 6)
+                layoutParams = android.widget.LinearLayout.LayoutParams(dp(56), dp(14))
             })
             container.addView(row)
+            container.addView(View(this).apply {
+                setBackgroundColor(
+                    themeColor(com.google.android.material.R.attr.colorOutlineVariant),
+                )
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(1),
+                ).apply { marginStart = dp(72) }
+            })
         }
         // Overlay the list area inside the coordinator layout.
         findViewById<android.view.ViewGroup>(R.id.main_content)?.addView(

@@ -41,14 +41,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent">
                 <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent">
-                    <!-- Card top margins provide the 12dp list-top inset
-                         and 12dp card-to-card gap; bottom padding clears
-                         the FAB so the last card is never covered. -->
+                    <!-- Telegram chat-list surface; bottom padding clears
+                         the FAB so the last row is never covered. -->
                     <androidx.recyclerview.widget.RecyclerView
                         android:id="@+id/server_configs"
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
                         android:layout_weight="1"
+                        android:background="?attr/colorSurface"
                         android:paddingBottom="@dimen/list_padding_bottom_fab"
                         android:clipToPadding="false"
                         android:overScrollMode="ifContentScrolls" />
@@ -62,11 +62,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:minHeight="@dimen/connection_test_height"
-                        android:layout_marginStart="@dimen/screen_padding_h"
-                        android:layout_marginEnd="@dimen/screen_padding_h"
-                        android:layout_marginBottom="@dimen/space_16"
-                        android:paddingStart="@dimen/card_padding"
-                        android:paddingEnd="@dimen/card_padding"
+                        android:paddingStart="@dimen/screen_padding_h"
+                        android:paddingEnd="@dimen/screen_padding_h"
                         android:paddingTop="@dimen/space_12"
                         android:paddingBottom="@dimen/space_12">
                         <View

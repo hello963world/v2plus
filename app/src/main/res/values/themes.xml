@@ -126,7 +126,7 @@
     </style>
 
     <style name="Widget.V2PLUS.AppBar" parent="Widget.Material3.AppBarLayout">
-        <item name="android:background">@drawable/bg_header_gradient</item>
+        <item name="android:background">?attr/colorSurface</item>
         <item name="elevation">@dimen/elevation_flat</item>
     </style>
 
@@ -134,7 +134,7 @@
         <item name="android:minHeight">@dimen/toolbar_height</item>
         <item name="contentInsetStart">@dimen/screen_padding_h</item>
         <item name="contentInsetEnd">@dimen/screen_padding_h</item>
-        <item name="android:background">@drawable/bg_header_gradient</item>
+        <item name="android:background">?attr/colorSurface</item>
         <item name="titleTextAppearance">@style/TextAppearance.V2PLUS.ToolbarTitle</item>
         <item name="titleTextColor">?attr/colorOnSurface</item>
         <item name="subtitleTextAppearance">@style/TextAppearance.V2PLUS.Caption</item>
@@ -154,8 +154,13 @@
         <item name="android:letterSpacing">0</item>
     </style>
     <style name="TextAppearance.V2PLUS.ServerName" parent="TextAppearance.Material3.TitleMedium">
-        <item name="android:textSize">15sp</item>
+        <item name="android:textSize">16sp</item>
         <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <!-- Telegram chat-list subtitle under the row title. -->
+    <style name="TextAppearance.V2PLUS.ServerSubtitle" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textSize">14sp</item>
         <item name="android:letterSpacing">0</item>
     </style>
     <style name="TextAppearance.V2PLUS.Body" parent="TextAppearance.Material3.BodyLarge">

@@ -32,7 +32,7 @@
          clear of the 68dp FAB (its top edge sits 92dp above the list's
          bottom edge: 24dp gap over the test bar + 68dp FAB). -->
     <dimen name="list_padding_bottom_fab">96dp</dimen>
-    <dimen name="toolbar_height">60dp</dimen>
+    <dimen name="toolbar_height">56dp</dimen>
     <dimen name="icon_size">22dp</dimen>
     <dimen name="hairline">1dp</dimen>
     <dimen name="touch_target">48dp</dimen>
@@ -60,7 +60,12 @@
     <dimen name="button_icon_padding">8dp</dimen>
 
     <!-- Server row -->
-    <dimen name="server_row_min_height">80dp</dimen>
+    <dimen name="server_row_min_height">72dp</dimen>
+    <dimen name="server_row_padding_v">10dp</dimen>
+    <!-- Telegram chat-list geometry: 16dp row padding + 44dp flag +
+         12dp gap puts the text column (and divider) at 72dp. -->
+    <dimen name="list_divider_inset">72dp</dimen>
+    <dimen name="corner_none">0dp</dimen>
     <dimen name="server_flag_size">44dp</dimen>
     <dimen name="server_flag_corner">12dp</dimen>
     <dimen name="brand_icon_size">16dp</dimen>
@@ -86,9 +91,9 @@
          keeping the 68dp button at screen_padding_h / fab_bottom_offset. -->
     <dimen name="fab_stage_size">116dp</dimen>
     <dimen name="fab_stage_margin_end">-8dp</dimen>
-    <dimen name="fab_stage_margin_bottom">76dp</dimen>
-    <!-- FAB bottom offset = test bar (60 + 16 margin) + 24 gap. -->
-    <dimen name="fab_bottom_offset">100dp</dimen>
+    <dimen name="fab_stage_margin_bottom">60dp</dimen>
+    <!-- FAB bottom offset = bottom panel (60) + 24 gap. -->
+    <dimen name="fab_bottom_offset">84dp</dimen>
     <dimen name="progress_track">4dp</dimen>
 
     <!-- Update download dialog (sized to never clip at 320dp wide) -->

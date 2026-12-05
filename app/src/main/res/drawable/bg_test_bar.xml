@@ -1,12 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="?attr/colorPrimaryContainer">
+<!-- Telegram-style bottom panel: flat full-bleed surface distinct
+     from the list, hairline on top only, pressed ripple. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?attr/colorPrimaryContainer">
     <item>
-        <shape android:shape="rectangle">
-            <corners android:radius="@dimen/corner_large" />
-            <gradient android:startColor="?attr/bottomGradientStart"
-                android:endColor="?attr/bottomGradientEnd"
-                android:angle="315" android:type="linear" />
-            <stroke android:width="@dimen/hairline" android:color="?attr/colorOutlineVariant" />
-        </shape>
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="?attr/bottomBarBackground" />
+                </shape>
+            </item>
+            <item android:height="@dimen/hairline" android:gravity="top">
+                <shape android:shape="rectangle">
+                    <solid android:color="?attr/colorOutlineVariant" />
+                </shape>
+            </item>
+        </layer-list>
     </item>
 </ripple>
