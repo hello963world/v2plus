@@ -121,6 +121,7 @@ def stage_unit():
         os.path.join(test, "core/PingGateTest.kt"),
         os.path.join(test, "core/ConnectModeTest.kt"),
         os.path.join(test, "core/log/AppLogLogicTest.kt"),
+        os.path.join(test, "core/SpeedFormatTest.kt"),
     ]
     sources += [
         os.path.join(REPO, "app/src/main/java/com/github/jorgecastilloprz/FABProgressCircle.kt"),
@@ -160,6 +161,7 @@ def stage_unit():
         "com.hamkar.v2plus.core.PingGateTest",
         "com.hamkar.v2plus.core.ConnectModeTest",
         "com.hamkar.v2plus.core.log.AppLogLogicTest",
+        "com.hamkar.v2plus.core.SpeedFormatTest",
     ]
     return run([JAVA, f"-Djava.io.tmpdir={TMP}", "-cp", run_cp,
                 "org.junit.runner.JUnitCore"] + classes)
@@ -181,7 +183,8 @@ def stage_robo():
          os.path.join(BASE, "deps/kotlin-stdlib-2.5.0.jar")]
         + robo_jars + app_jars() + [ANDROID_JAR])
     rc = run([JAVAC, "-cp", ANDROID_JAR + os.pathsep + cp, "-d", classes_out,
-              os.path.join(REPO, "qa/QaRobolectricTest.java")])
+              os.path.join(REPO, "qa/QaRobolectricTest.java"),
+              os.path.join(REPO, "qa/QaRound2RobolectricTest.java")])
     if rc != 0:
         print("ROBO COMPILE FAILED")
         return rc
@@ -198,6 +201,7 @@ def stage_robo():
         f"-Drobolectric.dependency.dir={os.path.join(ROBO, 'lib')}",
         "-cp", cp,
         "org.junit.runner.JUnitCore", "QaRobolectricTest",
+        "QaRound2RobolectricTest",
     ]
     return run(cmd)
 
