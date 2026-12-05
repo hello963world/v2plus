@@ -45,6 +45,7 @@ import com.hamkar.v2plus.MainApplication
 import com.hamkar.v2plus.R
 import com.hamkar.v2plus.bg.VPNService
 import com.hamkar.v2plus.core.AppState
+import com.hamkar.v2plus.core.Breadcrumbs
 import com.hamkar.v2plus.core.CoreBridge
 import com.hamkar.v2plus.core.DefaultNetworkMonitor
 import com.hamkar.v2plus.core.SelectionRestore
@@ -976,7 +977,11 @@ class MainActivity : AppCompatActivity(),
                         .getDrawable(this, R.drawable.bg_week_bar)
                     bar.layoutParams = android.widget.LinearLayout.LayoutParams(
                         0, h, 1f,
-                    ).apply { if (i < fractions.lastIndex) marginEnd = dp(3) }
+                    ).apply {
+                        if (i < fractions.lastIndex) {
+                            marginEnd = (3 * resources.displayMetrics.density).toInt()
+                        }
+                    }
                     bars.addView(bar)
                 }
             }
