@@ -1,25 +1,67 @@
 package com.hamkar.v2plus.ui
 
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ResolveInfo
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
+import android.widget.EditText
+import android.widget.ProgressBar
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.hamkar.v2plus.R
 import com.hamkar.v2plus.core.AppState
+import com.hamkar.v2plus.core.CrashLog
 import com.hamkar.v2plus.data.SettingsStore
 import com.hamkar.v2plus.types.InstalledApp
+import com.hamkar.v2plus.types.InstalledAppSerialized
+import java.util.concurrent.Executors
 
 /**
  * Per-app tunneling: every launcher app with a Direct/Proxy radio.
  * Modes live in AppState.blockedApps (serialized mirror) and are persisted
- * on save/home, exactly like the original.
+ * on save/home/pause, exactly like the original.
+ *
+ * Hardening vs. the original (which crashed on open on the owner's
+ * Redmi Note 14): the launcher-app enumeration and label loading run on
+ * a background thread with a loading state instead of synchronously in
+ * onCreate; icons are loaded lazily per row by the adapter instead of
+ * decoding every app's icon up front on the main thread; the list is
+ * de-duplicated by package; any failure degrades to an empty/error
+ * state (recorded in crash.log) instead of taking the process down.
+ * Package visibility relies on QUERY_ALL_PACKAGES, already declared in
+ * the manifest (the app's established approach since the original).
  */
 class PerAppTunnelingActivity : AppCompatActivity() {
 
     private lateinit var recyclerView: RecyclerView
+    private lateinit var loadingView: ProgressBar
+    private lateinit var emptyView: TextView
+    private lateinit var adapter: AppListAdapter
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val loadExecutor = Executors.newSingleThreadExecutor()
+
+    /** Full unfiltered list; the adapter may show a search-filtered subset. */
+    private var allApps: List<InstalledApp> = emptyList()
+    private var query: String = ""
+
+    /**
+     * True once the background load merged stored modes into
+     * AppState.blockedApps. Persisting before that could overwrite the
+     * user's saved choices with an empty/partial list.
+     */
+    @Volatile
+    private var loaded = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val dark = AppState.isDarkMode
@@ -37,22 +79,140 @@ class PerAppTunnelingActivity : AppCompatActivity() {
         setSupportActionBar(toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
-        // Build the live list (with icons) from the serialized mirror.
-        val pm = packageManager
-        val apps = ArrayList<InstalledApp>()
-        for (serialized in AppState.blockedApps) {
-            val icon = try {
-                pm.getApplicationIcon(serialized.packageName)
-            } catch (e: PackageManager.NameNotFoundException) {
-                null
-            }
-            apps.add(InstalledApp(serialized.appName, serialized.packageName, serialized.mode, icon))
-        }
-        AppState.installedApps = apps
-
         recyclerView = findViewById(R.id.bypass_apps)
+        loadingView = findViewById(R.id.bypass_loading)
+        emptyView = findViewById(R.id.bypass_empty)
         recyclerView.layoutManager = LinearLayoutManager(this)
-        recyclerView.adapter = AppListAdapter(apps)
+        adapter = AppListAdapter()
+        recyclerView.adapter = adapter
+
+        findViewById<EditText>(R.id.bypass_search).addTextChangedListener(
+            object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun afterTextChanged(s: Editable?) {
+                    query = s?.toString()?.trim()?.lowercase().orEmpty()
+                    applyFilter()
+                }
+            }
+        )
+
+        loadAppsAsync()
+    }
+
+    private fun loadAppsAsync() {
+        loadingView.visibility = View.VISIBLE
+        emptyView.visibility = View.GONE
+        loadExecutor.execute {
+            val result = try {
+                Result.success(enumerateApps())
+            } catch (t: Throwable) {
+                CrashLog.record("per-app tunneling: app enumeration failed", t)
+                Result.failure(t)
+            }
+            mainHandler.post {
+                if (isFinishing || isDestroyed) return@post
+                loadingView.visibility = View.GONE
+                result.onSuccess { apps ->
+                    allApps = apps
+                    loaded = true
+                    applyFilter()
+                }.onFailure {
+                    allApps = emptyList()
+                    adapter.submitList(emptyList())
+                    emptyView.text = "Could not load the app list."
+                    emptyView.visibility = View.VISIBLE
+                }
+            }
+        }
+    }
+
+    /**
+     * Enumerate launcher apps off the main thread, merge the stored
+     * per-app modes, and refresh the AppState mirrors. Icons are NOT
+     * loaded here; the adapter fetches them lazily per visible row.
+     */
+    private fun enumerateApps(): List<InstalledApp> {
+        val pm = packageManager
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val resolved: List<ResolveInfo> = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.queryIntentActivities(
+                    intent,
+                    PackageManager.ResolveInfoFlags.of(0L),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                pm.queryIntentActivities(intent, 0)
+            }
+        } catch (t: Throwable) {
+            CrashLog.record("per-app tunneling: queryIntentActivities failed", t)
+            emptyList()
+        }
+
+        val stored = try {
+            SettingsStore.blockedApps
+        } catch (t: Throwable) {
+            null
+        } ?: AppState.blockedApps
+        val storedByPackage = stored.associateBy { it.packageName }
+
+        val byPackage = LinkedHashMap<String, InstalledApp>()
+        for (info in resolved) {
+            try {
+                val pkg = info.activityInfo?.packageName ?: continue
+                if (pkg == packageName || byPackage.containsKey(pkg)) continue
+                val label = try {
+                    info.activityInfo.applicationInfo.loadLabel(pm).toString()
+                } catch (t: Throwable) {
+                    pkg
+                }.ifBlank { pkg }
+                val mode = storedByPackage[pkg]?.mode ?: 1
+                byPackage[pkg] = InstalledApp(label, pkg, mode, null)
+            } catch (t: Throwable) {
+                // Skip entries whose package/label cannot be read.
+            }
+        }
+
+        // If enumeration came back empty (OEM package-visibility quirks)
+        // but the user has saved choices, keep showing those instead of
+        // wiping them.
+        if (byPackage.isEmpty() && stored.isNotEmpty()) {
+            for (entry in stored) {
+                if (entry.packageName == packageName) continue
+                byPackage[entry.packageName] =
+                    InstalledApp(entry.appName, entry.packageName, entry.mode, null)
+            }
+        }
+
+        val apps = byPackage.values.sortedBy { it.appName.lowercase() }
+        AppState.installedApps = ArrayList(apps)
+        AppState.blockedApps = ArrayList(
+            apps.map { InstalledAppSerialized(it.appName, it.packageName, it.mode) }
+        )
+        return apps
+    }
+
+    private fun applyFilter() {
+        val filtered = if (query.isEmpty()) {
+            allApps
+        } else {
+            allApps.filter {
+                it.appName.lowercase().contains(query) ||
+                    it.packageName.lowercase().contains(query)
+            }
+        }
+        adapter.submitList(filtered)
+        if (loaded && filtered.isEmpty()) {
+            emptyView.text = if (allApps.isEmpty()) {
+                "No apps found."
+            } else {
+                "No apps match your search."
+            }
+            emptyView.visibility = View.VISIBLE
+        } else {
+            emptyView.visibility = View.GONE
+        }
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -75,9 +235,9 @@ class PerAppTunnelingActivity : AppCompatActivity() {
                 return true
             }
             R.id.top_bypass_reset -> {
-                for (app in AppState.installedApps) app.mode = 1
+                for (app in allApps) app.mode = 1
                 for (serialized in AppState.blockedApps) serialized.mode = 1
-                recyclerView.adapter?.notifyDataSetChanged()
+                adapter.notifyDataSetChanged()
                 persist()
                 return true
             }
@@ -85,11 +245,30 @@ class PerAppTunnelingActivity : AppCompatActivity() {
         return super.onOptionsItemSelected(item)
     }
 
+    override fun onPause() {
+        super.onPause()
+        // The original only persisted on save/home, so leaving via the
+        // system back button silently dropped toggles.
+        persist()
+    }
+
+    override fun onDestroy() {
+        loadExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
     private fun persist() {
+        if (!loaded) return
         try {
+            // Keep the serialized mirror in sync with the live list in
+            // case toggles happened while a search filter was active.
+            val modeByPackage = allApps.associate { it.packageName to it.mode }
+            for (serialized in AppState.blockedApps) {
+                modeByPackage[serialized.packageName]?.let { serialized.mode = it }
+            }
             SettingsStore.blockedApps = AppState.blockedApps
-        } catch (e: Exception) {
-            // Non-fatal.
+        } catch (t: Throwable) {
+            CrashLog.record("per-app tunneling: persist failed", t)
         }
     }
 }

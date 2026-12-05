@@ -2,10 +2,17 @@
 <LinearLayout android:orientation="vertical" android:layout_width="fill_parent" android:layout_height="fill_parent"
   xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
     <com.google.android.material.appbar.AppBarLayout android:layout_width="fill_parent" android:layout_height="?actionBarSize">
-        <com.google.android.material.appbar.MaterialToolbar android:id="@id/bypass_toolbar_dark" android:layout_width="fill_parent" android:layout_height="wrap_content" app:menu="@menu/bypass_items_dark" app:title="Per App Tunneling" />
+        <com.google.android.material.appbar.MaterialToolbar android:id="@+id/bypass_toolbar_dark" android:layout_width="fill_parent" android:layout_height="wrap_content" app:menu="@menu/bypass_items_dark" app:title="Per App Tunneling" />
     </com.google.android.material.appbar.AppBarLayout>
-    <LinearLayout android:orientation="vertical" android:id="@id/header_view" android:layout_width="fill_parent" android:layout_height="wrap_content" android:paddingStart="20.0dip" android:paddingEnd="20.0dip" />
-    <androidx.core.widget.NestedScrollView android:layout_width="fill_parent" android:layout_height="0.0dip" android:layout_weight="1.0">
-        <androidx.recyclerview.widget.RecyclerView android:id="@id/bypass_apps" android:layout_width="fill_parent" android:layout_height="wrap_content" />
-    </androidx.core.widget.NestedScrollView>
+    <LinearLayout android:orientation="vertical" android:id="@+id/header_view" android:layout_width="fill_parent" android:layout_height="wrap_content" android:paddingStart="20.0dip" android:paddingEnd="20.0dip">
+        <EditText android:id="@+id/bypass_search" android:layout_width="fill_parent" android:layout_height="wrap_content" android:hint="Search apps" android:inputType="text" android:singleLine="true" android:importantForAutofill="no" />
+    </LinearLayout>
+    <!-- The RecyclerView must NOT be wrapped in a NestedScrollView with
+         wrap_content height: that measures/inflates every row at once
+         (no recycling) and OOMs/janks with hundreds of installed apps. -->
+    <FrameLayout android:layout_width="fill_parent" android:layout_height="0.0dip" android:layout_weight="1.0">
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/bypass_apps" android:layout_width="fill_parent" android:layout_height="fill_parent" />
+        <ProgressBar android:id="@+id/bypass_loading" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:visibility="gone" />
+        <TextView android:id="@+id/bypass_empty" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:padding="24.0dip" android:gravity="center" android:visibility="gone" />
+    </FrameLayout>
 </LinearLayout>
