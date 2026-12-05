@@ -2,14 +2,14 @@
 <resources>
     <!-- V2PLUS design system: Material3 schemes derived from the
          ExpressVPN reference palette: light cream #F4F3EC / white cards /
-         hero greens #54B50E-#8CC902 / teal accent #178A50,
+         hero bands #D7E021-#3FAE1E / Mint accent #0F866C,
          dark deep green-charcoal #0D1712/#16241C with green accent.
          Activities pick Light/Dark at runtime from the
          stored dark-mode setting; Theme.V2PLUS (light) is the
          manifest baseline from process start. -->
 
     <style name="Theme.V2PLUS" parent="Theme.Material3.Light.NoActionBar">
-        <item name="colorPrimary">#178A50</item>
+        <item name="colorPrimary">#0F866C</item>
         <item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorPrimaryContainer">#DDF2D2</item>
         <item name="colorOnPrimaryContainer">#173D0E</item>
@@ -17,7 +17,7 @@
         <item name="colorOnSecondary">#FFFFFF</item>
         <item name="colorSecondaryContainer">#E2F3D8</item>
         <item name="colorOnSecondaryContainer">#2A4D10</item>
-        <item name="colorTertiary">#0B7A55</item>
+        <item name="colorTertiary">#0F866C</item>
         <item name="colorOnTertiary">#FFFFFF</item>
         <item name="colorTertiaryContainer">#D6EFE2</item>
         <item name="colorOnTertiaryContainer">#0C3D2C</item>
@@ -41,9 +41,13 @@
         <item name="headerGradientStart">#54B50E</item>
         <item name="headerGradientEnd">#8CC902</item>
         <item name="heroArcOuter">#3FAE1E</item>
-        <item name="heroArcMid">#55B50D</item>
-        <item name="heroArcInner">#8AC400</item>
-        <item name="heroArcCore">#A6D200</item>
+        <item name="heroArcMid">#79B527</item>
+        <item name="heroArcInner">#A9CE15</item>
+        <item name="heroArcCore">#D7E021</item>
+        <item name="heroArcOffOuter">#A3ACB1</item>
+        <item name="heroArcOffMid">#B7BEC2</item>
+        <item name="heroArcOffInner">#CDD2D5</item>
+        <item name="heroArcOffCore">#E4E8EA</item>
         <item name="drawerGradientStart">#F4F3EC</item>
         <item name="drawerGradientEnd">#E2F3D8</item>
         <item name="bottomGradientStart">#FFFFFF</item>
@@ -88,7 +92,7 @@
     </style>
 
     <style name="Theme.V2PLUS.Dark" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="colorPrimary">#6FCF3F</item>
+        <item name="colorPrimary">#2FBF9B</item>
         <item name="colorOnPrimary">#10240A</item>
         <item name="colorPrimaryContainer">#24401C</item>
         <item name="colorOnPrimaryContainer">#D8F3C8</item>
@@ -123,6 +127,10 @@
         <item name="heroArcMid">#2E8F1B</item>
         <item name="heroArcInner">#5FAE00</item>
         <item name="heroArcCore">#8AC400</item>
+        <item name="heroArcOffOuter">#596267</item>
+        <item name="heroArcOffMid">#6E777D</item>
+        <item name="heroArcOffInner">#868F94</item>
+        <item name="heroArcOffCore">#A3ACB1</item>
         <item name="drawerGradientStart">#111E16</item>
         <item name="drawerGradientEnd">#1E3026</item>
         <item name="bottomGradientStart">#1E3026</item>
