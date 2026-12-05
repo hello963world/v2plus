@@ -21,6 +21,21 @@ internal data class AppRelease(
  * anything that does not point at a release asset of that exact
  * repository is rejected before a single byte is downloaded.
  */
+/** Why an update check failed, mapped to a user message by [AppUpdater]. */
+internal enum class UpdateCheckError {
+    /** GitHub API rate limit (HTTP 403/429 with no quota left). */
+    RATE_LIMITED,
+
+    /** No published release exists (HTTP 404). */
+    NOT_FOUND,
+
+    /** GitHub server-side failure (HTTP 5xx). */
+    SERVER_ERROR,
+
+    /** Anything else: network failure, malformed payload, no asset. */
+    GENERIC,
+}
+
 internal object AppUpdateLogic {
 
     const val LATEST_RELEASE_API_URL =
@@ -29,18 +44,40 @@ internal object AppUpdateLogic {
     private const val RELEASE_DOWNLOAD_PREFIX =
         "/hello963world/v2plus/releases/download/"
 
+    /** ABIs for which releases ship a smaller per-ABI split APK. */
+    val SPLIT_ABIS = listOf("arm64-v8a", "armeabi-v7a")
+
     /**
      * Parse the GitHub "latest release" JSON and pick the APK asset.
-     * Prefers the canonical V2PLUS-<version>.apk name, otherwise the
-     * largest .apk asset. Returns null for malformed payloads, missing
-     * assets, non-positive sizes, or untrusted download URLs.
+     *
+     * Asset preference, given the device's [supportedAbis] in the
+     * device's own preference order (Build.SUPPORTED_ABIS):
+     * 1. the per-ABI split V2PLUS-<version>-<abi>.apk for the first
+     *    supported ABI that has one (~37 MB instead of ~63 MB),
+     * 2. the universal V2PLUS-<version>.apk,
+     * 3. the largest remaining .apk that is not a split for an
+     *    unsupported ABI (installing a wrong-ABI split would fail).
+     *
+     * Drafts and pre-releases are rejected even though the /latest
+     * endpoint already excludes them. Returns null for malformed
+     * payloads, missing assets, non-positive sizes, or untrusted
+     * download URLs.
      */
-    fun parseLatestRelease(json: String): AppRelease? {
+    fun parseLatestRelease(
+        json: String,
+        supportedAbis: List<String> = emptyList(),
+    ): AppRelease? {
         val root = try {
             JsonParser.parseString(json).takeIf { it.isJsonObject }?.asJsonObject
         } catch (e: Exception) {
             null
         } ?: return null
+
+        if (root.get("draft")?.takeIf { it.isJsonPrimitive }?.asBoolean == true ||
+            root.get("prerelease")?.takeIf { it.isJsonPrimitive }?.asBoolean == true
+        ) {
+            return null
+        }
 
         val tagName = root.get("tag_name")
             ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
@@ -74,8 +111,11 @@ internal object AppUpdateLogic {
                 ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }
                 ?.asLong
                 ?: 0L
+            // The URL must actually point at the named asset, so a
+            // payload cannot label one file and download another.
             if (!name.lowercase(Locale.US).endsWith(".apk") || size <= 0L ||
-                !isTrustedReleaseAssetUrl(url)
+                !isTrustedReleaseAssetUrl(url) ||
+                !urlPathEndsWithAssetName(url, name)
             ) {
                 null
             } else {
@@ -84,9 +124,28 @@ internal object AppUpdateLogic {
         }
         if (candidates.isEmpty()) return null
 
-        val preferredName = "V2PLUS-$versionName.apk"
-        val chosen = candidates.firstOrNull { it.name.equals(preferredName, ignoreCase = true) }
-            ?: candidates.maxByOrNull { it.size }
+        fun byName(assetName: String) =
+            candidates.firstOrNull { it.name.equals(assetName, ignoreCase = true) }
+
+        val supportedSplits = supportedAbis
+            .map { it.lowercase(Locale.US) }
+            .filter { it in SPLIT_ABIS }
+        val chosen = supportedSplits.firstNotNullOfOrNull { abi ->
+            byName("V2PLUS-$versionName-$abi.apk")
+        } ?: byName("V2PLUS-$versionName.apk")
+            ?: candidates
+                .filter { candidate ->
+                    // Never fall back to a split built for an ABI this
+                    // device does not support; it cannot install.
+                    SPLIT_ABIS.none { abi ->
+                        abi !in supportedSplits &&
+                            candidate.name.equals(
+                                "V2PLUS-$versionName-$abi.apk",
+                                ignoreCase = true,
+                            )
+                    }
+                }
+                .maxByOrNull { it.size }
             ?: return null
 
         return AppRelease(
@@ -183,6 +242,34 @@ internal object AppUpdateLogic {
         val host = uri.host.lowercase(Locale.US)
         return !hasDotSegment(uri.rawPath) &&
             (host == "github.com" || host.endsWith(".githubusercontent.com"))
+    }
+
+    private fun urlPathEndsWithAssetName(url: String, assetName: String): Boolean {
+        val path = try {
+            URI(url).path
+        } catch (e: Exception) {
+            null
+        } ?: return false
+        return path.endsWith("/$assetName", ignoreCase = true)
+    }
+
+    /**
+     * Map a GitHub API HTTP status to a check error, or null on
+     * success. Unauthenticated GitHub API use is rate-limited per IP
+     * (60 requests/hour), which surfaces as 403 with
+     * X-RateLimit-Remaining: 0, or as 429 for secondary limits.
+     */
+    fun checkErrorForHttpStatus(
+        statusCode: Int,
+        rateLimitRemaining: String?,
+    ): UpdateCheckError? = when {
+        statusCode == 200 -> null
+        statusCode == 429 -> UpdateCheckError.RATE_LIMITED
+        statusCode == 403 && rateLimitRemaining?.trim() == "0" ->
+            UpdateCheckError.RATE_LIMITED
+        statusCode == 404 -> UpdateCheckError.NOT_FOUND
+        statusCode in 500..599 -> UpdateCheckError.SERVER_ERROR
+        else -> UpdateCheckError.GENERIC
     }
 
     /** Human-readable size for the software-update dialogs. */

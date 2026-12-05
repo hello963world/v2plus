@@ -43,8 +43,11 @@ import java.util.concurrent.atomic.AtomicBoolean
  * State lives in this object (not in the activity) so a rotation
  * mid-download does not lose the transfer: the dialog is dismissed
  * with the old activity and re-attached to the new one on resume.
- * If the process dies, the partial file is discarded on the next run
- * and the user simply taps update again.
+ * A network drop retries automatically and resumes from the .part
+ * file with a Range request; the .part also survives process death,
+ * so tapping update again resumes instead of restarting. Only an
+ * explicit cancel discards it. The downloaded asset is the per-ABI
+ * split for this device when the release provides one.
  */
 object AppUpdater {
 
@@ -53,6 +56,9 @@ object AppUpdater {
     private const val MAX_REDIRECTS = 5
     private const val MAX_RELEASE_JSON_BYTES = 2 * 1024 * 1024
     private const val PROGRESS_MAX = 1000
+
+    /** Download attempts before giving up; the .part file resumes. */
+    private const val MAX_DOWNLOAD_ATTEMPTS = 3
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor { runnable ->
@@ -158,7 +164,7 @@ object AppUpdater {
                     onSuccess = { latest ->
                         if (latest == null) {
                             phase = Phase.IDLE
-                            toast(appContext, R.string.app_update_check_failed)
+                            toast(appContext, checkErrorMessageRes(UpdateCheckError.GENERIC))
                         } else if (!AppUpdateLogic.isNewerVersion(
                                 latest.versionName, installedVersion
                             )
@@ -174,13 +180,28 @@ object AppUpdater {
                             currentActivity?.let { showConfirmationDialog(it, latest) }
                         }
                     },
-                    onFailure = {
+                    onFailure = { error ->
                         phase = Phase.IDLE
-                        toast(appContext, R.string.app_update_check_failed)
+                        val checkError = (error as? UpdateCheckException)?.error
+                            ?: UpdateCheckError.GENERIC
+                        AppLog.w("Updater", "update check failed: $checkError (${error.message})")
+                        toast(appContext, checkErrorMessageRes(checkError))
                     },
                 )
             }
         }
+    }
+
+    private class UpdateCheckException(
+        val error: UpdateCheckError,
+        message: String,
+    ) : IOException(message)
+
+    private fun checkErrorMessageRes(error: UpdateCheckError): Int = when (error) {
+        UpdateCheckError.RATE_LIMITED -> R.string.app_update_rate_limited
+        UpdateCheckError.NOT_FOUND -> R.string.app_update_check_not_found
+        UpdateCheckError.SERVER_ERROR -> R.string.app_update_check_server_error
+        UpdateCheckError.GENERIC -> R.string.app_update_check_failed
     }
 
     private fun fetchLatestRelease(installedVersion: String): AppRelease? {
@@ -190,7 +211,13 @@ object AppUpdater {
             initialAssetUrl = false,
         )
         try {
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
+            val status = connection.responseCode
+            AppUpdateLogic.checkErrorForHttpStatus(
+                status,
+                connection.getHeaderField("X-RateLimit-Remaining"),
+            )?.let { error ->
+                throw UpdateCheckException(error, "GitHub API HTTP $status")
+            }
             val body = connection.inputStream.use { input ->
                 val buffer = ByteArray(16 * 1024)
                 val output = java.io.ByteArrayOutputStream()
@@ -202,7 +229,20 @@ object AppUpdater {
                 }
                 output.toString(Charsets.UTF_8.name())
             }
-            return AppUpdateLogic.parseLatestRelease(body)
+            // Prefer the per-ABI split for this device (~37 MB)
+            // over the universal APK (~63 MB) when the release has one.
+            val release = AppUpdateLogic.parseLatestRelease(
+                body,
+                Build.SUPPORTED_ABIS.toList(),
+            )
+            if (release != null) {
+                AppLog.i(
+                    "Updater",
+                    "latest release ${release.tagName}, asset ${release.assetName} " +
+                        "(${AppUpdateLogic.formatBytes(release.sizeBytes)})",
+                )
+            }
+            return release
         } finally {
             connection.disconnect()
         }
@@ -250,7 +290,16 @@ object AppUpdater {
         phase = Phase.DOWNLOADING
         release = latest
         downloadedFile = null
-        downloadedBytes = 0L
+        // A leftover .part from an interrupted download resumes.
+        val existingPart = File(
+            updateDir,
+            sanitizeAssetName(latest.assetName) + ".part",
+        )
+        downloadedBytes = if (existingPart.isFile) {
+            existingPart.length().coerceIn(0L, latest.sizeBytes)
+        } else {
+            0L
+        }
         totalBytes = latest.sizeBytes
         cancelRequested.set(false)
         showProgressDialog(activity, checking = false)
@@ -287,8 +336,12 @@ object AppUpdater {
                     toast(appContext, R.string.app_update_cancelled)
                 }
             } catch (e: Exception) {
-                partFile.delete()
+                // Keep the .part file: the next attempt (automatic
+                // retry already exhausted, or the user tapping update
+                // again) resumes from where this one stopped. Only an
+                // explicit cancel discards it (handled above).
                 val wasCancelled = cancelRequested.get()
+                if (wasCancelled) partFile.delete()
                 resetToIdle()
                 mainHandler.post {
                     dismissDialog()
@@ -306,30 +359,116 @@ object AppUpdater {
 
     private class DownloadCancelledException : IOException("Download cancelled")
 
+    /**
+     * Download with resume + bounded retry. A network drop keeps the
+     * .part file and the next attempt sends a Range request for the
+     * remainder; if the server ignores Range (200 instead of 206)
+     * the transfer restarts from zero. Final size is verified by
+     * the caller against the release asset size.
+     */
     private fun downloadApk(latest: AppRelease, partFile: File, installedVersion: String) {
         partFile.parentFile?.mkdirs()
-        if (partFile.exists()) partFile.delete()
+        if (partFile.isFile && partFile.length() > latest.sizeBytes) {
+            partFile.delete()
+        }
+        totalBytes = latest.sizeBytes
+
+        var lastError: IOException? = null
+        for (attempt in 1..MAX_DOWNLOAD_ATTEMPTS) {
+            if (cancelRequested.get()) throw DownloadCancelledException()
+            try {
+                downloadApkOnce(latest, partFile, installedVersion)
+                if (partFile.length() == latest.sizeBytes) return
+                throw IOException(
+                    "Incomplete download: ${partFile.length()} of ${latest.sizeBytes}",
+                )
+            } catch (e: DownloadCancelledException) {
+                throw e
+            } catch (e: IOException) {
+                lastError = e
+                AppLog.w(
+                    "Updater",
+                    "download attempt $attempt/$MAX_DOWNLOAD_ATTEMPTS failed " +
+                        "at ${partFile.length()} bytes: ${e.message}",
+                )
+                if (attempt == MAX_DOWNLOAD_ATTEMPTS) break
+                // Short backoff, still responsive to cancel.
+                var waitedMs = 0L
+                val backoffMs = 1_000L shl (attempt - 1)
+                while (waitedMs < backoffMs) {
+                    if (cancelRequested.get()) throw DownloadCancelledException()
+                    Thread.sleep(100L)
+                    waitedMs += 100L
+                }
+            }
+        }
+        throw lastError ?: IOException("Download failed")
+    }
+
+    private fun downloadApkOnce(
+        latest: AppRelease,
+        partFile: File,
+        installedVersion: String,
+    ) {
+        val resumeFrom = if (partFile.isFile) partFile.length() else 0L
+        if (resumeFrom == latest.sizeBytes) return
 
         val connection = openConnection(
             latest.downloadUrl,
             installedVersion,
             initialAssetUrl = true,
+            rangeStart = resumeFrom,
         )
         activeConnection = connection
         try {
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                throw IOException("HTTP ${connection.responseCode}")
+            val status = connection.responseCode
+            val append = when {
+                status == HttpURLConnection.HTTP_PARTIAL && resumeFrom > 0L -> {
+                    // Verify the server resumed where we asked.
+                    val contentRange = connection.getHeaderField("Content-Range")
+                    val rangeStart = contentRange
+                        ?.substringAfter("bytes ", "")
+                        ?.substringBefore('-')
+                        ?.trim()
+                        ?.toLongOrNull()
+                    if (rangeStart != resumeFrom) {
+                        throw IOException("Unexpected Content-Range: $contentRange")
+                    }
+                    true
+                }
+                status == HttpURLConnection.HTTP_OK -> false // Range ignored
+                status == 416 && resumeFrom > 0L -> {
+                    // Stale .part the server cannot resume; restart.
+                    partFile.delete()
+                    throw IOException("Range not satisfiable, restarting")
+                }
+                else -> throw IOException("HTTP $status")
+            }
+            val expectedLength = if (append) {
+                latest.sizeBytes - resumeFrom
+            } else {
+                latest.sizeBytes
             }
             val contentLength = connection.contentLengthLong
-            if (contentLength > 0L && contentLength != latest.sizeBytes) {
+            if (contentLength > 0L && contentLength != expectedLength) {
                 throw IOException("Unexpected content length")
             }
-            totalBytes = latest.sizeBytes
+            if (resumeFrom > 0L) {
+                AppLog.i(
+                    "Updater",
+                    if (append) {
+                        "resuming download at $resumeFrom of ${latest.sizeBytes} bytes"
+                    } else {
+                        "server ignored Range, restarting download"
+                    },
+                )
+            }
 
             connection.inputStream.use { input ->
-                FileOutputStream(partFile).use { output ->
+                FileOutputStream(partFile, append).use { output ->
                     val buffer = ByteArray(64 * 1024)
-                    var downloaded = 0L
+                    var downloaded = if (append) resumeFrom else 0L
+                    downloadedBytes = downloaded
                     var lastProgressPost = 0L
                     while (true) {
                         if (cancelRequested.get()) throw DownloadCancelledException()
@@ -366,6 +505,7 @@ object AppUpdater {
         url: String,
         installedVersion: String,
         initialAssetUrl: Boolean,
+        rangeStart: Long = 0L,
     ): HttpURLConnection {
         var currentUrl = url
         var redirects = 0
@@ -383,10 +523,18 @@ object AppUpdater {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 15_000
             connection.readTimeout = 30_000
+            connection.useCaches = false
             connection.setRequestProperty("User-Agent", "V2PLUS/$installedVersion Android")
             connection.setRequestProperty("Accept", "application/vnd.github+json")
+            if (rangeStart > 0L) {
+                // Kept on every redirect hop so the CDN can resume.
+                connection.setRequestProperty("Range", "bytes=$rangeStart-")
+            }
             if (redirects == 0 && !initialAssetUrl) {
                 connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                // Always see the newest release, never a cached one.
+                connection.setRequestProperty("Cache-Control", "no-cache")
+                connection.setRequestProperty("Pragma", "no-cache")
             }
 
             val code = connection.responseCode
