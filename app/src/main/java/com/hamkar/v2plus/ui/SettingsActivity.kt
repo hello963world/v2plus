@@ -12,7 +12,7 @@ import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
-import androidx.preference.SwitchPreference
+import androidx.preference.SwitchPreferenceCompat
 import com.hamkar.v2plus.R
 import com.hamkar.v2plus.core.AppState
 import com.hamkar.v2plus.core.CoreBridge
@@ -78,7 +78,7 @@ class SettingsActivity : AppCompatActivity() {
             )
             disableFrameworkPersistence(preferenceScreen)
 
-            val irDirect = findPreference<SwitchPreference>("isIrDirect")
+            val irDirect = findPreference<SwitchPreferenceCompat>("isIrDirect")
             irDirect?.isChecked = SettingsStore.irDirectState
             irDirect?.setOnPreferenceChangeListener { _, newValue ->
                 val value = newValue as Boolean
@@ -89,7 +89,7 @@ class SettingsActivity : AppCompatActivity() {
                 true
             }
 
-            val killSwitch = findPreference<SwitchPreference>("isKillSwitchEnabled")
+            val killSwitch = findPreference<SwitchPreferenceCompat>("isKillSwitchEnabled")
             killSwitch?.isChecked = SettingsStore.killSwitchEnabled
             // Honest limits, in the UI: the in-app kill switch holds
             // a blocking TUN after an unexpected drop, but only
@@ -173,6 +173,7 @@ class SettingsActivity : AppCompatActivity() {
                 .filterIsInstance<PreferenceCategory>()
                 .firstOrNull() ?: return
             val dns = ListPreference(requireContext()).apply {
+                layoutResource = R.layout.preference_telegram
                 isPersistent = false
                 key = "dnsMode"
                 title = "Subscription DNS"
@@ -230,6 +231,7 @@ class SettingsActivity : AppCompatActivity() {
                 false
             }
             val pref = Preference(requireContext()).apply {
+                layoutResource = R.layout.preference_telegram
                 isPersistent = false
                 key = "batteryOptimization"
                 title = "Battery optimization"

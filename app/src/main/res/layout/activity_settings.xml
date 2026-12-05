@@ -5,7 +5,7 @@
     android:id="@+id/drawer_layout"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
-    <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent" android:background="?attr/android:colorBackground">
         <com.google.android.material.appbar.AppBarLayout
             style="@style/Widget.V2PLUS.AppBar"
             android:layout_width="match_parent"
@@ -15,8 +15,7 @@
                 android:id="@+id/settings_toolbar"
                 android:layout_width="match_parent"
                 android:layout_height="@dimen/toolbar_height"
-                app:title="Settings"
-                app:subtitle="Tunnel preferences" />
+                app:title="Settings" />
             <View android:layout_width="match_parent" android:layout_height="@dimen/hairline" android:background="?attr/colorOutlineVariant" />
         </com.google.android.material.appbar.AppBarLayout>
         <androidx.fragment.app.FragmentContainerView

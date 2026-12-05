@@ -5,7 +5,7 @@
     android:orientation="vertical"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/colorSurface">
+    android:background="?attr/android:colorBackground">
     <com.google.android.material.appbar.AppBarLayout
         style="@style/Widget.V2PLUS.AppBar"
         android:layout_width="match_parent"
@@ -15,8 +15,7 @@
             android:id="@+id/bypass_toolbar_light"
             android:layout_width="match_parent"
             android:layout_height="@dimen/toolbar_height"
-            app:title="Per App Tunneling"
-            app:subtitle="Choose apps for the tunnel" />
+            app:title="Per App Tunneling" />
         <View android:layout_width="match_parent" android:layout_height="@dimen/hairline" android:background="?attr/colorOutlineVariant" />
     </com.google.android.material.appbar.AppBarLayout>
     <LinearLayout
@@ -26,12 +25,14 @@
         android:layout_height="wrap_content"
         android:paddingStart="@dimen/screen_padding_h"
         android:paddingEnd="@dimen/screen_padding_h"
-        android:paddingTop="@dimen/space_16">
+        android:paddingTop="@dimen/space_12"
+        android:paddingBottom="@dimen/space_12">
         <com.google.android.material.textfield.TextInputLayout
             style="@style/Widget.V2PLUS.TextField"
             app:boxBackgroundColor="?attr/bottomBarBackground"
             app:boxStrokeWidth="0dp"
             app:boxStrokeWidthFocused="0dp"
+            app:boxBackgroundMode="filled"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="Search apps"

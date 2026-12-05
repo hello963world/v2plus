@@ -1,29 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Per-app card: flat + 1dp outline, 20dp radius. RelativeLayout root
-     type kept (AppListAdapter casts to it); name column is constrained
-     between icon and radio group instead of a fixed end padding. -->
-<com.google.android.material.card.MaterialCardView
+<!-- Per-app row, Telegram list style: full-bleed surface row, ripple,
+     divider inset to the text column. appitem_body stays a
+     RelativeLayout (AppListAdapter looks it up by id). -->
+<FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginStart="@dimen/screen_padding_h"
-    android:layout_marginEnd="@dimen/screen_padding_h"
-    android:layout_marginTop="@dimen/card_gap"
-    app:cardCornerRadius="@dimen/corner_large"
-    app:cardElevation="@dimen/elevation_flat"
-    app:strokeWidth="@dimen/hairline"
-    app:strokeColor="?attr/colorOutlineVariant"
-    app:cardBackgroundColor="?attr/colorSurfaceContainerLowest">
+    android:background="@drawable/bg_telegram_row">
     <RelativeLayout
         android:id="@+id/appitem_body"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:minHeight="@dimen/app_row_min_height"
-        android:paddingStart="@dimen/card_padding"
-        android:paddingEnd="@dimen/card_padding"
-        android:paddingTop="@dimen/space_12"
-        android:paddingBottom="@dimen/space_12">
+        android:paddingStart="@dimen/drawer_item_padding_h"
+        android:paddingEnd="@dimen/screen_padding_h"
+        android:paddingTop="@dimen/space_8"
+        android:paddingBottom="@dimen/space_8">
         <ImageView
             android:id="@+id/app_icon"
             android:layout_width="@dimen/app_icon_size"
@@ -41,6 +34,7 @@
             android:layout_alignParentEnd="true"
             android:layout_centerVertical="true">
             <RadioButton
+                style="@style/Widget.V2PLUS.RadioButton"
                 android:id="@+id/app_direct_radio"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -48,6 +42,7 @@
                 android:text="Direct"
                 android:textAppearance="@style/TextAppearance.V2PLUS.Ping" />
             <RadioButton
+                style="@style/Widget.V2PLUS.RadioButton"
                 android:id="@+id/app_proxy_radio"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -83,4 +78,10 @@
                 android:ellipsize="end" />
         </LinearLayout>
     </RelativeLayout>
-</com.google.android.material.card.MaterialCardView>
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/hairline"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="@dimen/app_divider_inset"
+        android:background="?attr/colorOutlineVariant" />
+</FrameLayout>

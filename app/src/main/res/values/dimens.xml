@@ -45,12 +45,16 @@
 
     <!-- Drawer -->
     <dimen name="drawer_width">288dp</dimen>
-    <dimen name="drawer_padding_h">12dp</dimen>
-    <dimen name="drawer_item_padding_h">12dp</dimen>
-    <dimen name="drawer_item_padding_v">4dp</dimen>
-    <dimen name="drawer_header_padding_top">24dp</dimen>
-    <dimen name="drawer_header_padding_bottom">16dp</dimen>
-    <dimen name="drawer_avatar_size">48dp</dimen>
+    <dimen name="drawer_padding_h">0dp</dimen>
+    <dimen name="drawer_item_padding_h">20dp</dimen>
+    <dimen name="drawer_item_padding_v">16dp</dimen> <!-- 24dp icon + 2x16 = 56dp Telegram drawer row -->
+    <dimen name="drawer_header_padding_top">28dp</dimen>
+    <dimen name="drawer_header_padding_bottom">20dp</dimen>
+    <dimen name="drawer_avatar_size">56dp</dimen>
+    <dimen name="drawer_icon_size">24dp</dimen>
+    <dimen name="settings_row_min_height">60dp</dimen>
+    <dimen name="settings_divider_inset">64dp</dimen>
+    <dimen name="app_divider_inset">84dp</dimen>
 
     <!-- Dialogs / chips / buttons -->
     <dimen name="dialog_padding">24dp</dimen>

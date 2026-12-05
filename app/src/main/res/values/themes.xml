@@ -363,6 +363,28 @@
         <item name="android:letterSpacing">0.01</item>
     </style>
 
+    <!-- Telegram-style settings/drawer text -->
+    <style name="TextAppearance.V2PLUS.DrawerName" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">17sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="TextAppearance.V2PLUS.SectionHeader" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">?attr/colorPrimary</item>
+        <item name="android:letterSpacing">0.04</item>
+    </style>
+    <style name="TextAppearance.V2PLUS.SettingsTitle" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:textSize">16sp</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="TextAppearance.V2PLUS.SettingsSummary" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textSize">13sp</item>
+        <item name="android:letterSpacing">0.01</item>
+    </style>
+
+
     <style name="Widget.V2PLUS.Overflow" parent="Widget.AppCompat.ActionButton.Overflow">
         <item name="android:src">@drawable/ic_more_vertical</item>
     </style>
@@ -388,7 +410,7 @@
         <item name="itemVerticalPadding">@dimen/drawer_item_padding_v</item>
         <item name="itemIconPadding">@dimen/icon_text_gap</item>
         <item name="itemTextAppearance">@style/TextAppearance.V2PLUS.DrawerItem</item>
-        <item name="itemIconSize">@dimen/icon_size</item>
+        <item name="itemIconSize">@dimen/drawer_icon_size</item>
         <item name="elevation">@dimen/elevation_drawer</item>
     </style>
 </resources>
