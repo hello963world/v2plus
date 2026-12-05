@@ -24,23 +24,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
 
       - name: Install SDK platform 37 and build-tools
         run: |
-          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" "platform-tools"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37" "build-tools;37.0.0" "platform-tools"
 
       - name: Set up Gradle (with cache)
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Restore signing keystore from secrets
         env:
@@ -79,10 +78,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "${{ steps.asset.outputs.asset }}" \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "V2PLUS ${{ steps.asset.outputs.version }}" \
-            --generate-notes
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists; uploading asset (clobber)."
+            gh release upload "$GITHUB_REF_NAME" "${{ steps.asset.outputs.asset }}" \
+              --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${{ steps.asset.outputs.asset }}" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "V2PLUS ${{ steps.asset.outputs.version }}" \
+              --generate-notes
+          fi
 
       - name: Remove signing material
         if: always()
