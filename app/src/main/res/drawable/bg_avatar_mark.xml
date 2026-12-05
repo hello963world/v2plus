@@ -2,6 +2,6 @@
 <!-- Drawer avatar-like V mark: flat Telegram blue disc. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="oval">
-    <gradient android:startColor="#2AABEE" android:endColor="#2481CC"
+    <gradient android:startColor="#8CC902" android:endColor="#54B50E"
         android:angle="315" android:type="linear" />
 </shape>

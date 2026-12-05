@@ -3,8 +3,8 @@
      flat surfaces, blue section headers (Telegram's
      windowBackgroundWhiteBlueHeader role), gray section bands and
      inset hairline dividers, no shadows. Colors come from the
-     Theme.V2PLUS attrs so light (#FFFFFF/#2481CC) and dark
-     (#0E1621/#17212B/#5288C1) both follow the Telegram palette. -->
+     Theme.V2PLUS attrs so light (cream/white/green) and dark
+     (deep green-charcoal) both follow the Express palette. -->
 <resources>
     <!-- Blue section header above a settings/list group. -->
     <style name="TextAppearance.V2PLUS.SectionHeader" parent="TextAppearance.Material3.TitleSmall">

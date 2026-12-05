@@ -1,49 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- V2PLUS design system: Material3 schemes derived from the brand
-         Telegram palette: light #FFFFFF/#2481CC/#2AABEE,
-         dark #0E1621/#17212B/#5288C1. Activities pick Light/Dark at runtime from the
+    <!-- V2PLUS design system: Material3 schemes derived from the
+         ExpressVPN reference palette: light cream #F4F3EC / white cards /
+         hero greens #54B50E-#8CC902 / teal accent #178A50,
+         dark deep green-charcoal #0D1712/#16241C with green accent.
+         Activities pick Light/Dark at runtime from the
          stored dark-mode setting; Theme.V2PLUS (light) is the
          manifest baseline from process start. -->
 
     <style name="Theme.V2PLUS" parent="Theme.Material3.Light.NoActionBar">
-        <item name="colorPrimary">#2481CC</item>
+        <item name="colorPrimary">#178A50</item>
         <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorPrimaryContainer">#D9EAF7</item>
-        <item name="colorOnPrimaryContainer">#0B3D66</item>
-        <item name="colorSecondary">#2AABEE</item>
+        <item name="colorPrimaryContainer">#DDF2D2</item>
+        <item name="colorOnPrimaryContainer">#173D0E</item>
+        <item name="colorSecondary">#54B50E</item>
         <item name="colorOnSecondary">#FFFFFF</item>
-        <item name="colorSecondaryContainer">#D6F0FD</item>
-        <item name="colorOnSecondaryContainer">#075985</item>
-        <item name="colorTertiary">#2481CC</item>
+        <item name="colorSecondaryContainer">#E2F3D8</item>
+        <item name="colorOnSecondaryContainer">#2A4D10</item>
+        <item name="colorTertiary">#0B7A55</item>
         <item name="colorOnTertiary">#FFFFFF</item>
-        <item name="colorTertiaryContainer">#D9EAF7</item>
-        <item name="colorOnTertiaryContainer">#0B3D66</item>
+        <item name="colorTertiaryContainer">#D6EFE2</item>
+        <item name="colorOnTertiaryContainer">#0C3D2C</item>
         <item name="colorError">#D93025</item>
         <item name="colorOnError">#FFFFFF</item>
         <item name="colorErrorContainer">#FCE8E6</item>
         <item name="colorOnErrorContainer">#601410</item>
         <item name="colorSurface">#FFFFFF</item>
-        <item name="colorOnSurface">#000000</item>
-        <item name="colorSurfaceVariant">#F0F0F0</item>
-        <item name="colorOnSurfaceVariant">#707579</item>
-        <item name="colorOutline">#B8B8B8</item>
-        <item name="colorOutlineVariant">#E6E6E6</item>
+        <item name="colorOnSurface">#14201A</item>
+        <item name="colorSurfaceVariant">#ECEADE</item>
+        <item name="colorOnSurfaceVariant">#5F6F66</item>
+        <item name="colorOutline">#A9B3A4</item>
+        <item name="colorOutlineVariant">#E3E5DA</item>
         <item name="colorSurfaceContainerLowest">#FFFFFF</item>
-        <item name="colorSurfaceContainerLow">#F7F7F7</item>
-        <item name="colorSurfaceContainer">#F0F0F0</item>
-        <item name="colorSurfaceContainerHigh">#EDEDED</item>
-        <item name="colorSurfaceContainerHighest">#E6E6E6</item>
-        <item name="drawerBackground">#F2F5F8</item>
-        <item name="bottomBarBackground">#EAF1F8</item>
-        <item name="headerGradientStart">#FFFFFF</item>
-        <item name="headerGradientEnd">#E3F0FA</item>
-        <item name="drawerGradientStart">#F2F5F8</item>
-        <item name="drawerGradientEnd">#DFEDF8</item>
-        <item name="bottomGradientStart">#EFF6FC</item>
-        <item name="bottomGradientEnd">#DEEBF7</item>
-        <item name="android:colorBackground">#FFFFFF</item>
-        <item name="android:windowBackground">#FFFFFF</item>
+        <item name="colorSurfaceContainerLow">#FAF9F3</item>
+        <item name="colorSurfaceContainer">#F4F3EC</item>
+        <item name="colorSurfaceContainerHigh">#ECEADE</item>
+        <item name="colorSurfaceContainerHighest">#E3E5DA</item>
+        <item name="drawerBackground">#F7F6EF</item>
+        <item name="bottomBarBackground">#FFFFFF</item>
+        <item name="headerGradientStart">#54B50E</item>
+        <item name="headerGradientEnd">#8CC902</item>
+        <item name="drawerGradientStart">#F4F3EC</item>
+        <item name="drawerGradientEnd">#E2F3D8</item>
+        <item name="bottomGradientStart">#FFFFFF</item>
+        <item name="bottomGradientEnd">#EEF5E6</item>
+        <item name="android:colorBackground">#F4F3EC</item>
+        <item name="android:windowBackground">#F4F3EC</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
@@ -55,12 +57,12 @@
         <item name="actionOverflowButtonStyle">@style/Widget.V2PLUS.Overflow</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
         <item name="alertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
-        <!-- Telegram pressed/ripple: black ~8% on light surfaces. -->
-        <item name="colorControlHighlight">#14000000</item>
-        <item name="android:colorControlHighlight">#14000000</item>
-        <item name="android:textColorPrimary">#000000</item>
-        <item name="android:textColorSecondary">#707579</item>
-        <item name="android:textColorHint">#999999</item>
+        <!-- Express pressed/ripple: ink ~8% on light surfaces. -->
+        <item name="colorControlHighlight">#1414201A</item>
+        <item name="android:colorControlHighlight">#1414201A</item>
+        <item name="android:textColorPrimary">#14201A</item>
+        <item name="android:textColorSecondary">#5F6F66</item>
+        <item name="android:textColorHint">#8A968E</item>
         <item name="materialButtonStyle">@style/Widget.V2PLUS.Button</item>
         <item name="materialCardViewStyle">@style/Widget.V2PLUS.Card</item>
         <item name="chipStyle">@style/Widget.V2PLUS.Chip</item>
@@ -130,12 +132,12 @@
         <item name="actionOverflowButtonStyle">@style/Widget.V2PLUS.Overflow</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
         <item name="alertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
-        <!-- Telegram pressed/ripple: white ~8% on dark surfaces. -->
-        <item name="colorControlHighlight">#14FFFFFF</item>
-        <item name="android:colorControlHighlight">#14FFFFFF</item>
-        <item name="android:textColorPrimary">#FFFFFF</item>
-        <item name="android:textColorSecondary">#7F91A4</item>
-        <item name="android:textColorHint">#708499</item>
+        <!-- Express pressed/ripple: pale green ~8% on dark surfaces. -->
+        <item name="colorControlHighlight">#14F2F7F0</item>
+        <item name="android:colorControlHighlight">#14F2F7F0</item>
+        <item name="android:textColorPrimary">#F2F7F0</item>
+        <item name="android:textColorSecondary">#A8BBA9</item>
+        <item name="android:textColorHint">#7E9384</item>
         <item name="materialButtonStyle">@style/Widget.V2PLUS.Button</item>
         <item name="materialCardViewStyle">@style/Widget.V2PLUS.Card</item>
         <item name="chipStyle">@style/Widget.V2PLUS.Chip</item>
@@ -170,7 +172,7 @@
     </style>
 
 
-    <!-- Telegram-style dialogs: 16dp radius, flat blue text actions,
+    <!-- Telegram-style dialogs: 16dp radius, flat green text actions,
          17sp medium title / 15sp body, generous side padding. -->
     <style name="ThemeOverlay.V2PLUS.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="shapeAppearanceMediumComponent">@style/Shape.V2PLUS.Dialog</item>
@@ -206,7 +208,7 @@
         <item name="backgroundTint">?attr/colorOutlineVariant</item>
     </style>
 
-    <!-- Telegram buttons: filled primary, flat blue text, quiet outline.
+    <!-- Express buttons: filled primary, flat green text, quiet outline.
          Sentence case, medium weight, 10dp radius, no elevation. -->
     <style name="TextAppearance.V2PLUS.Button" parent="TextAppearance.Material3.LabelLarge">
         <item name="android:textSize">@dimen/text_server_name</item>
@@ -255,7 +257,7 @@
         <item name="rippleColor">?attr/colorPrimaryContainer</item>
     </style>
 
-    <!-- Telegram text field: filled surface, blue underline on focus,
+    <!-- Telegram text field: filled surface, green underline on focus,
          rounded top corners, square bottom (underline grammar). -->
     <style name="Widget.V2PLUS.TextField" parent="Widget.Material3.TextInputLayout.FilledBox">
         <item name="boxBackgroundColor">?attr/colorSurfaceContainerLow</item>
@@ -283,7 +285,7 @@
         <item name="endIconTint">?attr/colorOnSurfaceVariant</item>
     </style>
 
-    <!-- Telegram selection controls -->
+    <!-- Express selection controls -->
     <style name="Widget.V2PLUS.Switch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
         <item name="trackTint">@color/switch_track_tint</item>
         <item name="thumbTint">@color/switch_thumb_tint</item>
@@ -303,7 +305,7 @@
         <item name="android:textAppearance">@style/TextAppearance.V2PLUS.Body</item>
     </style>
 
-    <!-- Telegram progress: thin blue indicator on a quiet track -->
+    <!-- Telegram progress: thin green indicator on a quiet track -->
     <style name="Widget.V2PLUS.CircularProgress" parent="Widget.Material3.CircularProgressIndicator">
         <item name="indicatorColor">?attr/colorPrimary</item>
         <item name="trackColor">?attr/colorSurfaceContainerHighest</item>
@@ -317,7 +319,7 @@
         <item name="trackCornerRadius">@dimen/space_2</item>
     </style>
 
-    <!-- Snackbar / toast surface: dark pill, blue action (Telegram undo bar) -->
+    <!-- Snackbar / toast surface: dark pill, green action -->
     <style name="Widget.V2PLUS.Snackbar" parent="Widget.Material3.Snackbar">
         <item name="backgroundTint">?attr/colorOnSurface</item>
         <item name="android:textColor">?attr/colorSurface</item>

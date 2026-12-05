@@ -7,14 +7,14 @@
     android:viewportHeight="24">
     <path
         android:pathData="M12,2a10,10 0,1 0,0 20a10,10 0,1 0,0 -20"
-        android:strokeColor="#FF2481CC"
+        android:strokeColor="#FF178A50"
         android:strokeWidth="2"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:fillColor="@android:color/transparent" />
     <path
         android:pathData="m9,12 2,2 4,-4"
-        android:strokeColor="#FF2481CC"
+        android:strokeColor="#FF178A50"
         android:strokeWidth="2"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"

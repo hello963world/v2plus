@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- V2PLUS launcher background: Telegram-palette soft diagonal gradient
-     (deep #2B5278 bottom-left -> #2481CC -> light #2AABEE top-right)
+<!-- V2PLUS launcher background: ExpressVPN hero-green diagonal gradient
+     (deep #1E6B2E bottom-left -> #54B50E -> lime #8CC902 top-right)
      with a subtle top-left light bloom. Full-bleed 108dp adaptive canvas;
      the launcher mask crops it, so no padding is applied here. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -17,9 +17,9 @@
                 android:startY="108"
                 android:endX="108"
                 android:endY="0">
-                <item android:offset="0" android:color="#2B5278" />
-                <item android:offset="0.55" android:color="#2481CC" />
-                <item android:offset="1" android:color="#2AABEE" />
+                <item android:offset="0" android:color="#1E6B2E" />
+                <item android:offset="0.55" android:color="#54B50E" />
+                <item android:offset="1" android:color="#8CC902" />
             </gradient>
         </aapt:attr>
     </path>

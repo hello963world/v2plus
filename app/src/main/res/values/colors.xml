@@ -105,4 +105,15 @@
     <color name="connect_blocked_start">#fff59e0b</color>
     <color name="connect_blocked_end">#ffd97706</color>
     <color name="on_gradient_secondary">#d9ffffff</color>
+    <!-- Express hero / protected tokens -->
+    <color name="ev_hero_deep">#ff2f8f12</color>
+    <color name="ev_hero">#ff54b50e</color>
+    <color name="ev_hero_lime">#ff8cc902</color>
+    <color name="ev_cream">#fff4f3ec</color>
+    <color name="ev_card">#ffffffff</color>
+    <color name="ev_ink">#ff14201a</color>
+    <color name="ev_accent">#ff178a50</color>
+    <color name="ev_sage">#ff5f6f66</color>
+    <color name="ev_dark_bg">#ff0d1712</color>
+    <color name="ev_dark_surface">#ff16241c</color>
 </resources>

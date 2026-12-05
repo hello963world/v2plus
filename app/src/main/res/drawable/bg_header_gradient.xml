@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Soft Telegram-palette diagonal gradient for app headers:
-     light white -> very light blue tint, dark #0E1621 -> #17212B. -->
+<!-- Express hero-green diagonal gradient for app headers:
+     light #54B50E -> lime #8CC902, dark #1E6B2E -> #54B50E. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <gradient android:startColor="?attr/headerGradientStart"

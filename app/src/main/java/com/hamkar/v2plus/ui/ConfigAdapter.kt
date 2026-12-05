@@ -296,7 +296,7 @@ class ConfigAdapter(
     }
 
     private fun bindSelection(holder: Holder, position: Int, dark: Boolean, animate: Boolean) {
-        // Telegram chat-list selection: flat tint on the whole row,
+        // Express list selection: flat tint on the whole row,
         // no outline stroke (the divider stays inset under the text).
         val card = holder.itemView as? com.google.android.material.card.MaterialCardView
         if (position == AppState.selectedPos) {
