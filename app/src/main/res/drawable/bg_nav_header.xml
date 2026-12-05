@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Flat chic drawer header (no heavy gradient block). -->
+<!-- Drawer header: soft palette gradient, distinct from main bg. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="?attr/drawerBackground" />
+    <gradient android:startColor="?attr/drawerGradientStart"
+        android:endColor="?attr/drawerGradientEnd"
+        android:angle="315" android:type="linear" />
 </shape>

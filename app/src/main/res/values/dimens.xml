@@ -32,7 +32,8 @@
          clear of the 68dp FAB (its top edge sits 92dp above the list's
          bottom edge: 24dp gap over the test bar + 68dp FAB). -->
     <dimen name="list_padding_bottom_fab">96dp</dimen>
-    <dimen name="toolbar_height">64dp</dimen>
+    <dimen name="toolbar_height">60dp</dimen>
+    <dimen name="icon_size">22dp</dimen>
     <dimen name="hairline">1dp</dimen>
     <dimen name="touch_target">48dp</dimen>
 
@@ -43,14 +44,13 @@
     <dimen name="corner_xlarge">28dp</dimen>
 
     <!-- Drawer -->
-    <dimen name="drawer_width">320dp</dimen>
+    <dimen name="drawer_width">288dp</dimen>
     <dimen name="drawer_padding_h">12dp</dimen>
     <dimen name="drawer_item_padding_h">12dp</dimen>
     <dimen name="drawer_item_padding_v">4dp</dimen>
-    <dimen name="drawer_header_padding_top">32dp</dimen>
+    <dimen name="drawer_header_padding_top">24dp</dimen>
     <dimen name="drawer_header_padding_bottom">16dp</dimen>
-    <dimen name="drawer_avatar_size">52dp</dimen>
-    <dimen name="header_avatar_size">36dp</dimen>
+    <dimen name="drawer_avatar_size">48dp</dimen>
 
     <!-- Dialogs / chips / buttons -->
     <dimen name="dialog_padding">24dp</dimen>

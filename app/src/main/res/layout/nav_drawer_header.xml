@@ -28,7 +28,7 @@
                 android:gravity="center"
                 android:text="V"
                 android:importantForAccessibility="no"
-                android:textSize="24sp"
+                android:textSize="22sp"
                 android:fontFamily="sans-serif-medium"
                 android:textColor="@color/white" />
         </FrameLayout>
