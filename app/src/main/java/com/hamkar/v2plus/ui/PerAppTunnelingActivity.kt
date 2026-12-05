@@ -13,7 +13,6 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.widget.EditText
-import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -47,7 +46,13 @@ import java.util.concurrent.Executors
 class PerAppTunnelingActivity : AppCompatActivity() {
 
     private lateinit var recyclerView: RecyclerView
-    private lateinit var loadingView: ProgressBar
+
+    // The layouts' bypass_loading is a Material
+    // CircularProgressIndicator, which extends View directly — NOT
+    // android.widget.ProgressBar. Typing this field ProgressBar made
+    // findViewById's checkcast throw ClassCastException in onCreate
+    // and the per-app screen crashed on every open (v1.2.7).
+    private lateinit var loadingView: View
     private lateinit var emptyView: TextView
     private lateinit var adapter: AppListAdapter
 
