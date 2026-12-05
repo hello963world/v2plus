@@ -377,8 +377,11 @@ class MainApplication : Application() {
                     -1L
                 }
                 if (assetSize > 0 && target.isFile && target.length() == assetSize) continue
+                // Write-then-rename so a core starting concurrently
+                // never reads a truncated .srs.
+                val tmp = File(targetDir, "$name.tmp")
                 assets.open(name).use { input ->
-                    File(targetDir, name).outputStream().use { output ->
+                    tmp.outputStream().use { output ->
                         val buffer = ByteArray(8192)
                         while (true) {
                             val read = input.read(buffer)
