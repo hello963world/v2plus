@@ -19,7 +19,8 @@ public abstract class Libbox {
     public static final String DNSModeNative = "native";
     public static final String DNSModeHijack = "hijack";
 
-    // sing-box constant.InterfaceType values. TODO-VERIFY against AAR.
+    // sing-box constant.InterfaceType values (iota order verified
+    // against upstream constant/network.go at v1.14.7).
     public static final int InterfaceTypeWIFI = 0;
     public static final int InterfaceTypeCellular = 1;
     public static final int InterfaceTypeEthernet = 2;
