@@ -117,6 +117,15 @@ object SettingsStore {
         set(value) = putBool(KEY_DARK_MODE, value)
 
     /**
+     * Auto Connect preference (settings switch key "autoConnect").
+     * Persisted here; the startup/tile auto-connect flow gates on
+     * it. Default off.
+     */
+    var autoConnectEnabled: Boolean
+        get() = getBool(KEY_AUTO_CONNECT, false)
+        set(value) = putBool(KEY_AUTO_CONNECT, value)
+
+    /**
      * Developer mode (default OFF). Gates every Logs entry point:
      * the bottom-nav Logs item, the drawer Logs item and the
      * Locations "Help and logs" shortcut stay hidden until this is
@@ -299,6 +308,7 @@ object SettingsStore {
     const val KEY_KILL_SWITCH = "IsKillSwitchEnabled"
     const val KEY_LAST_HASH_CHECK = "LastHashCheckMs"
     const val KEY_DNS_MODE = "DnsMode"
+    const val KEY_AUTO_CONNECT = "AutoConnectEnabled"
     const val KEY_VPN_USER_INTENT = "VpnUserIntent"
     const val KEY_VPN_SESSION_NAME = "VpnSessionName"
     const val KEY_VPN_SESSION_OUTBOUND = "VpnSessionOutbound"

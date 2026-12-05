@@ -1,5 +1,8 @@
 package com.hamkar.v2plus.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -18,6 +21,7 @@ import com.hamkar.v2plus.core.AppState
 import com.hamkar.v2plus.core.CoreBridge
 import com.hamkar.v2plus.core.SettingsValidation
 import com.hamkar.v2plus.core.log.AppLog
+import com.hamkar.v2plus.core.log.DiagnosticReport
 import com.hamkar.v2plus.data.SettingsStore
 import io.nekohasekai.libv2ray.Libv2ray
 
@@ -141,8 +145,108 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
 
+            wireSectionRows()
             addDnsModePreference()
             addBatteryOptimizationPreference()
+        }
+
+        /**
+         * Rows declared in the grouped pref XML that are not simple
+         * store mirrors: section navigation (per-app, logs), the
+         * theme switch (applies by recreating the activity), the
+         * developer-mode gate for the Logs row, subscription info,
+         * diagnostics copy, software update and the version row.
+         * All switches follow the same pattern as IR-direct /
+         * kill switch: initial state from SettingsStore, writes go
+         * to SettingsStore only (framework persistence is off).
+         */
+        private fun wireSectionRows() {
+            val autoConnect = findPreference<SwitchPreferenceCompat>("autoConnect")
+            autoConnect?.isChecked = SettingsStore.autoConnectEnabled
+            autoConnect?.setOnPreferenceChangeListener { _, newValue ->
+                val value = newValue as Boolean
+                SettingsStore.autoConnectEnabled = value
+                AppLog.i("Settings", "autoConnect=$value")
+                true
+            }
+
+            findPreference<Preference>("perAppTunneling")
+                ?.setOnPreferenceClickListener {
+                    startActivity(
+                        Intent(requireContext(), PerAppTunnelingActivity::class.java),
+                    )
+                    true
+                }
+
+            val darkMode = findPreference<SwitchPreferenceCompat>("darkMode")
+            darkMode?.isChecked = SettingsStore.darkModeState
+            darkMode?.setOnPreferenceChangeListener { _, newValue ->
+                val value = newValue as Boolean
+                SettingsStore.darkModeState = value
+                AppState.isDarkMode = value
+                AppLog.i("Settings", "darkMode=$value")
+                // The activity picks its theme in onCreate.
+                requireActivity().recreate()
+                true
+            }
+
+            findPreference<Preference>("subscriptionInfo")?.summary =
+                if (SettingsStore.subToken.isNullOrEmpty()) {
+                    "No subscription added"
+                } else {
+                    "Traffic: ${SettingsStore.traffic} · Expires: ${SettingsStore.endDate}"
+                }
+
+            // Developer mode gates the Logs row here (and the
+            // bottom-nav Logs tab in MainActivity reads the same
+            // SettingsStore.developerMode flag).
+            val logsRow = findPreference<Preference>("viewLogs")
+            logsRow?.isVisible = SettingsStore.developerMode
+            logsRow?.setOnPreferenceClickListener {
+                startActivity(Intent(requireContext(), LogActivity::class.java))
+                true
+            }
+            val devMode = findPreference<SwitchPreferenceCompat>("developer_mode")
+            devMode?.isChecked = SettingsStore.developerMode
+            devMode?.setOnPreferenceChangeListener { _, newValue ->
+                val value = newValue as Boolean
+                SettingsStore.developerMode = value
+                logsRow?.isVisible = value
+                AppLog.i("Settings", "developerMode=$value")
+                true
+            }
+
+            findPreference<Preference>("diagnostics")
+                ?.setOnPreferenceClickListener {
+                    val clipboard = requireContext()
+                        .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(
+                        ClipData.newPlainText(
+                            "V2PLUS diagnostic report",
+                            DiagnosticReport.build(requireContext()),
+                        ),
+                    )
+                    Toast.makeText(
+                        requireContext(),
+                        "Diagnostic report copied",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    true
+                }
+
+            findPreference<Preference>("softwareUpdate")
+                ?.setOnPreferenceClickListener {
+                    AppUpdater.check(requireActivity())
+                    true
+                }
+
+            findPreference<Preference>("appVersion")?.summary = try {
+                val info = requireContext().packageManager
+                    .getPackageInfo(requireContext().packageName, 0)
+                "V2PLUS ${info.versionName} (${info.longVersionCode})"
+            } catch (e: Exception) {
+                ""
+            }
         }
 
         private fun disableFrameworkPersistence(
@@ -167,11 +271,7 @@ class SettingsActivity : AppCompatActivity() {
          * the visual design) stays untouched.
          */
         private fun addDnsModePreference() {
-            val screen = preferenceScreen ?: return
-            val category = (0 until screen.preferenceCount)
-                .map { screen.getPreference(it) }
-                .filterIsInstance<PreferenceCategory>()
-                .firstOrNull() ?: return
+            val category = findPreference<PreferenceCategory>("cat_dns") ?: return
             val dns = ListPreference(requireContext()).apply {
                 layoutResource = R.layout.preference_express
                 isPersistent = false
@@ -218,11 +318,7 @@ class SettingsActivity : AppCompatActivity() {
          * and opens the system exemption dialog; it never forces it.
          */
         private fun addBatteryOptimizationPreference() {
-            val screen = preferenceScreen ?: return
-            val category = (0 until screen.preferenceCount)
-                .map { screen.getPreference(it) }
-                .filterIsInstance<PreferenceCategory>()
-                .firstOrNull() ?: return
+            val category = findPreference<PreferenceCategory>("cat_connection") ?: return
             fun exempt(): Boolean = try {
                 val pm = requireContext()
                     .getSystemService(PowerManager::class.java)
