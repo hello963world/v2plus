@@ -7,7 +7,7 @@
                 <item android:icon="@drawable/ic_traffic" android:id="@id/nav_traffic" android:title="@string/traffic" android:checkable="false" app:showAsAction="ifRoom" />
                 <item android:icon="@drawable/ic_date" android:id="@id/nav_date" android:title="@string/expire" android:checkable="false" app:showAsAction="ifRoom" />
                 <item android:icon="@drawable/ic_copy" android:id="@id/nav_token" android:title="-" android:checkable="false" app:showAsAction="ifRoom" />
-                <item android:icon="@drawable/ic_del_white" android:id="@id/nav_rmsub" android:title="Remove Subscription" android:checkable="false" app:showAsAction="ifRoom" />
+                <item android:icon="@drawable/ic_del_white" android:id="@id/nav_rmsub" android:title="Remove subscription" android:checkable="false" app:showAsAction="ifRoom" />
             </menu>
         </item>
         <item android:icon="@drawable/ic_settings" android:id="@id/nav_settings" android:title="Settings" />

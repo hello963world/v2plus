@@ -117,8 +117,8 @@ object SubscriptionFlows {
         if (token.isEmpty()) {
             AppLog.w("Subscription", "import from $source: no token found")
             toast(
-                if (fromClipboard) "No token found in clipboard"
-                else "No subscription token found in link"
+                if (fromClipboard) "No subscription token found in the clipboard"
+                else "No subscription token found in the link"
             )
             return
         }
@@ -132,15 +132,15 @@ object SubscriptionFlows {
         }
         Thread {
             try {
-                toast("Checking subscription...")
+                toast("Checking subscription…")
                 when (CoreBridge.validateToken(token)) {
                     CoreBridge.INVALID -> {
                         AppLog.w("Subscription", "import from $source: invalid token")
-                        toast("Invalid subscription")
+                        toast("Invalid subscription token")
                     }
                     CoreBridge.SERVER_ERROR -> {
                         AppLog.w("Subscription", "import from $source: server error")
-                        toast("Server connection error")
+                        toast("Couldn't reach the subscription server. Try again.")
                     }
                     else -> {
                         if (token.equals(AppState.subToken, ignoreCase = true)) {

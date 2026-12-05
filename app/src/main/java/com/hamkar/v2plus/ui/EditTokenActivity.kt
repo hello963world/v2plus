@@ -91,16 +91,16 @@ class EditTokenActivity : AppCompatActivity() {
             return
         }
         saveInFlight = true
-        toast("Checking subscription...")
+        toast("Checking subscription…")
         Thread {
             when (CoreBridge.validateToken(token)) {
                 CoreBridge.INVALID -> runOnUiThread {
                     saveInFlight = false
-                    toast("Invalid subscription")
+                    toast("Invalid subscription token")
                 }
                 CoreBridge.SERVER_ERROR -> runOnUiThread {
                     saveInFlight = false
-                    toast("Server connection error")
+                    toast("Couldn't reach the subscription server. Try again.")
                 }
                 else -> {
                     if (token.equals(AppState.subToken, ignoreCase = true)) {

@@ -2,8 +2,8 @@
 <PreferenceScreen
   xmlns:android="http://schemas.android.com/apk/res/android">
     <PreferenceCategory android:title="General">
-        <SwitchPreference android:icon="@drawable/ic_route_black" android:title="🇮🇷 Direct Traffic" android:summary="Iranian sites bypass the tunnel" android:key="isIrDirect" android:defaultValue="true" />
-        <SwitchPreference android:icon="@drawable/ic_killswitch_black" android:title="Kill Switch" android:summary="Block traffic if the tunnel drops" android:key="isKillSwitchEnabled" android:defaultValue="true" />
-        <EditTextPreference android:icon="@drawable/ic_protocol" android:title="Edit proxy addr [socks5]" android:summary="Local SOCKS5 address for other apps" android:key="proxyAddr" android:dialogTitle="Edit address" />
+        <SwitchPreference android:icon="@drawable/ic_route_black" android:title="🇮🇷 Iran direct traffic" android:summary="Iranian sites bypass the tunnel" android:key="isIrDirect" android:defaultValue="true" />
+        <SwitchPreference android:icon="@drawable/ic_killswitch_black" android:title="Kill switch" android:summary="Block traffic if the tunnel drops" android:key="isKillSwitchEnabled" android:defaultValue="true" />
+        <EditTextPreference android:icon="@drawable/ic_protocol" android:title="Local proxy address (SOCKS5)" android:summary="Local SOCKS5 address for other apps" android:key="proxyAddr" android:dialogTitle="Local proxy address" />
     </PreferenceCategory>
 </PreferenceScreen>

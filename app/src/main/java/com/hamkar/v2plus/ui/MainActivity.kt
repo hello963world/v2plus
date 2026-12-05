@@ -238,7 +238,7 @@ class MainActivity : AppCompatActivity(),
         pingFlushHandler.removeCallbacks(pingFlushRunnable)
         if (::recyclerView.isInitialized) recyclerView.itemAnimator?.endAnimations()
         AppState.fab?.let { with(Motion) { it.cancelMotion() } }
-        toolbarActionView("Update sub")?.let { with(Motion) { it.cancelButtonMotion() } }
+        toolbarActionView("Update subscription")?.let { with(Motion) { it.cancelButtonMotion() } }
         toolbarActionView("Ping all")?.let { with(Motion) { it.cancelButtonMotion() } }
         AppState.fabProgressCircle?.hideProgress()
         if (::connProgress.isInitialized) connProgress.animate().cancel()
@@ -274,7 +274,7 @@ class MainActivity : AppCompatActivity(),
             return
         }
         if (!AppState.coreAvailable) {
-            toastLong("App core failed to load")
+            toastLong("VPN core failed to load. Restart the app.")
             return
         }
         // Validate against the same restored selection the list
@@ -285,11 +285,11 @@ class MainActivity : AppCompatActivity(),
             return
         }
         if (AppState.isUpdating || AppState.isPinging || AppState.isAutoConnecting || AppState.isConnecting) {
-            toastLong("Please wait...")
+            toastLong("Please wait…")
             return
         }
         if (AppState.subToken.isEmpty()) {
-            toastLong("Please update")
+            toastLong("Add your subscription token first")
             return
         }
         if (!isOnline()) {
@@ -308,9 +308,9 @@ class MainActivity : AppCompatActivity(),
             setRingColor(connectedTint.defaultColor)
             showProgress()
         }
-        AppState.tvTestState?.let { with(Motion) { it.setTextAnimated("Connecting...") } }
-        setHeaderStatus("Connecting...")
-        SubscriptionFlows.toast("Connecting to server...", long = false)
+        AppState.tvTestState?.let { with(Motion) { it.setTextAnimated("Connecting…") } }
+        setHeaderStatus("Connecting…")
+        SubscriptionFlows.toast("Connecting to the server…", long = false)
         with(Motion) { connProgress.setVisibleAnimated(true) }
         SubscriptionFlows.connectSelected(fromTile = false)
     }
@@ -385,7 +385,7 @@ class MainActivity : AppCompatActivity(),
     override fun onUpdateRunningChanged(running: Boolean, success: Boolean?) {
         // Post: action views exist after menu inflation/layout.
         toolbarRef?.post {
-            val view = toolbarActionView("Update sub") ?: return@post
+            val view = toolbarActionView("Update subscription") ?: return@post
             with(Motion) {
                 if (running) view.startIconSpin() else view.stopIconSpin(success)
             }
@@ -432,9 +432,9 @@ class MainActivity : AppCompatActivity(),
         when (item.itemId) {
             R.id.top_update -> {
                 when {
-                    AppState.isConnected -> toastLong("Please turn off the VPN")
-                    AppState.isUpdating || AppState.isPinging -> toastLong("Please wait...")
-                    AppState.subToken.isEmpty() -> toastLong("Subscription not found")
+                    AppState.isConnected -> toastLong("Disconnect the VPN first, then update")
+                    AppState.isUpdating || AppState.isPinging -> toastLong("Please wait…")
+                    AppState.subToken.isEmpty() -> toastLong("Add your subscription token first")
                     !isOnline() -> toastLong("Please check your internet connection")
                     else -> SubscriptionFlows.updateSubscription(explicit = true)
                 }
@@ -445,7 +445,7 @@ class MainActivity : AppCompatActivity(),
                     // Ping works while connected: the app's own package
                     // is excluded from the TUN, so probe sockets bypass
                     // the tunnel and measure the direct path.
-                    AppState.isUpdating || AppState.isPinging -> toastLong("Please wait...")
+                    AppState.isUpdating || AppState.isPinging -> toastLong("Please wait…")
                     !isOnline() -> toastLong("Please check your internet connection")
                     else -> SubscriptionFlows.pingAll(explicit = true)
                 }
@@ -580,9 +580,9 @@ class MainActivity : AppCompatActivity(),
         with(Motion) { progressOverlay.setVisibleAnimated(visible) }
         if (visible) {
             overlayText.text = if (autoConnectStyle) {
-                "Connecting to best server..."
+                "Connecting to the best server…"
             } else {
-                "Updating servers..."
+                "Updating servers…"
             }
         }
     }
@@ -606,14 +606,15 @@ class MainActivity : AppCompatActivity(),
     override fun refreshDrawerInfo() {
         val menu = navigationView.menu
         menu.findItem(R.id.nav_traffic)?.title = "Traffic: ${AppState.traffic}"
-        menu.findItem(R.id.nav_date)?.title = "Expire: ${AppState.endDate}"
+        menu.findItem(R.id.nav_date)?.title = "Expires: ${AppState.endDate}"
         menu.findItem(R.id.nav_token)?.title = AppState.subToken.ifEmpty { "-" }
     }
 
     override fun showExpiredDialog() {
         if (isFinishing) return
         AlertDialog.Builder(this, R.style.ThemeOverlay_V2PLUS_DialogMotion)
-            .setTitle("❗️ Invalid subscription ❗️")
+            .setTitle("Invalid subscription")
+            .setMessage("Your subscription token is invalid or has expired. Edit the token, or remove the subscription.")
             .setPositiveButton("Edit token") { _, _ ->
                 @Suppress("DEPRECATION")
                 with(Motion) { startActivityForResultSmooth(Intent(this@MainActivity, EditTokenActivity::class.java), REQUEST_EDIT_TOKEN) }
@@ -625,7 +626,8 @@ class MainActivity : AppCompatActivity(),
     override fun showUpdateFailedDialog() {
         if (isFinishing) return
         AlertDialog.Builder(this, R.style.ThemeOverlay_V2PLUS_DialogMotion)
-            .setTitle("❗️ Update failed ❗️")
+            .setTitle("Update failed")
+            .setMessage("Couldn't update the subscription. Check your connection and try again.")
             .setPositiveButton("Retry") { _, _ ->
                 if (isOnline()) {
                     SubscriptionFlows.updateSubscription(explicit = true)

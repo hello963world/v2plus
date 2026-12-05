@@ -140,7 +140,7 @@ class QrCodeActivity : AppCompatActivity() {
                 val intent = Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*" }
                 @Suppress("DEPRECATION")
                 startActivityForResult(
-                    Intent.createChooser(intent, "Select QRCode image"), REQUEST_GALLERY
+                    Intent.createChooser(intent, "Select QR code image"), REQUEST_GALLERY
                 )
                 return true
             }
@@ -158,7 +158,7 @@ class QrCodeActivity : AppCompatActivity() {
             Thread {
                 val bitmap = loadBitmapSampled(uri)
                 if (bitmap == null) {
-                    runOnUiThread { toast("Could not read image") }
+                    runOnUiThread { toast("Couldn't read that image") }
                     return@Thread
                 }
                 val text = decodeBitmap(bitmap)
@@ -166,7 +166,7 @@ class QrCodeActivity : AppCompatActivity() {
                     handleScannedText(text)
                 } else {
                     // Previously this failure was completely silent.
-                    runOnUiThread { toast("No QR code found in image") }
+                    runOnUiThread { toast("No QR code found in that image") }
                 }
             }.start()
         }
@@ -238,7 +238,7 @@ class QrCodeActivity : AppCompatActivity() {
                     this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis
                 )
             } catch (e: Exception) {
-                toast("Error starting camera ${e.message}")
+                toast("Couldn't start the camera: ${e.message}")
             }
         }, ContextCompat.getMainExecutor(this))
     }
@@ -385,17 +385,17 @@ class QrCodeActivity : AppCompatActivity() {
         lastRejectedText = null
         importInFlight = true
         Thread {
-            runOnUiThread { toast("Checking subscription...") }
+            runOnUiThread { toast("Checking subscription…") }
             when (CoreBridge.validateToken(token)) {
                 CoreBridge.INVALID -> runOnUiThread {
                     importInFlight = false
                     lastRejectedText = text
-                    toast("Invalid subscription")
+                    toast("Invalid subscription token")
                 }
                 CoreBridge.SERVER_ERROR -> runOnUiThread {
                     importInFlight = false
                     lastRejectedText = text
-                    toast("Server connection error")
+                    toast("Couldn't reach the subscription server. Try again.")
                 }
                 else -> {
                     if (token.equals(AppState.subToken, ignoreCase = true)) {

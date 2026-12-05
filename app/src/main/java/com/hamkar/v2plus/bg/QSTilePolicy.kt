@@ -74,6 +74,6 @@ object QSTilePolicy {
         !s.coreAvailable -> "VPN core unavailable — open the V2PLUS app"
         !s.vpnPermissionGranted ->
             "Open the V2PLUS app once to grant VPN permission"
-        else -> "Please select a config in the app"
+        else -> "Select a server in the V2PLUS app"
     }
 }
