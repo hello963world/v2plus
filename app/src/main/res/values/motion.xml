@@ -24,7 +24,7 @@
     <style name="ThemeOverlay.V2PLUS.DialogMotion" parent="ThemeOverlay.V2PLUS.Dialog">
         <item name="android:windowAnimationStyle">@style/Animation.V2PLUS.Dialog</item>
     </style>
-    <!-- Telegram motion tokens: short, calm transitions only.
+    <!-- Express motion tokens: short, calm transitions only.
          150ms micro (pressed/icon), 200ms standard (fade/slide),
          250ms ceiling (dialog/sheet); easing is fast-out-slow-in
          (decelerate) via @android:interpolator/fast_out_slow_in in

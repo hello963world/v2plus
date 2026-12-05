@@ -15,7 +15,7 @@
     <ImageView
         android:layout_width="@dimen/locations_empty_icon"
         android:layout_height="@dimen/locations_empty_icon"
-        android:background="@drawable/bg_tg_empty_icon"
+        android:background="@drawable/bg_ev_empty_icon"
         android:padding="@dimen/space_12"
         android:src="@drawable/ic_search"
         android:contentDescription="@null"

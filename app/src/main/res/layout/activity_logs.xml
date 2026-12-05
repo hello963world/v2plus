@@ -26,8 +26,7 @@
         android:paddingTop="@dimen/space_16"
         android:text="Filter"
         android:textAppearance="@style/TextAppearance.V2PLUS.SectionHeader"
-        android:textColor="?attr/colorOnSurface"
-        android:textStyle="bold" />
+        android:textColor="?attr/colorOnSurface" />
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -141,7 +140,7 @@
         android:layout_marginEnd="@dimen/screen_padding_h"
         android:layout_marginTop="@dimen/space_12"
         android:elevation="2dp"
-        android:background="@drawable/bg_tg_section">
+        android:background="@drawable/bg_ev_section">
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/log_list"
         android:layout_width="match_parent"
@@ -162,7 +161,7 @@
             android:layout_width="@dimen/touch_target"
             android:layout_height="@dimen/touch_target"
             android:padding="@dimen/space_12"
-            android:background="@drawable/bg_tg_empty_icon"
+            android:background="@drawable/bg_ev_empty_icon"
             android:src="@drawable/ic_logs"
             android:tint="?attr/colorPrimary"
             android:contentDescription="@null"

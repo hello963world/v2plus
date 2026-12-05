@@ -43,7 +43,7 @@
         <FrameLayout
             android:layout_width="@dimen/touch_target"
             android:layout_height="@dimen/touch_target"
-            android:background="@drawable/bg_tg_empty_icon">
+            android:background="@drawable/bg_ev_empty_icon">
             <ImageView
                 android:layout_width="@dimen/icon_badge_icon"
                 android:layout_height="@dimen/icon_badge_icon"
@@ -64,8 +64,7 @@
                 android:layout_height="wrap_content"
                 android:text="Scan subscription QR"
                 android:textAppearance="@style/TextAppearance.V2PLUS.SectionHeader"
-                android:textColor="?attr/colorOnSurface"
-                android:textStyle="bold" />
+                android:textColor="?attr/colorOnSurface" />
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

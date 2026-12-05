@@ -38,7 +38,7 @@ enum class ConnectButtonState {
  *
  * This started as a vendored minimal replacement for FABProgressCircle, but
  * now owns the complete flat visual treatment around the child FAB:
- * a Telegram-palette gradient disc, expanding connection rings, a breathing
+ * an Express-palette gradient disc, expanding connection rings, a breathing
  * connected ring and an amber kill-switch pulse. The stage is deliberately
  * larger than the 68dp button so those rings have room to expand without
  * moving the button itself.
@@ -311,7 +311,7 @@ class FABProgressCircle @JvmOverloads constructor(
         discPaint.shader = null
 
         // A hairline top-light edge, not a shadow: it keeps the flat disc
-        // legible on both Telegram surfaces.
+        // legible on both Express surfaces.
         highlightPaint.alpha = if (darkMode) 52 else 72
         canvas.drawCircle(centerX, centerY, radius - highlightPaint.strokeWidth / 2f, highlightPaint)
     }

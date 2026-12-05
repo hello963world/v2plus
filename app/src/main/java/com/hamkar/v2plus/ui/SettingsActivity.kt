@@ -173,7 +173,7 @@ class SettingsActivity : AppCompatActivity() {
                 .filterIsInstance<PreferenceCategory>()
                 .firstOrNull() ?: return
             val dns = ListPreference(requireContext()).apply {
-                layoutResource = R.layout.preference_telegram
+                layoutResource = R.layout.preference_express
                 isPersistent = false
                 key = "dnsMode"
                 title = "Subscription DNS"
@@ -231,7 +231,7 @@ class SettingsActivity : AppCompatActivity() {
                 false
             }
             val pref = Preference(requireContext()).apply {
-                layoutResource = R.layout.preference_telegram
+                layoutResource = R.layout.preference_express
                 isPersistent = false
                 key = "batteryOptimization"
                 title = "Battery optimization"

@@ -135,7 +135,7 @@ Severity: B = breaks the look, M = noticeable, m = minor.
 | D6 | **Map card missing entirely** — a defining element of the redesign (selected server + VPN IP on pale map) | B |
 | D7 | Smart Location / Recent Location mini-card row missing | M |
 | D8 | "Session" card (timer + traffic) replaces "Time Protected" (weekly total + Mon–Sun bars); no bar chart | M |
-| D9 | Secure Device Assistant row missing; instead a Telegram-era connection-test bar sits on Home | M |
+| D9 | Secure Device Assistant row missing; instead a legacy connection-test bar sits on Home | M |
 | D10 | Cards use hairline stroke + 0 elevation; reference cards have **no border** and a soft warm shadow; card radius 16dp vs 14dp | M |
 | D11 | Selected-card flag is 44dp square (server-row component) vs ≈28×20dp rectangle; name 16sp bold vs 15sp semibold | M |
 | D12 | Bottom nav items are VPN / Locations / Ping / Logs / Profile vs reference VPN / Add-ons / Speed Test / Help / Profile (adaptation is allowed, but "Ping"≠Speed Test and "Logs"≠Help change the product grammar) | m |
@@ -147,9 +147,9 @@ Severity: B = breaks the look, M = noticeable, m = minor.
 | D18 | Hero does not change when disconnected (static green); spec: grey desaturated arcs | M |
 | D19 | Background `#F4F3EC` vs sampled `#F8F8EE`; secondary text `#5F6F66` vs `#6B7A70` | m |
 | D20 | Toolbar (app-bar with title/actions) still sits above Home; reference home has no app bar — status bar over hero only | M |
-| D21 | Server list rows keep Telegram flat-row geometry (72dp text inset, 44dp square flags in list) vs reference ≈48dp rows, 26×19dp rectangular flags | M |
+| D21 | Server list rows keep legacy flat-row geometry (72dp text inset, 44dp square flags in list) vs reference ≈48dp rows, 26×19dp rectangular flags | M |
 | D22 | Dark theme invented green-charcoal; official themes are Twilight/Midnight/Sand/Sky family (adaptation acceptable, but should derive from Midnight `#001D2F`, not green) | m |
-| D23 | Dialogs/sheets/settings still carry Telegram-era grammar (blue-era section headers recoloured, pill buttons) instead of the white-card-on-cream grammar seen in official Add-ons/Profile screens | M |
+| D23 | Dialogs/sheets/settings still carry legacy grammar (blue-era section headers recoloured, pill buttons) instead of the white-card-on-cream grammar seen in official Add-ons/Profile screens | M |
 | D24 | Launcher icon background uses hero greens but no Mint; fine — but icon's green gradient (#1E6B2E→#8CC902) does not match either the hero or Mint system | m |
 
 Fix order implied: D1/D2 (colour system), D13/D15 (locations
@@ -240,7 +240,7 @@ same system so state is readable without text:
 
 ### 1.4 Dark-mode adaptation (proposed; not in the reference)
 
-Keep the same hue family; do not fall back to the previous Telegram blue
+Keep the same hue family; do not fall back to the previous legacy blue
 dark palette.
 
 | Token | Light | Dark |
@@ -366,8 +366,8 @@ Proportions are relative to a ~390dp-wide phone; scale to Android dp.
 | Recent Locations | Recently used servers (persist last 3). |
 | Most Popular / country groups | Servers grouped by country with expand/collapse and location count caption. |
 | Server rows | Flag, name (single line), brand subtitle, right side quality label + signal bars; ping value kept (small, tabular) — do not hide the number users rely on. |
-| Cream background + white cards | Replace Telegram blue/white surfaces app-wide (settings, logs, edit token, QR, dialogs, sheets) with the palette in §1. |
-| Teal accent | Replace Telegram blue accent everywhere: switches, checkboxes, links, selected states, progress, focus underline. |
+| Cream background + white cards | Replace legacy blue/white surfaces app-wide (settings, logs, edit token, QR, dialogs, sheets) with the palette in §1. |
+| Teal accent | Replace the legacy blue accent everywhere: switches, checkboxes, links, selected states, progress, focus underline. |
 
 ### Adapt, do not copy
 

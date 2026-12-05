@@ -1,38 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Telegram-style secondary screens (Logs / Edit token / QR / About):
-     flat surfaces, blue section headers (Telegram's
-     windowBackgroundWhiteBlueHeader role), gray section bands and
+<!-- Express-style secondary screens (Logs / Edit token / QR / About):
+     flat surfaces, dark section headers, gray section bands and
      inset hairline dividers, no shadows. Colors come from the
      Theme.V2PLUS attrs so light (cream/white/green) and dark
      (deep green-charcoal) both follow the Express palette. -->
 <resources>
-    <!-- Blue section header above a settings/list group. -->
+    <!-- Section header above a settings/list group: dark semibold
+         15sp per the ExpressVPN Add-ons/Profile grammar (spec D23);
+         descriptions sit under it in the grey SectionFooter style. -->
     <style name="TextAppearance.V2PLUS.SectionHeader" parent="TextAppearance.Material3.TitleSmall">
-        <item name="android:textSize">14sp</item>
+        <item name="android:textSize">@dimen/text_section</item>
         <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:textColor">?attr/colorPrimary</item>
-        <item name="android:letterSpacing">0.01</item>
+        <item name="android:textFontWeight">600</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:letterSpacing">0</item>
     </style>
     <!-- List/settings row title and subtitle. -->
     <style name="TextAppearance.V2PLUS.RowTitle" parent="TextAppearance.Material3.BodyLarge">
-        <item name="android:textSize">15sp</item>
+        <item name="android:textSize">@dimen/text_server_name</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
-        <item name="android:letterSpacing">0.01</item>
+        <item name="android:letterSpacing">0</item>
     </style>
     <style name="TextAppearance.V2PLUS.RowSubtitle" parent="TextAppearance.Material3.BodyMedium">
-        <item name="android:textSize">13sp</item>
+        <item name="android:textSize">@dimen/text_secondary</item>
         <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
-        <item name="android:letterSpacing">0.01</item>
+        <item name="android:letterSpacing">0</item>
     </style>
-    <!-- Gray footer caption under a section, Telegram settings style. -->
+    <!-- Gray footer caption under a section, Express settings style. -->
     <style name="TextAppearance.V2PLUS.SectionFooter" parent="TextAppearance.Material3.BodySmall">
-        <item name="android:textSize">13sp</item>
+        <item name="android:textSize">@dimen/text_secondary</item>
         <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
         <item name="android:lineSpacingMultiplier">1.25</item>
     </style>
     <!-- Centered empty-state title. -->
     <style name="TextAppearance.V2PLUS.EmptyTitle" parent="TextAppearance.Material3.TitleMedium">
-        <item name="android:textSize">16sp</item>
+        <item name="android:textSize">@dimen/text_status</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
     </style>
