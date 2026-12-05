@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""QA test runner for V2PLUS (no Gradle in sandbox).
+
+Stage 1 (pure JVM unit tests): compiles the production subset under
+test + app/src/test tests with kotlinc 2.5.0 and runs JUnitCore.
+Stage 2 (Robolectric): compiles qa/QaRobolectricTest.java against the
+manual-build harness (~/workspace/.manual-build/modern) and runs it.
+
+Usage: python3 qa/run_qa.py [--unit|--robo]
+Exit code 0 only if every executed stage passes.
+"""
+import glob
+import os
+import subprocess
+import sys
+import zipfile
+
+HOME = os.path.expanduser("~")
+REPO = os.path.join(HOME, "workspace/v2plus")
+BASE = os.path.join(HOME, "workspace/.manual-build/modern")
+ROBO = os.path.join(BASE, "robo")
+WORK = os.path.join(BASE, "work")
+JAVA = os.path.join(HOME, "workspace/tools/jdk/bin/java")
+JAVAC = os.path.join(HOME, "workspace/tools/jdk/bin/javac")
+ANDROID_JAR = os.path.join(
+    HOME, "workspace/tools/android-sdk/platforms/android-37/android.jar")
+KOTLINC_JAR = os.path.join(BASE, "tools/kotlin-compiler-embeddable-2.5.0.jar")
+QA_OUT = os.path.join(REPO, "qa/build")
+TMP = os.path.join(QA_OUT, "tmp")
+
+
+def run(cmd, timeout=900):
+    print("+", " ".join(cmd[:6]), "..." if len(cmd) > 6 else "")
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    tail = (r.stdout or "")[-8000:]
+    if tail:
+        print(tail)
+    if r.returncode != 0:
+        print((r.stderr or "")[-8000:], file=sys.stderr)
+    return r.returncode
+
+
+def app_jars():
+    jars = []
+    for p in sorted(glob.glob(os.path.join(WORK, "aar/*/classes.jar")) +
+                    glob.glob(os.path.join(WORK, "aar/*/libs/*.jar")) +
+                    glob.glob(os.path.join(BASE, "deps/*.jar"))):
+        name = os.path.basename(p)
+        if name.startswith(("guava-", "listenablefuture-", "kotlin-stdlib-",
+                            "annotation-", "error_prone", "checker-qual",
+                            "j2objc", "jspecify", "failureaccess")):
+            continue
+        jars.append(p)
+    return jars
+
+
+def libv2ray_classes():
+    """Extract classes.jar from app/libs/libv2ray.aar (bindings)."""
+    out = os.path.join(QA_OUT, "libv2ray-classes.jar")
+    aar = os.path.join(REPO, "app/libs/libv2ray.aar")
+    if os.path.exists(aar):
+        with zipfile.ZipFile(aar) as z:
+            with open(out, "wb") as f:
+                f.write(z.read("classes.jar"))
+        return out
+    return None
+
+
+def stage_unit():
+    print("=== Stage 1: pure JVM unit tests ===")
+    os.makedirs(TMP, exist_ok=True)
+    out = os.path.join(QA_OUT, "unit-classes")
+    os.makedirs(out, exist_ok=True)
+    junit = os.path.join(ROBO, "lib/junit-4.13.2.jar")
+    hamcrest = os.path.join(ROBO, "lib/hamcrest-core-1.3.jar")
+    stdlib = os.path.join(BASE, "deps/kotlin-stdlib-2.5.0.jar")
+    # Trimmed classpath: only what the subset under test imports.
+    # (All-AAR classpath makes kotlinc crawl on this sandbox.)
+    slim = [
+        os.path.join(WORK, "aar/material-1.14.0/classes.jar"),
+        os.path.join(WORK, "aar/mmkv-1.3.16/classes.jar"),
+        os.path.join(WORK, "aar/core-1.19.1/classes.jar"),
+        os.path.join(BASE, "deps/gson-2.15.0.jar"),
+    ]
+    cp = [ANDROID_JAR, junit, hamcrest, stdlib,
+          os.path.join(BASE, "deps/annotation-jvm-1.10.0.jar"),
+          os.path.join(WORK, "rclasses")] + [p for p in slim if os.path.exists(p)]
+    lv = libv2ray_classes()
+    if lv:
+        cp.append(lv)
+    main = os.path.join(REPO, "app/src/main/java/com/hamkar/v2plus")
+    test = os.path.join(REPO, "app/src/test/java/com/hamkar/v2plus")
+    sources = [
+        os.path.join(main, "ui/FlagResolver.kt"),
+        os.path.join(main, "ui/AppUpdateLogic.kt"),
+        os.path.join(main, "core/KillSwitchPolicy.kt"),
+        os.path.join(main, "core/SelectionRestore.kt"),
+        os.path.join(main, "core/AppState.kt"),
+        os.path.join(main, "core/CrashLog.kt"),
+        os.path.join(main, "data/SettingsStore.kt"),
+        os.path.join(main, "data/BlobCodec.kt"),
+        os.path.join(main, "types/Country.kt"),
+        os.path.join(main, "types/ServerConfig.kt"),
+        os.path.join(main, "types/WarpConfig.kt"),
+        os.path.join(main, "types/InstalledApp.kt"),
+        os.path.join(test, "ui/FlagResolverTest.kt"),
+        os.path.join(test, "ui/FlagResolverQaTest.kt"),
+        os.path.join(test, "ui/AppUpdateLogicTest.kt"),
+        os.path.join(test, "ui/AppUpdateLogicQaTest.kt"),
+        os.path.join(test, "core/KillSwitchPolicyTest.kt"),
+        os.path.join(test, "core/SelectionRestoreTest.kt"),
+    ]
+    sources += [
+        os.path.join(REPO, "app/src/main/java/com/github/jorgecastilloprz/FABProgressCircle.kt"),
+    ]
+    sources += sorted(glob.glob(os.path.join(main, "core/log/*.kt")))
+    sources = [s for s in sources if os.path.exists(s)]
+    compiler_cp = os.pathsep.join([
+        KOTLINC_JAR, stdlib,
+        os.path.join(BASE, "tools/kotlin-reflect-2.5.0.jar"),
+        os.path.join(BASE, "deps/annotations-23.0.0.jar"),
+        os.path.join(BASE, "deps/kotlinx-coroutines-core-jvm-1.11.0.jar"),
+    ])
+    cmd = [JAVA, "-Xmx2g", f"-Djava.io.tmpdir={TMP}", "-cp", compiler_cp,
+           "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
+           "-classpath", os.pathsep.join(cp),
+           "-jvm-target", "17", "-no-stdlib", "-no-reflect",
+           "-d", out] + sources
+    if run(cmd) != 0:
+        print("UNIT COMPILE FAILED")
+        return 1
+    run_cp = os.pathsep.join([out, junit, hamcrest, stdlib, ANDROID_JAR,
+                              os.path.join(BASE, "deps/gson-2.15.0.jar"),
+                              os.path.join(WORK, "rclasses")] +
+                             [p for p in slim if os.path.exists(p)] +
+                             ([lv] if lv else []))
+    classes = [
+        "com.hamkar.v2plus.ui.FlagResolverTest",
+        "com.hamkar.v2plus.ui.FlagResolverQaTest",
+        "com.hamkar.v2plus.ui.AppUpdateLogicTest",
+        "com.hamkar.v2plus.ui.AppUpdateLogicQaTest",
+        "com.hamkar.v2plus.core.KillSwitchPolicyTest",
+        "com.hamkar.v2plus.core.SelectionRestoreTest",
+    ]
+    return run([JAVA, f"-Djava.io.tmpdir={TMP}", "-cp", run_cp,
+                "org.junit.runner.JUnitCore"] + classes)
+
+
+def stage_robo():
+    print("=== Stage 2: Robolectric tests ===")
+    os.makedirs(TMP, exist_ok=True)
+    robo_jars = [p for p in sorted(glob.glob(os.path.join(ROBO, "lib/*.jar")))
+                 if not os.path.basename(p).startswith(
+                     ("android-all", "kotlin-stdlib-"))]
+    robo_jars += sorted(glob.glob(os.path.join(ROBO, "aarx/*/classes.jar")))
+    classes_out = os.path.join(QA_OUT, "robo-classes")
+    os.makedirs(classes_out, exist_ok=True)
+    cp = os.pathsep.join(
+        [classes_out, ROBO,
+         os.path.join(WORK, "appclasses"),
+         os.path.join(WORK, "rclasses"),
+         os.path.join(BASE, "deps/kotlin-stdlib-2.5.0.jar")]
+        + robo_jars + app_jars() + [ANDROID_JAR])
+    rc = run([JAVAC, "-cp", ANDROID_JAR + os.pathsep + cp, "-d", classes_out,
+              os.path.join(REPO, "qa/QaRobolectricTest.java")])
+    if rc != 0:
+        print("ROBO COMPILE FAILED")
+        return rc
+    opens = []
+    for mod in ("java.base/java.lang", "java.base/java.util",
+                "java.base/java.io", "java.base/java.net",
+                "java.base/java.security", "java.base/java.nio",
+                "java.base/sun.nio.ch", "java.base/sun.security.ssl",
+                "java.base/sun.security.util", "java.base/java.text",
+                "java.base/java.time", "java.desktop/java.awt.font"):
+        opens += [f"--add-opens={mod}=ALL-UNNAMED"]
+    cmd = [JAVA, "-Xmx2g", f"-Djava.io.tmpdir={TMP}"] + opens + [
+        "-Drobolectric.offline=true",
+        f"-Drobolectric.dependency.dir={os.path.join(ROBO, 'lib')}",
+        "-cp", cp,
+        "org.junit.runner.JUnitCore", "QaRobolectricTest",
+    ]
+    return run(cmd)
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    results = {}
+    if not args or "--unit" in args:
+        results["unit"] = stage_unit()
+    if not args or "--robo" in args:
+        results["robo"] = stage_robo()
+    print("QA RESULTS:", results)
+    sys.exit(0 if all(v == 0 for v in results.values()) else 1)
