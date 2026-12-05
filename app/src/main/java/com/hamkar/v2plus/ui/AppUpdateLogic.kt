@@ -154,8 +154,23 @@ internal object AppUpdateLogic {
     fun isTrustedReleaseAssetUrl(url: String): Boolean {
         val uri = parseHttpsUri(url) ?: return false
         return uri.host.equals("github.com", ignoreCase = true) &&
+            !hasDotSegment(uri.rawPath) &&
             uri.path.startsWith(RELEASE_DOWNLOAD_PREFIX) &&
             uri.path.lowercase(Locale.US).endsWith(".apk")
+    }
+
+    /**
+     * True if any path segment is "." or "..", including
+     * percent-encoded spellings (%2e, .%2e, %2e%2e). Dot segments
+     * would let a URL that textually sits under the trusted prefix
+     * resolve outside it after server-side normalization.
+     */
+    private fun hasDotSegment(rawPath: String?): Boolean {
+        if (rawPath.isNullOrEmpty()) return false
+        return rawPath.split('/').any { segment ->
+            val decoded = segment.replace("%2e", ".", ignoreCase = true)
+            decoded == "." || decoded == ".."
+        }
     }
 
     /**
@@ -166,7 +181,8 @@ internal object AppUpdateLogic {
     fun isTrustedRedirectUrl(url: String): Boolean {
         val uri = parseHttpsUri(url) ?: return false
         val host = uri.host.lowercase(Locale.US)
-        return host == "github.com" || host.endsWith(".githubusercontent.com")
+        return !hasDotSegment(uri.rawPath) &&
+            (host == "github.com" || host.endsWith(".githubusercontent.com"))
     }
 
     /** Human-readable size for the software-update dialogs. */
