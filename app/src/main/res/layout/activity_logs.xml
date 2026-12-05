@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/colorSurface"
+    android:background="?android:attr/colorBackground"
     android:orientation="vertical">
     <com.google.android.material.appbar.AppBarLayout
         style="@style/Widget.V2PLUS.AppBar"
@@ -18,6 +18,14 @@
             app:subtitle="Diagnostics" />
         <View android:layout_width="match_parent" android:layout_height="@dimen/hairline" android:background="?attr/colorOutlineVariant" />
     </com.google.android.material.appbar.AppBarLayout>
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="@dimen/screen_padding_h"
+        android:paddingEnd="@dimen/screen_padding_h"
+        android:paddingTop="@dimen/space_16"
+        android:text="Filter"
+        android:textAppearance="@style/TextAppearance.V2PLUS.SectionHeader" />
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -110,12 +118,12 @@
         android:layout_marginEnd="@dimen/screen_padding_h"
         style="@style/Widget.V2PLUS.TextField"
         android:hint="Search tag or message"
-        app:boxBackgroundColor="?attr/bottomBarBackground"
+        app:boxBackgroundColor="?attr/colorSurfaceVariant"
         app:boxStrokeWidth="0dp"
         app:boxStrokeWidthFocused="0dp"
         app:startIconDrawable="@drawable/ic_search"
-        app:boxCornerRadiusTopStart="@dimen/corner_medium" app:boxCornerRadiusTopEnd="@dimen/corner_medium"
-        app:boxCornerRadiusBottomStart="@dimen/corner_medium" app:boxCornerRadiusBottomEnd="@dimen/corner_medium">
+        app:boxCornerRadiusTopStart="@dimen/corner_xlarge" app:boxCornerRadiusTopEnd="@dimen/corner_xlarge"
+        app:boxCornerRadiusBottomStart="@dimen/corner_xlarge" app:boxCornerRadiusBottomEnd="@dimen/corner_xlarge">
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/log_search"
             android:layout_width="match_parent"
@@ -126,16 +134,16 @@
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_weight="1"
+        android:layout_marginTop="@dimen/space_12"
+        android:background="@drawable/bg_tg_section">
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/log_list"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipToPadding="false"
-        android:paddingStart="@dimen/screen_padding_h"
-        android:paddingEnd="@dimen/screen_padding_h"
-        android:paddingTop="@dimen/list_padding_top"
-        android:paddingBottom="@dimen/list_padding_top" />
+        android:paddingTop="@dimen/space_4"
+        android:paddingBottom="@dimen/space_4" />
     <LinearLayout
         android:id="@+id/log_empty"
         android:layout_width="wrap_content"
@@ -146,10 +154,12 @@
         android:padding="@dimen/section_gap"
         android:visibility="gone">
         <ImageView
-            android:layout_width="@dimen/space_32"
-            android:layout_height="@dimen/space_32"
+            android:layout_width="@dimen/touch_target"
+            android:layout_height="@dimen/touch_target"
+            android:padding="@dimen/space_12"
+            android:background="@drawable/bg_tg_empty_icon"
             android:src="@drawable/ic_logs"
-            android:tint="?attr/colorOnSurfaceVariant"
+            android:tint="?attr/colorPrimary"
             android:contentDescription="@null"
             android:importantForAccessibility="no" />
         <TextView
@@ -157,15 +167,14 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_12"
             android:text="No log entries"
-            android:textAppearance="@style/TextAppearance.V2PLUS.Body"
-            android:textColor="?attr/colorOnSurfaceVariant" />
+            android:textAppearance="@style/TextAppearance.V2PLUS.EmptyTitle" />
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_4"
             android:text="Connect or update the subscription to see activity here."
             android:gravity="center"
-            android:textAppearance="@style/TextAppearance.V2PLUS.Caption"
+            android:textAppearance="@style/TextAppearance.V2PLUS.RowSubtitle"
             android:textColor="?attr/colorOnSurfaceVariant" />
     </LinearLayout>
     </FrameLayout>
@@ -174,7 +183,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:background="?attr/bottomBarBackground"
+        android:background="?attr/colorSurface"
         android:orientation="horizontal"
         android:paddingStart="@dimen/screen_padding_h"
         android:paddingEnd="@dimen/screen_padding_h"

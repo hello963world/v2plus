@@ -4,7 +4,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/colorSurface">
+    android:background="?android:attr/colorBackground">
     <com.google.android.material.appbar.AppBarLayout
         style="@style/Widget.V2PLUS.AppBar"
         android:id="@+id/qrcode_appbar"
@@ -31,21 +31,21 @@
         android:layout_marginStart="@dimen/screen_padding_h"
         android:layout_marginEnd="@dimen/screen_padding_h"
         android:layout_marginTop="@dimen/space_16"
-        android:background="@drawable/bg_gradient_header"
-        android:padding="@dimen/card_padding"
+        android:paddingTop="@dimen/space_4"
+        android:paddingBottom="@dimen/space_4"
         app:layout_constraintTop_toBottomOf="@+id/qrcode_appbar"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
         <FrameLayout
             android:layout_width="@dimen/touch_target"
             android:layout_height="@dimen/touch_target"
-            android:background="@drawable/bg_icon_badge_on_gradient">
+            android:background="@drawable/bg_tg_empty_icon">
             <ImageView
                 android:layout_width="@dimen/icon_badge_icon"
                 android:layout_height="@dimen/icon_badge_icon"
                 android:layout_gravity="center"
                 android:src="@drawable/ic_qr_code"
-                app:tint="@android:color/white"
+                app:tint="?attr/colorPrimary"
                 android:importantForAccessibility="no"
                 android:contentDescription="@null" />
         </FrameLayout>
@@ -59,15 +59,13 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="Scan subscription QR"
-                android:textAppearance="@style/TextAppearance.V2PLUS.ServerName"
-                android:textColor="@android:color/white" />
+                android:textAppearance="@style/TextAppearance.V2PLUS.SectionHeader" />
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_2"
                 android:text="Point the camera at the code, or pick an image from the gallery"
-                android:textAppearance="@style/TextAppearance.V2PLUS.Caption"
-                android:textColor="#D9FFFFFF" />
+                android:textAppearance="@style/TextAppearance.V2PLUS.RowSubtitle" />
         </LinearLayout>
     </LinearLayout>
     <FrameLayout

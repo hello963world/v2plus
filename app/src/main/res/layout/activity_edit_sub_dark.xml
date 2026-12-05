@@ -5,7 +5,7 @@
     android:orientation="vertical"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/colorSurface">
+    android:background="?android:attr/colorBackground">
     <com.google.android.material.appbar.AppBarLayout
         style="@style/Widget.V2PLUS.AppBar"
         android:layout_width="match_parent"
@@ -31,6 +31,12 @@
             android:paddingEnd="@dimen/screen_padding_h"
             android:paddingTop="@dimen/space_16"
             android:paddingBottom="@dimen/space_24">
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/space_8"
+                android:text="@string/token_title"
+                android:textAppearance="@style/TextAppearance.V2PLUS.SectionHeader" />
             <LinearLayout
                 android:id="@+id/subedit_card"
                 android:orientation="vertical"
@@ -43,18 +49,17 @@
                     android:gravity="center_vertical"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/bg_gradient_header"
-                    android:padding="@dimen/card_padding">
+                    android:paddingBottom="@dimen/space_4">
                     <FrameLayout
                         android:layout_width="@dimen/touch_target"
                         android:layout_height="@dimen/touch_target"
-                        android:background="@drawable/bg_icon_badge_on_gradient">
+                        android:background="@drawable/bg_tg_empty_icon">
                         <ImageView
                             android:layout_width="@dimen/icon_badge_icon"
                             android:layout_height="@dimen/icon_badge_icon"
                             android:layout_gravity="center"
                             android:src="@drawable/ic_key"
-                            app:tint="@android:color/white"
+                            app:tint="?attr/colorPrimary"
                             android:importantForAccessibility="no"
                             android:contentDescription="@null" />
                     </FrameLayout>
@@ -68,15 +73,13 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="@string/token_title"
-                            android:textAppearance="@style/TextAppearance.V2PLUS.ServerName"
-                            android:textColor="@android:color/white" />
+                            android:textAppearance="@style/TextAppearance.V2PLUS.RowTitle" />
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="@dimen/space_2"
                             android:text="@string/token_subtitle"
-                            android:textAppearance="@style/TextAppearance.V2PLUS.Caption"
-                            android:textColor="#D9FFFFFF" />
+                            android:textAppearance="@style/TextAppearance.V2PLUS.RowSubtitle" />
                     </LinearLayout>
                 </LinearLayout>
                 <com.google.android.material.textfield.TextInputLayout
@@ -146,8 +149,7 @@
                 android:layout_marginStart="@dimen/space_4"
                 android:layout_marginEnd="@dimen/space_4"
                 android:text="@string/token_helper"
-                android:textAppearance="@style/TextAppearance.V2PLUS.Caption"
-                android:textColor="?attr/colorOnSurfaceVariant" />
+                android:textAppearance="@style/TextAppearance.V2PLUS.SectionFooter" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

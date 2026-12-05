@@ -1,27 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Log entry: level color bar + monospace text on the page surface.
-     LogActivity tints bar and text by level (Telegram palette). -->
+<!-- Log entry: Telegram list row — flat surface, level color bar,
+     monospace text, hairline divider inset to the text start.
+     LogActivity tints bar and text by level. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="horizontal"
-    android:paddingTop="@dimen/space_4"
-    android:paddingBottom="@dimen/space_4">
-    <View
-        android:id="@+id/log_level_bar"
-        android:layout_width="@dimen/log_level_bar_width"
-        android:layout_height="match_parent"
-        android:background="?attr/colorPrimary"
-        android:importantForAccessibility="no" />
-    <TextView
-        android:id="@+id/log_entry_text"
-        android:layout_width="0dp"
-        android:layout_weight="1"
+    android:background="?attr/colorSurface"
+    android:orientation="vertical">
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/space_8"
-        android:fontFamily="monospace"
-        android:lineSpacingMultiplier="1.15"
-        android:textIsSelectable="true"
-        android:textColor="?attr/colorOnSurface"
-        android:textSize="11.5sp" />
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/screen_padding_h"
+        android:paddingEnd="@dimen/screen_padding_h"
+        android:paddingTop="@dimen/space_8"
+        android:paddingBottom="@dimen/space_8">
+        <View
+            android:id="@+id/log_level_bar"
+            android:layout_width="@dimen/log_level_bar_width"
+            android:layout_height="match_parent"
+            android:background="?attr/colorPrimary"
+            android:importantForAccessibility="no" />
+        <TextView
+            android:id="@+id/log_entry_text"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_12"
+            android:textIsSelectable="true"
+            android:textAppearance="@style/TextAppearance.V2PLUS.LogText" />
+    </LinearLayout>
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/hairline"
+        android:layout_marginStart="@dimen/space_32"
+        android:background="?attr/colorOutlineVariant"
+        android:importantForAccessibility="no" />
 </LinearLayout>
