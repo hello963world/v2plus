@@ -151,6 +151,7 @@ class MainActivity : AppCompatActivity(),
         AppState.layoutTest = findViewById(R.id.layout_test)
         AppState.tvTestState = findViewById(R.id.tv_test_state)
         fab.backgroundTintList = if (AppState.isConnected) connectedTint else disconnectedTint
+        fab.contentDescription = if (AppState.isConnected) "Disconnect" else "Connect"
         fab.setOnClickListener { onFabClicked() }
         with(Motion) {
             fab.animateIn(delayMs = 80)
@@ -274,6 +275,7 @@ class MainActivity : AppCompatActivity(),
             with(Motion) { it.setTextAnimated("Connected, tap to check connection") }
         }
         AppState.fabProgressCircle?.beginFinalAnimation()
+        AppState.fab?.contentDescription = "Disconnect"
         AppState.fab?.let { with(Motion) { it.animateState(connectedTint, show = true) } }
         with(Motion) { connProgress.setVisibleAnimated(false) }
         AppState.selectedConfig?.let { toastLong(it.name) }
@@ -296,6 +298,7 @@ class MainActivity : AppCompatActivity(),
         AppState.isAutoConnecting = false
         AppState.tvTestState?.let { with(Motion) { it.setTextAnimated("Not connected") } }
         AppState.fabProgressCircle?.hideProgress()
+        AppState.fab?.contentDescription = "Connect"
         AppState.fab?.let { with(Motion) { it.animateState(disconnectedTint, show = true) } }
         with(Motion) { connProgress.setVisibleAnimated(false) }
         setListClickable(true)

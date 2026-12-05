@@ -95,6 +95,8 @@ class ConfigAdapter(
         val nameView: TextView = view.findViewById(R.id.config_name)
         val protoView: TextView = view.findViewById(R.id.config_proto)
         val pingView: TextView = view.findViewById(R.id.config_ping)
+        val groupView: TextView = view.findViewById(R.id.config_group)
+        val deleteView: View = view.findViewById(R.id.config_del)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
@@ -122,6 +124,7 @@ class ConfigAdapter(
         holder.protoView.text = if (config.proto.isNotEmpty()) "· " + config.proto else ""
         bindPing(holder, config, dark, animate = false)
         bindSelection(holder, position, dark, animate = false)
+        bindAccessibility(holder, config, position, dark)
         bindClickable(holder)
     }
 
@@ -135,9 +138,11 @@ class ConfigAdapter(
         if (PAYLOAD_PING in payloads) {
             holder.protoView.text = if (config.proto.isNotEmpty()) "· " + config.proto else ""
             bindPing(holder, config, dark, animate = true)
+            bindAccessibility(holder, config, position, dark)
         }
         if (PAYLOAD_SELECTION in payloads || PAYLOAD_STATE in payloads) {
             bindSelection(holder, position, dark, animate = PAYLOAD_SELECTION in payloads)
+            bindAccessibility(holder, config, position, dark)
             bindClickable(holder)
         }
     }
@@ -149,13 +154,25 @@ class ConfigAdapter(
         // as "ping: -1ms", so every freshly updated list looked broken.
         val (color, text) = when {
             config.pingVal > 0 ->
-                (if (dark) Color.rgb(10, 207, 131) else Color.rgb(0, 150, 96)) to
+                (when {
+                    dark && holder.bindingAdapterPosition == AppState.selectedPos -> Color.rgb(128, 245, 196)
+                    dark -> Color.rgb(10, 207, 131)
+                    else -> Color.rgb(0, 108, 68)
+                }) to
                     "ping: ${config.pingVal}ms"
             config.pingVal < 0 ->
-                (if (dark) Color.rgb(255, 107, 107) else Color.rgb(217, 48, 37)) to
+                (when {
+                    dark && holder.bindingAdapterPosition == AppState.selectedPos -> Color.rgb(255, 190, 190)
+                    dark -> Color.rgb(255, 107, 107)
+                    else -> Color.rgb(185, 32, 22)
+                }) to
                     "ping: failed"
             else ->
-                (if (dark) Color.rgb(127, 145, 164) else Color.rgb(112, 117, 121)) to
+                (when {
+                    dark && holder.bindingAdapterPosition == AppState.selectedPos -> Color.rgb(214, 228, 240)
+                    dark -> Color.rgb(145, 163, 182)
+                    else -> Color.rgb(95, 102, 109)
+                }) to
                     "ping: —"
         }
         holder.pingView.setTextColor(color)
@@ -202,6 +219,35 @@ class ConfigAdapter(
             holder.itemView.scaleX = 1f
             holder.itemView.scaleY = 1f
         }
+    }
+
+    // TalkBack: one clear label per row (name, protocol, ping, selected
+    // state) instead of fragmented child announcements; secondary text
+    // colors are raised on the selected tint where the palette's
+    // onSurfaceVariant falls below WCAG AA (light 4.02:1, dark 2.51:1).
+    private fun bindAccessibility(holder: Holder, config: ServerConfig, position: Int, dark: Boolean) {
+        val selected = position == AppState.selectedPos
+        holder.bodyLayout.isSelected = selected
+        val ping = when {
+            config.pingVal > 0 -> "ping ${config.pingVal} milliseconds"
+            config.pingVal < 0 -> "ping failed"
+            else -> "ping not measured"
+        }
+        holder.bodyLayout.contentDescription = buildString {
+            append(holder.nameView.text)
+            if (config.proto.isNotEmpty()) append(", ").append(config.proto)
+            append(", ").append(ping)
+            if (selected) append(", selected")
+        }
+        val secondary = when {
+            selected && dark -> Color.rgb(199, 214, 228) // 5.49:1 on #2B5278
+            selected -> Color.rgb(84, 98, 110) // 5.41:1 on #E3F0FA
+            dark -> Color.rgb(127, 145, 164) // 5.03:1 on #17212B
+            else -> Color.rgb(112, 117, 121) // 4.66:1 on #FFFFFF
+        }
+        holder.protoView.setTextColor(secondary)
+        holder.groupView.setTextColor(secondary)
+        holder.deleteView.contentDescription = "Delete ${holder.nameView.text}"
     }
 
     private fun bindClickable(holder: Holder) {
