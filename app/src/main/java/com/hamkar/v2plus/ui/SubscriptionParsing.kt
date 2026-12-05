@@ -1,6 +1,8 @@
 package com.hamkar.v2plus.ui
 
+import com.google.gson.JsonArray
 import com.google.gson.JsonElement
+import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 
 /**
@@ -76,16 +78,12 @@ object SubscriptionParsing {
                 continue
             }
             val obj = element.asJsonObject
-            val outbounds = obj.get("outbounds")
-            if (outbounds == null || !outbounds.isJsonArray || outbounds.asJsonArray.size() == 0) {
+            val outboundsJson = normalizeOutbounds(obj)
+            if (outboundsJson == null) {
                 skipped++
                 continue
             }
             val name = displayName(obj.get("name"), index)
-            // Preserve the outbounds array byte-for-byte (entry shapes —
-            // id as string/number, outbound as object/array — pass
-            // through to sco() untouched).
-            val outboundsJson = outbounds.toString()
             if (!seen.add(name to outboundsJson)) {
                 duplicates++
                 continue
@@ -107,6 +105,177 @@ object SubscriptionParsing {
         // other name content are preserved exactly.
         val cleaned = raw.trim().replace(Regex("[ \\t]+"), " ")
         return cleaned.ifEmpty { "Server ${index + 1}" }
+    }
+
+    /**
+     * Normalizes one country entry to the outbounds-array JSON sco()
+     * consumes, or null when the entry carries nothing convertible.
+     *
+     * The documented shape is {"name":..., "outbounds":[{address,class,
+     * core,id,outbound:{}}]} and is preserved verbatim except that
+     * country-level core/address/id/class are inherited by entries that
+     * lack them (some panels put core/type at country level; dropping
+     * them left proto/core blank on device). Also accepted: outbounds
+     * as a single object or a JSON/link string, and a country that is
+     * itself one outbound ({protocol|type,...}) or carries a single
+     * "outbound"/"link"/"url" field. Entry scalar types (numeric id,
+     * string class) pass through untouched — sco() coerces them like
+     * the original Gson+gjson chain did.
+     */
+    fun normalizeOutbounds(country: JsonObject): String? {
+        val outbounds = country.get("outbounds")
+        val array: JsonArray = when {
+            outbounds != null && outbounds.isJsonArray -> outbounds.asJsonArray
+            outbounds != null && outbounds.isJsonObject ->
+                JsonArray().apply { add(outbounds) }
+            outbounds != null && outbounds.isJsonPrimitive && outbounds.asString.isNotBlank() ->
+                JsonArray().apply { add(outbounds) }
+            else -> {
+                // Single-outbound country shapes.
+                val single = country.get("outbound") ?: country.get("link")
+                    ?: country.get("url") ?: country.get("config")
+                when {
+                    single != null && !single.isJsonNull ->
+                        JsonArray().apply { add(country) }
+                    country.has("protocol") || country.has("type") ->
+                        JsonArray().apply { add(country) }
+                    else -> return null
+                }
+            }
+        }
+        if (array.size() == 0) return null
+        // Inherit country-level metadata into entries missing it.
+        val inherited = listOf("core", "address", "id", "class")
+            .filter { country.has(it) && !country.get(it).isJsonNull }
+        if (inherited.isEmpty()) return array.toString()
+        val copy = JsonArray()
+        for (entry in array) {
+            if (entry.isJsonObject) {
+                val obj = entry.asJsonObject.deepCopy()
+                for (key in inherited) {
+                    if (!obj.has(key) || obj.get(key).isJsonNull) {
+                        obj.add(key, country.get(key).deepCopy())
+                    }
+                }
+                copy.add(obj)
+            } else {
+                copy.add(entry)
+            }
+        }
+        return copy.toString()
+    }
+
+    /**
+     * Protocol label derived from the raw outbounds JSON, used when a
+     * sco() result has blank core/type (older stored lists, conversion
+     * failure): first entry's core + outbound protocol/type/tag, or the
+     * share-link scheme. Never includes hosts or credentials.
+     */
+    fun protoFallback(outboundsJson: String?): String {
+        val root = try {
+            JsonParser.parseString(outboundsJson.orEmpty())
+        } catch (e: Exception) {
+            return ""
+        }
+        val entry = when {
+            root.isJsonArray && root.asJsonArray.size() > 0 -> root.asJsonArray[0]
+            root.isJsonObject -> root
+            root.isJsonPrimitive -> root
+            else -> return ""
+        }
+        if (entry.isJsonPrimitive) return linkScheme(entry.asString)
+        if (!entry.isJsonObject) return ""
+        val obj = entry.asJsonObject
+        val core = normalizeCoreName(stringField(obj, "core"))
+        val outbound = obj.get("outbound")
+        val type = when {
+            outbound != null && outbound.isJsonObject -> listOf("protocol", "type", "tag")
+                .firstNotNullOfOrNull { stringField(outbound.asJsonObject, it) }
+            outbound != null && outbound.isJsonPrimitive -> linkScheme(outbound.asString)
+                .ifEmpty { null }
+            else -> listOf("protocol", "type", "tag")
+                .firstNotNullOfOrNull { stringField(obj, it) }
+        }
+        return listOf(core, type).filter { !it.isNullOrBlank() }.joinToString("+")
+    }
+
+    /** Canonical dispatch core for a sco() result, inferring when blank. */
+    fun resolveCore(core: String?, outboundJson: String?): String {
+        normalizeCoreName(core)?.let { return it }
+        val text = outboundJson.orEmpty()
+        return when {
+            text.contains("\"protocol\"") || text.contains("\"streamSettings\"") -> "xray"
+            text.contains("\"wireguard\"") -> "wireguard"
+            else -> "singbox"
+        }
+    }
+
+    fun normalizeCoreName(core: String?): String? =
+        when (core?.trim()?.lowercase()) {
+            "xray", "xray-core", "v2ray" -> "xray"
+            "singbox", "sing-box", "sing_box", "sb" -> "singbox"
+            "wireguard", "wg", "warp", "warp2s" -> "wireguard"
+            else -> null
+        }
+
+    private fun stringField(obj: JsonObject, key: String): String? {
+        val v = obj.get(key) ?: return null
+        if (!v.isJsonPrimitive) return null
+        return v.asString.trim().ifEmpty { null }
+    }
+
+    private fun linkScheme(text: String): String {
+        val scheme = text.substringBefore("://", "").lowercase()
+        return if (scheme in setOf("vless", "vmess", "trojan", "ss", "hysteria2", "hy2", "tuic")) {
+            if (scheme == "ss") "shadowsocks" else scheme
+        } else {
+            ""
+        }
+    }
+
+    /**
+     * Redacted structure summary for diagnostics: JSON keys, value
+     * types and array lengths only — no values, so a shared log can
+     * pinpoint the server shape without leaking hosts or secrets.
+     */
+    fun shapeSummary(json: String?): String {
+        val root = try {
+            JsonParser.parseString(json.orEmpty())
+        } catch (e: Exception) {
+            val text = json.orEmpty().trim()
+            return if (text.contains("://")) "link(${linkScheme(text)})"
+            else "unparseable(${text.length})"
+        }
+        return shapeOf(root, 0)
+    }
+
+    private fun shapeOf(element: JsonElement, depth: Int): String {
+        if (depth > 3) return "…"
+        return when {
+            element.isJsonNull -> "null"
+            element.isJsonArray -> {
+                val arr = element.asJsonArray
+                if (arr.size() == 0) "array[0]"
+                else "array[${arr.size()}] of ${shapeOf(arr[0], depth + 1)}"
+            }
+            element.isJsonObject -> element.asJsonObject.entrySet()
+                .sortedBy { it.key }
+                .joinToString(",", "{", "}") { "${it.key}:${shapeOf(it.value, depth + 1)}" }
+            element.isJsonPrimitive -> {
+                val prim = element.asJsonPrimitive
+                when {
+                    prim.isString -> {
+                        val scheme = linkScheme(prim.asString)
+                        if (scheme.isNotEmpty()) "link($scheme)"
+                        else "string(${prim.asString.length})"
+                    }
+                    prim.isNumber -> "number"
+                    prim.isBoolean -> "bool"
+                    else -> "primitive"
+                }
+            }
+            else -> "unknown"
+        }
     }
 
     /**

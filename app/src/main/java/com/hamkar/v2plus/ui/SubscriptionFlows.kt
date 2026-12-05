@@ -482,20 +482,37 @@ object SubscriptionFlows {
         Thread {
             try {
                 val result = CoreBridge.analyze(selected.outbounds)
-                // sco() returns a sentinel (empty outbound/core,
-                // delay -1) when no entry could be converted; starting
-                // the VPN service with that only produced a dead TUN
-                // or a foreground-service crash. Fail clearly instead.
-                if (result.outbound.isNullOrBlank() || result.core.isNullOrBlank()) {
+                // sco() returns a sentinel (empty outbound, delay -1)
+                // when no entry could be converted; starting the VPN
+                // service with that only produced a dead TUN or a
+                // foreground-service crash. Fail clearly instead, with
+                // the redacted payload shape so a shared log pinpoints
+                // the server format (keys/types only, never values).
+                // A blank core alone is NOT a failure: the original
+                // chain could leave it blank for some shapes, so infer
+                // it from the converted outbound instead of rejecting.
+                if (result.outbound.isNullOrBlank()) {
+                    AppLog.e(
+                        "Connect",
+                        "conversion failed: core=${result.core} type=${result.type} " +
+                            "delay=${result.delay} shape=" +
+                            SubscriptionParsing.shapeSummary(selected.outbounds)
+                    )
                     throw IllegalStateException(
                         "server config could not be converted (core=${result.core})"
                     )
                 }
+                val core = SubscriptionParsing.resolveCore(result.core, result.outbound)
                 selected.proto = formatProto(result, tileStyle = fromTile)
+                    .ifEmpty { SubscriptionParsing.protoFallback(selected.outbounds) }
                 selected.pingVal = if (result.delay > 0) result.delay else -1L
-                AppLog.i("Connect", "analyze ok: core=${result.core} delay=${result.delay}ms; starting VPN service")
+                AppLog.i(
+                    "Connect",
+                    "analyze ok: core=$core type=${result.type} delay=${result.delay}ms " +
+                        "outboundLen=${result.outbound.length}; starting VPN service"
+                )
                 CoreBridge.startVpnService(
-                    AppState.appCtx, selected.name, result.outbound, result.core
+                    AppState.appCtx, selected.name, result.outbound, core
                 )
                 if (fromTile) {
                     AppState.isConnected = true
@@ -551,21 +568,27 @@ object SubscriptionFlows {
                     // nothing is reachable; that must not "win" and
                     // start a dead tunnel. Only a measured, converted
                     // outbound may claim the win.
-                    if (result.delay < 0 || result.outbound.isNullOrBlank() ||
-                        result.core.isNullOrBlank()
-                    ) {
+                    if (result.delay < 0 || result.outbound.isNullOrBlank()) {
                         config.pingVal = -1L
+                        AppLog.w(
+                            "Connect",
+                            "auto-connect candidate unusable: ${config.name} " +
+                                "core=${result.core} type=${result.type} delay=${result.delay} " +
+                                "shape=" + SubscriptionParsing.shapeSummary(config.outbounds)
+                        )
                         return@Thread
                     }
+                    val core = SubscriptionParsing.resolveCore(result.core, result.outbound)
                     if (!winnerClaimed.compareAndSet(false, true)) return@Thread
                     claimedWin = true
                     AppState.isAutoConnecting = false
                     config.proto = formatProto(result, tileStyle = fromTile)
+                        .ifEmpty { SubscriptionParsing.protoFallback(config.outbounds) }
                     config.pingVal = if (result.delay > 0) result.delay else -1L
                     selected.proto = config.proto
                     selected.pingVal = config.pingVal
                     CoreBridge.startVpnService(
-                        AppState.appCtx, selected.name, result.outbound, result.core
+                        AppState.appCtx, selected.name, result.outbound, core
                     )
                     if (fromTile) {
                         AppState.isConnected = true

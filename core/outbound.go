@@ -4,20 +4,21 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
-// parseOutboundEntries parses the JSON array Kotlin stores per country:
-// [{address, class, core, id, outbound:<raw object>}, ...].
+// parseOutboundEntries parses the payload Kotlin stores per country.
+// The documented shape is [{address, class, core, id, outbound:{}}],
+// but parsing is type-coercing like the original Gson+gjson chain and
+// accepts the other plausible shapes too — see entryparse.go. A strict
+// struct unmarshal here made every real server unconvertible on device
+// (numeric id / string class / unwrapped outbound failed the array).
 func parseOutboundEntries(outboundsJSON string) ([]OutboundEntry, error) {
-	var entries []OutboundEntry
-	if err := json.Unmarshal([]byte(outboundsJSON), &entries); err != nil {
-		return nil, fmt.Errorf("parse outbounds: %w", err)
-	}
-	return entries, nil
+	return parseOutboundEntriesTolerant(outboundsJSON)
 }
 
 // outboundObject decodes an entry's raw outbound into a mutable map.
@@ -139,7 +140,7 @@ func outboundType(e OutboundEntry) string {
 	if err != nil {
 		return ""
 	}
-	for _, k := range []string{"protocol", "type"} {
+	for _, k := range []string{"protocol", "type", "tag"} {
 		if v, ok := obj[k].(string); ok && v != "" {
 			return v
 		}
@@ -333,16 +334,37 @@ func Sco(outboundsJSON string) *ConnectionOutbound {
 	}
 	wg.Wait()
 
-	best := 0
-	for i := range entries {
-		if delays[i] >= 0 && (delays[best] < 0 || delays[i] < delays[best]) {
-			best = i
+	order := make([]int, len(entries))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool {
+		da, db := delays[order[a]], delays[order[b]]
+		if (da >= 0) != (db >= 0) {
+			return da >= 0
+		}
+		return da < db
+	})
+	best := order[0]
+	var e OutboundEntry
+	converted := ""
+	for _, idx := range order {
+		candidate, err := convertOutbound(entries[idx])
+		if err == nil && candidate != "" {
+			best, e, converted = idx, entries[idx], candidate
+			break
 		}
 	}
-	e := entries[best]
-	converted, err := convertOutbound(e)
-	if err != nil {
+	if converted == "" {
+		e = entries[best]
 		converted = string(e.Outbound)
+	}
+	if e.Core == "" {
+		if obj, err := outboundObject(e); err == nil {
+			e.Core = inferCore(obj)
+		} else {
+			e.Core = "singbox"
+		}
 	}
 	id, _ := strconv.ParseInt(strings.TrimSpace(e.ID), 10, 64)
 	addr := e.Address
