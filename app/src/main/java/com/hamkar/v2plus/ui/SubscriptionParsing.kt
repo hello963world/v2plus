@@ -199,13 +199,43 @@ object SubscriptionParsing {
         return listOf(core, type).filter { !it.isNullOrBlank() }.joinToString("+")
     }
 
-    /** Canonical dispatch core for a sco() result, inferring when blank. */
+    /**
+     * Canonical dispatch core for a sco() result, inferring when blank.
+     * WireGuard detection comes FIRST (secretKey key, or type/protocol
+     * field value "wireguard") so xray-shape WireGuard/Warp entries,
+     * which carry both protocol and secretKey, take the WireGuard path.
+     * Field values are matched structurally, never as a bare substring,
+     * so a server named "wireguard" cannot false-positive. Precedence
+     * matches Go inferCore and ConnectModeResolver.
+     */
     fun resolveCore(core: String?, outboundJson: String?): String {
         normalizeCoreName(core)?.let { return it }
         val text = outboundJson.orEmpty()
+        val obj = try {
+            JsonParser.parseString(text).takeIf { it.isJsonObject }?.asJsonObject
+        } catch (e: Exception) {
+            null
+        }
+        if (obj != null) {
+            if (obj.has("secretKey")) return "wireguard"
+            if (stringField(obj, "type")?.equals("wireguard", true) == true) {
+                return "wireguard"
+            }
+            if (stringField(obj, "protocol")?.equals("wireguard", true) == true) {
+                return "wireguard"
+            }
+            if (obj.has("protocol") || obj.has("streamSettings")) return "xray"
+            return "singbox"
+        }
+        // Non-JSON fallback: match field values, not bare substrings.
+        val wireguardField = Regex(
+            """"(?:type|protocol)"\s*:\s*"wireguard"""",
+            RegexOption.IGNORE_CASE
+        )
         return when {
+            text.contains("\"secretKey\"") || wireguardField.containsMatchIn(text) ->
+                "wireguard"
             text.contains("\"protocol\"") || text.contains("\"streamSettings\"") -> "xray"
-            text.contains("\"wireguard\"") -> "wireguard"
             else -> "singbox"
         }
     }

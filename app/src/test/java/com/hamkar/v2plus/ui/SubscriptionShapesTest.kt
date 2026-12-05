@@ -82,6 +82,33 @@ class SubscriptionShapesTest {
         assertEquals("singbox", SubscriptionParsing.resolveCore("sing-box", singbox))
         assertEquals("wireguard", SubscriptionParsing.resolveCore("wg", "{}"))
         assertEquals("xray", SubscriptionParsing.resolveCore("xray", singbox))
+        // WireGuard precedence: xray-shape WG carries protocol+secretKey.
+        assertEquals(
+            "wireguard",
+            SubscriptionParsing.resolveCore(
+                "",
+                """{"protocol":"wireguard","settings":{"secretKey":"x"}}"""
+            )
+        )
+        assertEquals(
+            "wireguard",
+            SubscriptionParsing.resolveCore("", """{"type":"wireguard"}""")
+        )
+        // No bare-substring false positive from a name/tag value.
+        assertEquals(
+            "singbox",
+            SubscriptionParsing.resolveCore(
+                "",
+                """{"type":"vless","tag":"wireguard"}"""
+            )
+        )
+        assertEquals(
+            "xray",
+            SubscriptionParsing.resolveCore(
+                "",
+                """{"protocol":"vless","tag":"wireguard"}"""
+            )
+        )
     }
 
     @Test

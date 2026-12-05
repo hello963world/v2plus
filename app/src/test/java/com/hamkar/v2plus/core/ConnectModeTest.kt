@@ -46,6 +46,19 @@ class ConnectModeTest {
     }
 
     @Test
+    fun protocolWireguardWithoutSecretKey() {
+        assertEquals(
+            ConnectMode.WIREGUARD,
+            ConnectModeResolver.resolve("", """{"protocol":"wireguard","settings":{}}"""),
+        )
+        // Tag value mentioning wireguard must not false-positive.
+        assertEquals(
+            ConnectMode.XRAY,
+            ConnectModeResolver.resolve("", """{"protocol":"vless","tag":"wireguard"}"""),
+        )
+    }
+
+    @Test
     fun blankEverythingDefaultsSingbox() {
         assertEquals(ConnectMode.SINGBOX, ConnectModeResolver.resolve("", ""))
         assertEquals(ConnectMode.SINGBOX, ConnectModeResolver.resolve(null, null))

@@ -173,7 +173,7 @@ gomobile bind -target=android/arm64,android/arm -androidapi 26 \
   -javapkg=io.nekohasekai -libname=v2ray -trimpath \
   -tags "with_gvisor,with_quic,with_wireguard,with_utls,badlinkname,tfogo_checklinkname0" \
   -ldflags="-s -w -buildid= -checklinkname=0" \
-  -o ../libv2ray.aar github.com/sagernet/sing-box/experimental/libbox .
+  -o ../libv2ray.aar github.com/sagernet/sing-box/experimental/libbox github.com/hello963world/v2plus-gocore/glue
 ```
 
 `-checklinkname=0` is required (sing-box oomkiller linknames into

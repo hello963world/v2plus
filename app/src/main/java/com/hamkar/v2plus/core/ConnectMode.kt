@@ -30,7 +30,10 @@ object ConnectModeResolver {
         val outbound = outboundJson.orEmpty()
         return when {
             outbound.contains("\"secretKey\"") -> ConnectMode.WIREGUARD
-            Regex(""""type"\s*:\s*"wireguard"""").containsMatchIn(outbound) ->
+            Regex(
+                """"(?:type|protocol)"\s*:\s*"wireguard"""",
+                RegexOption.IGNORE_CASE
+            ).containsMatchIn(outbound) ->
                 ConnectMode.WIREGUARD
             outbound.contains("\"protocol\"") -> ConnectMode.XRAY
             else -> ConnectMode.SINGBOX

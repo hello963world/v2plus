@@ -142,3 +142,24 @@ func TestShapeSummaryRedacted(t *testing.T) {
 		t.Fatalf("link shape: %s", got)
 	}
 }
+
+func TestInferCoreWireGuardPrecedence(t *testing.T) {
+	cases := []struct {
+		name string
+		obj  map[string]any
+		want string
+	}{
+		{"xray wireguard secretKey", map[string]any{"protocol": "wireguard", "settings": map[string]any{"secretKey": "x"}}, "wireguard"},
+		{"secretKey top level", map[string]any{"protocol": "vless", "secretKey": "x"}, "wireguard"},
+		{"protocol wireguard", map[string]any{"protocol": "wireguard"}, "wireguard"},
+		{"type wireguard", map[string]any{"type": "wireguard"}, "wireguard"},
+		{"xray vless", map[string]any{"protocol": "vless"}, "xray"},
+		{"singbox vless", map[string]any{"type": "vless"}, "singbox"},
+		{"name mentions wireguard", map[string]any{"type": "vless", "tag": "wireguard"}, "singbox"},
+	}
+	for _, c := range cases {
+		if got := inferCore(c.obj); got != c.want {
+			t.Errorf("%s: inferCore = %q, want %q", c.name, got, c.want)
+		}
+	}
+}

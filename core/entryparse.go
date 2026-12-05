@@ -53,20 +53,29 @@ func normalizeCore(core string) string {
 	return ""
 }
 
-// inferCore guesses the dispatch core from an outbound object's dialect:
-// xray objects carry protocol/settings/streamSettings; sing-box objects
-// carry type; a wireguard type goes to the WireGuard path.
+// inferCore guesses the dispatch core from an outbound object's dialect.
+// WireGuard is checked FIRST (secretKey in xray shape, type/protocol
+// value "wireguard"), because xray-shape WireGuard/Warp entries carry
+// both protocol and secretKey and must take the WireGuard path, not the
+// generic protocol->xray rule. This precedence matches Kotlin
+// ConnectModeResolver and SubscriptionParsing.resolveCore.
 func inferCore(obj map[string]any) string {
+	if _, ok := obj["secretKey"]; ok {
+		return "wireguard"
+	}
+	if t, ok := obj["type"].(string); ok && strings.EqualFold(t, "wireguard") {
+		return "wireguard"
+	}
+	if p, ok := obj["protocol"].(string); ok && strings.EqualFold(p, "wireguard") {
+		return "wireguard"
+	}
 	if _, ok := obj["protocol"]; ok {
 		return "xray"
 	}
 	if _, ok := obj["streamSettings"]; ok {
 		return "xray"
 	}
-	if t, ok := obj["type"].(string); ok {
-		if strings.EqualFold(t, "wireguard") {
-			return "wireguard"
-		}
+	if _, ok := obj["type"]; ok {
 		return "singbox"
 	}
 	if _, ok := obj["settings"]; ok {
