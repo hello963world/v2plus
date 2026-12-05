@@ -18,7 +18,8 @@
             android:id="@+id/qrcode_toolbar_dark"
             android:layout_width="match_parent"
             android:layout_height="@dimen/toolbar_height"
-            app:title="QRCode scan" />
+            app:title="QRCode scan"
+            app:subtitle="Scan a token QR code" />
         <View android:layout_width="match_parent" android:layout_height="@dimen/hairline" android:background="?attr/colorOutlineVariant" />
     </com.google.android.material.appbar.AppBarLayout>
     <androidx.camera.view.PreviewView

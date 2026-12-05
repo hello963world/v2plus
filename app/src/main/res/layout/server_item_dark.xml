@@ -28,30 +28,13 @@
         android:paddingEnd="@dimen/card_padding"
         android:paddingTop="@dimen/space_12"
         android:paddingBottom="@dimen/space_12">
-        <LinearLayout
-            android:id="@+id/config_radio"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:background="@drawable/bg_radio_unselected"
-            android:layout_width="@dimen/server_radio_size"
-            android:layout_height="@dimen/server_radio_size">
-            <ImageView
-                android:id="@+id/config_check"
-                android:layout_width="@dimen/server_check_size"
-                android:layout_height="@dimen/server_check_size"
-                android:src="@drawable/ic_check"
-                android:visibility="gone"
-                android:contentDescription="@null"
-                android:importantForAccessibility="no" />
-        </LinearLayout>
         <ImageView
             android:id="@+id/config_contry"
             android:layout_width="@dimen/server_flag_size"
             android:layout_height="@dimen/server_flag_size"
-            android:layout_marginStart="@dimen/icon_text_gap"
-            android:background="@drawable/bg_flag_ring"
-            android:padding="@dimen/server_flag_inset"
-            android:scaleType="centerCrop"
+            android:background="@drawable/bg_flag_frame"
+            android:clipToOutline="true"
+            android:scaleType="matrix"
             android:contentDescription="@null"
             android:importantForAccessibility="no" />
         <LinearLayout
@@ -67,7 +50,8 @@
                 android:layout_height="wrap_content"
                 android:textAppearance="@style/TextAppearance.V2PLUS.ServerName"
                 android:textColor="?attr/colorOnSurface"
-                android:maxLines="2"
+                android:maxLines="1"
+                android:singleLine="true"
                 android:ellipsize="end" />
             <TextView
                 android:id="@+id/config_group"

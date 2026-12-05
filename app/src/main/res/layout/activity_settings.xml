@@ -4,8 +4,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/drawer_layout"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="?attr/colorSurface">
+    android:layout_height="match_parent">
     <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent">
         <com.google.android.material.appbar.AppBarLayout
             style="@style/Widget.V2PLUS.AppBar"
@@ -16,7 +15,8 @@
                 android:id="@+id/settings_toolbar"
                 android:layout_width="match_parent"
                 android:layout_height="@dimen/toolbar_height"
-                app:title="Settings" />
+                app:title="Settings"
+                app:subtitle="Tunnel preferences" />
             <View android:layout_width="match_parent" android:layout_height="@dimen/hairline" android:background="?attr/colorOutlineVariant" />
         </com.google.android.material.appbar.AppBarLayout>
         <androidx.fragment.app.FragmentContainerView

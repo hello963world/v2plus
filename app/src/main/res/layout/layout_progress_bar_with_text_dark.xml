@@ -22,6 +22,6 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_16"
         android:text="Updating servers..."
-        android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+        android:textAppearance="@style/TextAppearance.V2PLUS.ServerName"
         android:textColor="?attr/colorOnSurface" />
 </LinearLayout>

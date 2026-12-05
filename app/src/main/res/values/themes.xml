@@ -34,6 +34,8 @@
         <item name="colorSurfaceContainer">#F1F1F1</item>
         <item name="colorSurfaceContainerHigh">#EDEDED</item>
         <item name="colorSurfaceContainerHighest">#E6E6E6</item>
+        <item name="drawerBackground">#F2F5F8</item>
+        <item name="bottomBarBackground">#EAF1F8</item>
         <item name="android:colorBackground">#FFFFFF</item>
         <item name="android:windowBackground">#FFFFFF</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
@@ -77,6 +79,8 @@
         <item name="colorSurfaceContainer">#17212B</item>
         <item name="colorSurfaceContainerHigh">#1F2C3A</item>
         <item name="colorSurfaceContainerHighest">#242F3D</item>
+        <item name="drawerBackground">#131E29</item>
+        <item name="bottomBarBackground">#1B2836</item>
         <item name="android:colorBackground">#0E1621</item>
         <item name="android:windowBackground">#0E1621</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
@@ -110,7 +114,7 @@
     </style>
 
     <style name="Widget.V2PLUS.AppBar" parent="Widget.Material3.AppBarLayout">
-        <item name="android:background">?attr/colorSurface</item>
+        <item name="android:background">?attr/bottomBarBackground</item>
         <item name="elevation">@dimen/elevation_flat</item>
     </style>
 
@@ -118,14 +122,15 @@
         <item name="android:minHeight">@dimen/toolbar_height</item>
         <item name="contentInsetStart">@dimen/screen_padding_h</item>
         <item name="contentInsetEnd">@dimen/screen_padding_h</item>
-        <item name="android:background">?attr/colorSurface</item>
+        <item name="android:background">?attr/bottomBarBackground</item>
         <item name="titleTextAppearance">@style/TextAppearance.V2PLUS.ToolbarTitle</item>
         <item name="titleTextColor">?attr/colorOnSurface</item>
+        <item name="subtitleTextAppearance">@style/TextAppearance.V2PLUS.Caption</item>
         <item name="subtitleTextColor">?attr/colorOnSurfaceVariant</item>
     </style>
 
     <style name="TextAppearance.V2PLUS.ToolbarTitle" parent="TextAppearance.Material3.TitleLarge">
-        <item name="android:textSize">22sp</item>
+        <item name="android:textSize">20sp</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:letterSpacing">0</item>
     </style>
@@ -164,8 +169,6 @@
         <item name="elevation">@dimen/elevation_fab</item>
         <item name="hoveredFocusedTranslationZ">@dimen/elevation_fab_hover</item>
         <item name="pressedTranslationZ">@dimen/elevation_fab_pressed</item>
-        <item name="android:outlineSpotShadowColor">#2481CC</item>
-        <item name="android:outlineAmbientShadowColor">#2481CC</item>
     </style>
     <style name="Shape.V2PLUS.Fab" parent="">
         <item name="cornerFamily">rounded</item>
@@ -173,7 +176,7 @@
     </style>
 
     <style name="Widget.V2PLUS.NavView" parent="Widget.Material3.NavigationView">
-        <item name="android:background">?attr/colorSurfaceContainerLow</item>
+        <item name="android:background">?attr/drawerBackground</item>
         <item name="itemIconTint">?attr/colorOnSurfaceVariant</item>
         <item name="itemTextColor">?attr/colorOnSurface</item>
         <item name="itemBackground">@drawable/selector_nav_item</item>

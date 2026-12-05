@@ -46,14 +46,14 @@
                 android:layout_height="wrap_content"
                 android:minHeight="@dimen/touch_target"
                 android:text="Direct"
-                android:textAppearance="@style/TextAppearance.Material3.LabelMedium" />
+                android:textAppearance="@style/TextAppearance.V2PLUS.Ping" />
             <RadioButton
                 android:id="@+id/app_proxy_radio"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:minHeight="@dimen/touch_target"
                 android:text="Proxy"
-                android:textAppearance="@style/TextAppearance.Material3.LabelMedium" />
+                android:textAppearance="@style/TextAppearance.V2PLUS.Ping" />
         </RadioGroup>
         <LinearLayout
             android:orientation="vertical"

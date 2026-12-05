@@ -1,10 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<TextView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/log_entry_text"
+<!-- Log entry: level color bar + monospace text on the page surface.
+     LogActivity tints bar and text by level (Telegram palette). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:fontFamily="monospace"
-    android:paddingTop="@dimen/space_2"
-    android:paddingBottom="@dimen/space_2"
-    android:textIsSelectable="true"
-    android:textSize="11sp" />
+    android:orientation="horizontal"
+    android:paddingTop="@dimen/space_4"
+    android:paddingBottom="@dimen/space_4">
+    <View
+        android:id="@+id/log_level_bar"
+        android:layout_width="@dimen/log_level_bar_width"
+        android:layout_height="match_parent"
+        android:background="?attr/colorPrimary"
+        android:importantForAccessibility="no" />
+    <TextView
+        android:id="@+id/log_entry_text"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/space_8"
+        android:fontFamily="monospace"
+        android:lineSpacingMultiplier="1.15"
+        android:textIsSelectable="true"
+        android:textColor="?attr/colorOnSurface"
+        android:textSize="11.5sp" />
+</LinearLayout>

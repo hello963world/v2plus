@@ -3,7 +3,7 @@
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="@dimen/corner_large" />
-            <solid android:color="?attr/colorSurfaceContainerLow" />
+            <solid android:color="?attr/bottomBarBackground" />
             <stroke android:width="@dimen/hairline" android:color="?attr/colorOutlineVariant" />
         </shape>
     </item>

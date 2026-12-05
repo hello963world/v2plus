@@ -15,7 +15,8 @@
             android:id="@+id/bypass_toolbar_light"
             android:layout_width="match_parent"
             android:layout_height="@dimen/toolbar_height"
-            app:title="Per App Tunneling" />
+            app:title="Per App Tunneling"
+            app:subtitle="Choose apps for the tunnel" />
         <View android:layout_width="match_parent" android:layout_height="@dimen/hairline" android:background="?attr/colorOutlineVariant" />
     </com.google.android.material.appbar.AppBarLayout>
     <LinearLayout
@@ -27,7 +28,10 @@
         android:paddingEnd="@dimen/screen_padding_h"
         android:paddingTop="@dimen/space_16">
         <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+            style="@style/Widget.Material3.TextInputLayout.FilledBox"
+            app:boxBackgroundColor="?attr/bottomBarBackground"
+            app:boxStrokeWidth="0dp"
+            app:boxStrokeWidthFocused="0dp"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="Search apps"
@@ -69,7 +73,7 @@
             android:padding="@dimen/section_gap"
             android:gravity="center"
             android:visibility="gone"
-            android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
+            android:textAppearance="@style/TextAppearance.V2PLUS.Body"
             android:textColor="?attr/colorOnSurfaceVariant" />
     </FrameLayout>
 </LinearLayout>

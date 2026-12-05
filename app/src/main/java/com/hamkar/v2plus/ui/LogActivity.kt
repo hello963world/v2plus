@@ -49,6 +49,7 @@ class LogActivity : AppCompatActivity() {
                 val nearBottom = layoutManager == null ||
                     layoutManager.findLastVisibleItemPosition() >= adapter.itemCount - 3
                 adapter.add(entry)
+                updateEmptyState()
                 if (nearBottom && adapter.itemCount > 0) {
                     if (Motion.animationsEnabled(this@LogActivity)) {
                         list.smoothScrollToPosition(adapter.itemCount - 1)
@@ -62,8 +63,8 @@ class LogActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(
-            if (AppState.isDarkMode) com.google.android.material.R.style.Theme_Material3_Dark_NoActionBar
-            else com.google.android.material.R.style.Theme_Material3_Light_NoActionBar
+            if (AppState.isDarkMode) R.style.Theme_V2PLUS_Dark
+            else R.style.Theme_V2PLUS
         )
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_logs)
@@ -107,6 +108,7 @@ class LogActivity : AppCompatActivity() {
         pauseButton.setOnClickListener {
             paused = !paused
             pauseButton.text = if (paused) "Resume" else "Pause"
+            pauseButton.setIconResource(if (paused) R.drawable.ic_play else R.drawable.ic_pause)
             if (!paused) refresh()
         }
 
@@ -145,7 +147,13 @@ class LogActivity : AppCompatActivity() {
 
     private fun refresh() {
         adapter.setAll(AppLog.snapshot().filter { matches(it) })
+        updateEmptyState()
         if (adapter.itemCount > 0) list.scrollToPosition(adapter.itemCount - 1)
+    }
+
+    private fun updateEmptyState() {
+        findViewById<View>(R.id.log_empty).visibility =
+            if (adapter.itemCount == 0) View.VISIBLE else View.GONE
     }
 
     private fun copyToClipboard(label: String, text: String) {
@@ -198,6 +206,7 @@ class LogActivity : AppCompatActivity() {
             val entry = items[position]
             holder.text.text = entry.format()
             holder.text.setTextColor(colorFor(entry.level))
+            holder.levelBar.setBackgroundColor(colorFor(entry.level))
         }
 
         override fun getItemCount(): Int = items.size
@@ -212,6 +221,7 @@ class LogActivity : AppCompatActivity() {
 
         class Holder(view: View) : RecyclerView.ViewHolder(view) {
             val text: TextView = view.findViewById(R.id.log_entry_text)
+            val levelBar: View = view.findViewById(R.id.log_level_bar)
         }
     }
 }

@@ -49,7 +49,8 @@
     <dimen name="drawer_item_padding_v">4dp</dimen>
     <dimen name="drawer_header_padding_top">32dp</dimen>
     <dimen name="drawer_header_padding_bottom">16dp</dimen>
-    <dimen name="drawer_avatar_size">56dp</dimen>
+    <dimen name="drawer_avatar_size">52dp</dimen>
+    <dimen name="header_avatar_size">36dp</dimen>
 
     <!-- Dialogs / chips / buttons -->
     <dimen name="dialog_padding">24dp</dimen>
@@ -59,13 +60,14 @@
 
     <!-- Server row -->
     <dimen name="server_row_min_height">80dp</dimen>
-    <dimen name="server_radio_size">24dp</dimen>
-    <dimen name="server_check_size">14dp</dimen>
     <dimen name="server_flag_size">44dp</dimen>
-    <dimen name="server_flag_inset">2dp</dimen>
+    <dimen name="server_flag_corner">12dp</dimen>
     <dimen name="ping_pill_min_height">28dp</dimen>
     <dimen name="ping_pill_padding_h">12dp</dimen>
     <dimen name="ping_pill_padding_v">4dp</dimen>
+
+    <!-- Log entry level bar -->
+    <dimen name="log_level_bar_width">4dp</dimen>
 
     <!-- Per-app row -->
     <dimen name="app_row_min_height">72dp</dimen>
@@ -94,8 +96,8 @@
 
     <!-- Elevation scale -->
     <dimen name="elevation_flat">0dp</dimen>
-    <dimen name="elevation_fab">6dp</dimen>
-    <dimen name="elevation_fab_hover">8dp</dimen>
-    <dimen name="elevation_fab_pressed">12dp</dimen>
+    <dimen name="elevation_fab">4dp</dimen>
+    <dimen name="elevation_fab_hover">6dp</dimen>
+    <dimen name="elevation_fab_pressed">8dp</dimen>
     <dimen name="elevation_drawer">16dp</dimen>
 </resources>

@@ -15,7 +15,8 @@
             android:id="@+id/editsub_toolbar_dark"
             android:layout_width="match_parent"
             android:layout_height="@dimen/toolbar_height"
-            app:title="Edit token" />
+            app:title="Edit token"
+            app:subtitle="Subscription" />
         <View android:layout_width="match_parent" android:layout_height="@dimen/hairline" android:background="?attr/colorOutlineVariant" />
     </com.google.android.material.appbar.AppBarLayout>
     <com.google.android.material.textfield.TextInputLayout
@@ -38,6 +39,15 @@
             android:maxLines="10"
             android:minLines="5"
             android:inputType="textMultiLine"
-            android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
+            android:textAppearance="@style/TextAppearance.V2PLUS.Body" />
     </com.google.android.material.textfield.TextInputLayout>
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/screen_padding_h"
+        android:layout_marginEnd="@dimen/screen_padding_h"
+        android:layout_marginTop="@dimen/space_8"
+        android:text="Paste your 32-character subscription token, then save from the toolbar."
+        android:textAppearance="@style/TextAppearance.V2PLUS.Caption"
+        android:textColor="?attr/colorOnSurfaceVariant" />
 </LinearLayout>

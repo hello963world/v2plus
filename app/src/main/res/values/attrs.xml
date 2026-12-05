@@ -4,4 +4,6 @@
     <declare-styleable name="FABProgressCircle">
         <attr name="reusable" format="boolean" />
     </declare-styleable>
+    <attr name="drawerBackground" format="color" />
+    <attr name="bottomBarBackground" format="color" />
 </resources>

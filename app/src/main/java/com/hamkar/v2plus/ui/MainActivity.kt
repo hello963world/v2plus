@@ -103,6 +103,7 @@ class MainActivity : AppCompatActivity(),
         )
         toolbarRef = toolbar
         setSupportActionBar(toolbar)
+        setHeaderStatus(if (AppState.isConnected) "Connected" else "Not connected")
         with(Motion) { toolbar.animateIn() }
 
         drawerLayout = findViewById(R.id.drawer_layout)
@@ -308,9 +309,14 @@ class MainActivity : AppCompatActivity(),
             showProgress()
         }
         AppState.tvTestState?.let { with(Motion) { it.setTextAnimated("Connecting...") } }
+        setHeaderStatus("Connecting...")
         SubscriptionFlows.toast("Connecting to server...", long = false)
         with(Motion) { connProgress.setVisibleAnimated(true) }
         SubscriptionFlows.connectSelected(fromTile = false)
+    }
+
+    private fun setHeaderStatus(text: String) {
+        findViewById<android.widget.TextView>(R.id.header_status)?.text = text
     }
 
     private fun onVpnConnected() {
@@ -320,6 +326,7 @@ class MainActivity : AppCompatActivity(),
         AppState.tvTestState?.let {
             with(Motion) { it.setTextAnimated("Connected, tap to check connection") }
         }
+        setHeaderStatus(AppState.selectedConfig?.name?.let { "Connected \u00b7 $it" } ?: "Connected")
         AppState.fabProgressCircle?.beginFinalAnimation()
         AppState.fab?.contentDescription = "Disconnect"
         AppState.fab?.let { with(Motion) { it.animateState(connectedTint, show = true) } }
@@ -344,6 +351,7 @@ class MainActivity : AppCompatActivity(),
         AppState.isConnecting = false
         AppState.isAutoConnecting = false
         AppState.tvTestState?.let { with(Motion) { it.setTextAnimated("Not connected") } }
+        setHeaderStatus("Not connected")
         AppState.fabProgressCircle?.hideProgress()
         AppState.fab?.let { with(Motion) { it.stopLoopPulse() } }
         if (AppState.isKillSwitchBlocking) {

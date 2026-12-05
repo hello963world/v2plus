@@ -4,8 +4,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/drawer_layout"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="?attr/colorSurface">
+    android:layout_height="match_parent">
     <include android:id="@+id/llProgressBar" android:visibility="gone" layout="@layout/layout_progress_bar_with_text_dark" />
     <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent">
         <com.google.android.material.appbar.AppBarLayout
@@ -16,8 +15,50 @@
                 style="@style/Widget.V2PLUS.Toolbar"
                 android:id="@+id/main_toolbar_dark"
                 android:layout_width="match_parent"
-                android:layout_height="@dimen/toolbar_height"
-                app:title="@string/app_name_ver" />
+                android:layout_height="@dimen/toolbar_height">
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <FrameLayout
+                        android:layout_width="@dimen/header_avatar_size"
+                        android:layout_height="@dimen/header_avatar_size"
+                        android:background="@drawable/bg_avatar_mark">
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:text="V"
+                            android:importantForAccessibility="no"
+                            android:textSize="17sp"
+                            android:fontFamily="sans-serif-medium"
+                            android:textColor="@color/white" />
+                    </FrameLayout>
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/icon_text_gap"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/app_name"
+                            android:maxLines="1"
+                            android:textAppearance="@style/TextAppearance.V2PLUS.ToolbarTitle"
+                            android:textColor="?attr/colorOnSurface" />
+                        <TextView
+                            android:id="@+id/header_status"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Not connected"
+                            android:maxLines="1"
+                            android:ellipsize="end"
+                            android:textAppearance="@style/TextAppearance.V2PLUS.Caption"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.appbar.MaterialToolbar>
             <View android:layout_width="match_parent" android:layout_height="@dimen/hairline" android:background="?attr/colorOutlineVariant" />
         </com.google.android.material.appbar.AppBarLayout>
         <com.google.android.material.progressindicator.LinearProgressIndicator

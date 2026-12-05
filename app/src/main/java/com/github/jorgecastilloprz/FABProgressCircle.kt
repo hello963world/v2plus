@@ -38,8 +38,12 @@ class FABProgressCircle @JvmOverloads constructor(
 
     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 6f
-        color = 0xFF03DAC5.toInt()
+        strokeCap = Paint.Cap.ROUND
+        strokeWidth = 3f * resources.displayMetrics.density
+        // Telegram primary from the app theme (was the library's teal).
+        val typed = context.obtainStyledAttributes(intArrayOf(androidx.appcompat.R.attr.colorPrimary))
+        color = typed.getColor(0, 0xFF2481CC.toInt())
+        typed.recycle()
     }
     private val ringBounds = RectF()
 

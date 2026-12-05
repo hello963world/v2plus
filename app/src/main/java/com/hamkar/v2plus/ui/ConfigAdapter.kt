@@ -3,6 +3,7 @@ package com.hamkar.v2plus.ui
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Matrix
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -88,8 +89,6 @@ class ConfigAdapter(
 
     class Holder(view: View) : RecyclerView.ViewHolder(view) {
         val bodyLayout: LinearLayout = view.findViewById(R.id.config_body)
-        val radioStripe: LinearLayout = view.findViewById(R.id.config_radio)
-        val checkView: ImageView = view.findViewById(R.id.config_check)
         val flagView: ImageView = view.findViewById(R.id.config_contry)
         val nameView: TextView = view.findViewById(R.id.config_name)
         val protoView: TextView = view.findViewById(R.id.config_proto)
@@ -117,6 +116,7 @@ class ConfigAdapter(
         holder.flagView.setImageResource(
             resolvedFlag.country?.resource ?: R.drawable.unknown_country
         )
+        applyFlagMatrix(holder.flagView)
         holder.nameView.text = resolvedFlag.displayName
 
         holder.protoView.text = if (config.proto.isNotEmpty()) "· " + config.proto else ""
@@ -142,6 +142,22 @@ class ConfigAdapter(
             bindSelection(holder, position, dark, animate = PAYLOAD_SELECTION in payloads)
             bindAccessibility(holder, config, position, dark)
             bindClickable(holder)
+        }
+    }
+
+    // Flag assets are circular-cropped; zoom by sqrt(2) so the circle
+    // circumscribes the square frame, then the rounded-corner outline
+    // (bg_flag_frame, ~27% radius) clips it into a rounded square.
+    private fun applyFlagMatrix(flagView: ImageView) {
+        val drawable = flagView.drawable ?: return
+        val viewPx = flagView.layoutParams.width
+        val intrinsic = drawable.intrinsicWidth
+        if (viewPx <= 0 || intrinsic <= 0) return
+        val scale = viewPx * 1.4143f / intrinsic
+        val offset = (viewPx - intrinsic * scale) / 2f
+        flagView.imageMatrix = Matrix().apply {
+            setScale(scale, scale)
+            postTranslate(offset, offset)
         }
     }
 
@@ -196,26 +212,20 @@ class ConfigAdapter(
                     context, if (dark) R.color.selectedConfBgDark else R.color.selectedConfBgLight
                 )
             )
-            holder.radioStripe.setBackgroundResource(R.drawable.bg_radio_selected)
-            holder.checkView.visibility = View.VISIBLE
+            card?.strokeColor = ContextCompat.getColor(context, R.color.selectedConfStroke)
+            card?.strokeWidth = (2 * context.resources.displayMetrics.density).toInt()
         } else {
             card?.setCardBackgroundColor(
                 ContextCompat.getColor(context, if (dark) R.color.ConfBgDark else R.color.ConfBgLight)
             )
-            holder.radioStripe.setBackgroundResource(R.drawable.bg_radio_unselected)
-            holder.checkView.visibility = View.GONE
+            card?.strokeColor = ContextCompat.getColor(
+                context, if (dark) R.color.cardStrokeDark else R.color.cardStrokeLight
+            )
+            card?.strokeWidth = (1 * context.resources.displayMetrics.density).toInt()
         }
         if (animate) {
-            // Transform-only highlight transition; no layout work.
-            holder.radioStripe.scaleY = 0.55f
-            holder.radioStripe.animate().scaleY(1f)
-                .setDuration(Motion.duration(context, 220))
-                .setInterpolator(Motion.emphasizedDecelerate)
-                .start()
             with(Motion) { holder.itemView.pulse() }
         } else {
-            holder.radioStripe.animate().cancel()
-            holder.radioStripe.scaleY = 1f
             holder.itemView.scaleX = 1f
             holder.itemView.scaleY = 1f
         }
@@ -278,8 +288,6 @@ class ConfigAdapter(
         holder.itemView.scaleY = 1f
         holder.pingView.animate().cancel()
         holder.pingView.alpha = 1f
-        holder.radioStripe.animate().cancel()
-        holder.radioStripe.scaleY = 1f
         super.onViewRecycled(holder)
     }
 

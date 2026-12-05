@@ -3,6 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="?attr/colorSurface"
     android:orientation="vertical">
     <com.google.android.material.appbar.AppBarLayout
         style="@style/Widget.V2PLUS.AppBar"
@@ -13,7 +14,8 @@
             android:id="@+id/logs_toolbar"
             android:layout_width="match_parent"
             android:layout_height="@dimen/toolbar_height"
-            app:title="Logs" />
+            app:title="Logs"
+            app:subtitle="Diagnostics" />
         <View android:layout_width="match_parent" android:layout_height="@dimen/hairline" android:background="?attr/colorOutlineVariant" />
     </com.google.android.material.appbar.AppBarLayout>
     <HorizontalScrollView
@@ -37,6 +39,10 @@
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_all"
                     style="@style/Widget.Material3.Chip.Filter"
+                    app:chipBackgroundColor="@color/chip_log_bg"
+                    app:chipStrokeColor="?attr/colorOutlineVariant"
+                    app:chipStrokeWidth="@dimen/hairline"
+                    app:checkedIconTint="?attr/colorPrimary"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:minHeight="@dimen/touch_target"
@@ -44,7 +50,12 @@
                     android:text="All" />
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_debug"
+                    android:textColor="#1E88C7"
                     style="@style/Widget.Material3.Chip.Filter"
+                    app:chipBackgroundColor="@color/chip_log_bg"
+                    app:chipStrokeColor="?attr/colorOutlineVariant"
+                    app:chipStrokeWidth="@dimen/hairline"
+                    app:checkedIconTint="?attr/colorPrimary"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:minHeight="@dimen/touch_target"
@@ -52,7 +63,12 @@
                     android:text="Debug+" />
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_info"
+                    android:textColor="#0B8A5F"
                     style="@style/Widget.Material3.Chip.Filter"
+                    app:chipBackgroundColor="@color/chip_log_bg"
+                    app:chipStrokeColor="?attr/colorOutlineVariant"
+                    app:chipStrokeWidth="@dimen/hairline"
+                    app:checkedIconTint="?attr/colorPrimary"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:minHeight="@dimen/touch_target"
@@ -60,7 +76,12 @@
                     android:text="Info+" />
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_warn"
+                    android:textColor="#D97706"
                     style="@style/Widget.Material3.Chip.Filter"
+                    app:chipBackgroundColor="@color/chip_log_bg"
+                    app:chipStrokeColor="?attr/colorOutlineVariant"
+                    app:chipStrokeWidth="@dimen/hairline"
+                    app:checkedIconTint="?attr/colorPrimary"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:minHeight="@dimen/touch_target"
@@ -68,7 +89,12 @@
                     android:text="Warn+" />
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_error"
+                    android:textColor="#D93025"
                     style="@style/Widget.Material3.Chip.Filter"
+                    app:chipBackgroundColor="@color/chip_log_bg"
+                    app:chipStrokeColor="?attr/colorOutlineVariant"
+                    app:chipStrokeWidth="@dimen/hairline"
+                    app:checkedIconTint="?attr/colorPrimary"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:minHeight="@dimen/touch_target"
@@ -82,7 +108,11 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="@dimen/screen_padding_h"
         android:layout_marginEnd="@dimen/screen_padding_h"
+        style="@style/Widget.Material3.TextInputLayout.FilledBox"
         android:hint="Search tag or message"
+        app:boxBackgroundColor="?attr/bottomBarBackground"
+        app:boxStrokeWidth="0dp"
+        app:boxStrokeWidthFocused="0dp"
         app:startIconDrawable="@drawable/ic_search"
         app:boxCornerRadiusTopStart="@dimen/corner_medium" app:boxCornerRadiusTopEnd="@dimen/corner_medium"
         app:boxCornerRadiusBottomStart="@dimen/corner_medium" app:boxCornerRadiusBottomEnd="@dimen/corner_medium">
@@ -93,21 +123,58 @@
             android:inputType="text"
             android:maxLines="1" />
     </com.google.android.material.textfield.TextInputLayout>
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/log_list"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="match_parent"
         android:clipToPadding="false"
         android:paddingStart="@dimen/screen_padding_h"
         android:paddingEnd="@dimen/screen_padding_h"
         android:paddingTop="@dimen/list_padding_top"
         android:paddingBottom="@dimen/list_padding_top" />
+    <LinearLayout
+        android:id="@+id/log_empty"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:padding="@dimen/section_gap"
+        android:visibility="gone">
+        <ImageView
+            android:layout_width="@dimen/space_32"
+            android:layout_height="@dimen/space_32"
+            android:src="@drawable/ic_logs"
+            android:tint="?attr/colorOnSurfaceVariant"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_12"
+            android:text="No log entries"
+            android:textAppearance="@style/TextAppearance.V2PLUS.Body"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_4"
+            android:text="Connect or update the subscription to see activity here."
+            android:gravity="center"
+            android:textAppearance="@style/TextAppearance.V2PLUS.Caption"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+    </LinearLayout>
+    </FrameLayout>
     <View android:layout_width="match_parent" android:layout_height="@dimen/hairline" android:background="?attr/colorOutlineVariant" />
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
+        android:background="?attr/bottomBarBackground"
         android:orientation="horizontal"
         android:paddingStart="@dimen/screen_padding_h"
         android:paddingEnd="@dimen/screen_padding_h"

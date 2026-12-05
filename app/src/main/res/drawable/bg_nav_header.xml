@@ -2,5 +2,5 @@
 <!-- Flat chic drawer header (no heavy gradient block). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="?attr/colorSurfaceContainerLow" />
+    <solid android:color="?attr/drawerBackground" />
 </shape>
