@@ -45,7 +45,6 @@ import com.hamkar.v2plus.MainApplication
 import com.hamkar.v2plus.R
 import com.hamkar.v2plus.bg.VPNService
 import com.hamkar.v2plus.core.AppState
-import com.hamkar.v2plus.core.Breadcrumbs
 import com.hamkar.v2plus.core.CoreBridge
 import com.hamkar.v2plus.core.DefaultNetworkMonitor
 import com.hamkar.v2plus.core.SelectionRestore
@@ -94,18 +93,6 @@ class MainActivity : AppCompatActivity(),
     private var homePanel: View? = null
     private var locationsPanel: View? = null
     private var bottomNav: BottomNavigationView? = null
-
-    /**
-     * True while [showPanel] programmatically syncs the bottom-nav
-     * selection. Setting `selectedItemId` re-enters the item-selected
-     * listener through MenuBuilder dispatch; without this guard a
-     * tap on Locations/VPN re-enters showPanel -> setSelectedItemId
-     * -> listener -> … until the item is finally checked, which on
-     * some Material versions recurses into a StackOverflowError —
-     * a crash on the most common tap in the app. The nested call is
-     * a no-op that returns true so the item still gets checked.
-     */
-    private var panelSwitching = false
     private var sessionStartedAtMs: Long = 0L
     private var sessionRxBaseline: Long = -1L
     private var sessionTxBaseline: Long = -1L
@@ -323,9 +310,6 @@ class MainActivity : AppCompatActivity(),
     // -- FAB / connection state -------------------------------------------------
 
     private fun onFabClicked() {
-        Breadcrumbs.record(
-            "fab:connected=${AppState.isConnected} blocking=${AppState.isKillSwitchBlocking}",
-        )
         AppLog.i(
             "UI",
             "connect FAB tapped: connected=${AppState.isConnected} " +
@@ -513,7 +497,6 @@ class MainActivity : AppCompatActivity(),
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        Breadcrumbs.record("toolbar:${item.itemId}")
         when (item.itemId) {
             R.id.top_update -> {
                 when {
@@ -563,7 +546,6 @@ class MainActivity : AppCompatActivity(),
     // -- drawer ---------------------------------------------------------------------
 
     override fun onNavigationItemSelected(item: MenuItem): Boolean {
-        Breadcrumbs.record("drawer:${item.itemId}")
         when (item.itemId) {
             R.id.nav_settings -> with(Motion) { startActivitySmooth(Intent(this@MainActivity, SettingsActivity::class.java)) }
             R.id.nav_split -> with(Motion) { startActivitySmooth(Intent(this@MainActivity, PerAppTunnelingActivity::class.java)) }
@@ -733,7 +715,7 @@ class MainActivity : AppCompatActivity(),
         }
     }
 
-    /** Placeholder rows mirroring a Telegram-style server row. */
+    /** Placeholder rows mirroring an Express-style server row. */
     private fun buildSkeleton(): View {
         val density = resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
@@ -821,8 +803,6 @@ class MainActivity : AppCompatActivity(),
         homePanel = findViewById(R.id.home_panel)
         locationsPanel = findViewById(R.id.locations_panel)
         bottomNav = findViewById(R.id.bottom_nav)
-        // Home is the initial panel: no app bar over the hero (D20).
-        findViewById<View>(R.id.main_appbar)?.visibility = View.GONE
         if (AppState.isConnected && sessionStartedAtMs == 0L) {
             // Restored session: timer counts from screen entry
             // (exact tunnel start is not persisted).
@@ -835,10 +815,6 @@ class MainActivity : AppCompatActivity(),
             with(Motion) { startActivitySmooth(Intent(this@MainActivity, SettingsActivity::class.java)) }
         }
         bottomNav?.setOnItemSelectedListener { item ->
-            // Nested dispatch from showPanel's selectedItemId sync:
-            // panels are already switched; just let the check proceed.
-            if (panelSwitching) return@setOnItemSelectedListener true
-            Breadcrumbs.record("bottomNav:${item.itemId}")
             when (item.itemId) {
                 R.id.bottom_vpn -> { showPanel(locations = false); true }
                 R.id.bottom_locations -> { showPanel(locations = true); true }
@@ -868,21 +844,8 @@ class MainActivity : AppCompatActivity(),
     private fun showPanel(locations: Boolean) {
         homePanel?.visibility = if (locations) View.GONE else View.VISIBLE
         locationsPanel?.visibility = if (locations) View.VISIBLE else View.GONE
-        // ExpressVPN home has no app bar (spec D20): the hero sits
-        // directly under the status bar. The toolbar — drawer toggle
-        // and subscription/ping actions — returns on Locations, and
-        // the drawer stays reachable from Home by edge swipe.
-        findViewById<View>(R.id.main_appbar)?.visibility =
-            if (locations) View.VISIBLE else View.GONE
-        val target = if (locations) R.id.bottom_locations else R.id.bottom_vpn
-        if (bottomNav?.selectedItemId != target) {
-            panelSwitching = true
-            try {
-                bottomNav?.selectedItemId = target
-            } finally {
-                panelSwitching = false
-            }
-        }
+        bottomNav?.selectedItemId =
+            if (locations) R.id.bottom_locations else R.id.bottom_vpn
     }
 
     /** Status, timer, selected location, session traffic, protocol. */
@@ -947,14 +910,6 @@ class MainActivity : AppCompatActivity(),
      * layouts without the header keep working.
      */
     private fun setupLocationsHeader() {
-        // Header chrome (spec D13): back chevron returns to Home;
-        // the circled help icon opens Logs (the app's help surface).
-        findViewById<View>(R.id.locations_back)?.setOnClickListener {
-            showPanel(locations = false)
-        }
-        findViewById<View>(R.id.locations_help)?.setOnClickListener {
-            with(Motion) { startActivitySmooth(Intent(this@MainActivity, LogActivity::class.java)) }
-        }
         findViewById<MaterialButtonToggleGroup>(R.id.locations_tabs)
             ?.addOnButtonCheckedListener { _, checkedId, isChecked ->
                 if (!isChecked) return@addOnButtonCheckedListener

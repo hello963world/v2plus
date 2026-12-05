@@ -23,13 +23,13 @@ object HomeLogic {
     }
 }
 
-/**
- * ExpressVPN-style ping quality wording. Single source of truth:
- * delegates to [LocationsLogic.qualityFor] so a given ping maps to
- * the same label everywhere in the app (design spec D17 — the old
- * second table here, ≤80/≤180/≤350, disagreed with LocationsLogic's
- * ≤100/≤200/≤350).
- */
+/** ExpressVPN-style ping quality wording. */
 object PingQuality {
-    fun qualityLabel(pingMs: Long): String = LocationsLogic.qualityLabel(pingMs)
+    fun qualityLabel(pingMs: Long): String = when {
+        pingMs < 0 -> "Unavailable"
+        pingMs <= 80 -> "Excellent"
+        pingMs <= 180 -> "Good"
+        pingMs <= 350 -> "Fair"
+        else -> "Poor"
+    }
 }

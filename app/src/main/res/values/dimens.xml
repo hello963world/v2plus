@@ -6,7 +6,7 @@
 
   Grid:      4 / 8 / 12 / 16 / 20 / 24 / 32 / 48 ...
   Radii:     only 12 / 16 / 20 / 28 (pills and ovals excepted)
-  Elevation: Telegram-flat everywhere (0dp + 1dp hairline outline):
+  Elevation: Express-flat everywhere (0dp + 1dp hairline outline):
              cards, toolbar, drawer, bottom bar and FAB cast no
              shadow; separation comes from hairlines, surface tints
              and the drawer scrim.
@@ -46,7 +46,7 @@
     <dimen name="corner_medium">16dp</dimen>
     <dimen name="corner_large">20dp</dimen>
     <dimen name="corner_xlarge">28dp</dimen>
-    <!-- Telegram component radii: buttons/fields 12, cards 16,
+    <!-- Express component radii: buttons/fields 12, cards 16,
          sheets/dialogs 20-28, chips pill. -->
     <dimen name="corner_button">12dp</dimen>
     <dimen name="corner_field">12dp</dimen>
@@ -59,7 +59,7 @@
     <dimen name="drawer_width">288dp</dimen>
     <dimen name="drawer_padding_h">0dp</dimen>
     <dimen name="drawer_item_padding_h">20dp</dimen>
-    <dimen name="drawer_item_padding_v">16dp</dimen> <!-- 24dp icon + 2x16 = 56dp Telegram drawer row -->
+    <dimen name="drawer_item_padding_v">16dp</dimen> <!-- 24dp icon + 2x16 = 56dp Express drawer row -->
     <dimen name="drawer_header_padding_top">28dp</dimen>
     <dimen name="drawer_header_padding_bottom">20dp</dimen>
     <dimen name="drawer_avatar_size">56dp</dimen>
@@ -74,7 +74,7 @@
     <dimen name="button_icon_size">20dp</dimen>
     <dimen name="icon_badge_icon">24dp</dimen>
     <dimen name="button_icon_padding">8dp</dimen>
-    <!-- Telegram-style controls: modest radii, flat actions -->
+    <!-- Express-style controls: modest radii, flat actions -->
     <dimen name="corner_dialog">20dp</dimen>
     <dimen name="button_height">48dp</dimen>
     <dimen name="button_padding_h">20dp</dimen>
@@ -96,7 +96,7 @@
     <dimen name="locations_section_icon">16dp</dimen>
     <dimen name="locations_signal_size">16dp</dimen>
     <dimen name="locations_empty_icon">48dp</dimen>
-    <!-- Telegram chat-list geometry: 16dp row padding + 44dp flag +
+    <!-- Express list geometry: 16dp row padding + 44dp flag +
          12dp gap puts the text column (and divider) at 72dp. -->
     <dimen name="list_divider_inset">72dp</dimen>
     <dimen name="corner_none">0dp</dimen>

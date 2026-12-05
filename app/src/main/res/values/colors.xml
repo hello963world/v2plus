@@ -2,9 +2,9 @@
 <!-- ExpressVPN-inspired palette sampled from the reference UI:
      vivid hero greens #3BAC29/#54B50E/#8CC902, cream background
      #F8F8EE, white cards, near-black green text #12211A, teal-green
-     accent Mint #0F866C, muted sage secondary #6B7A70. Legacy names kept
-     for adapters/code; tg_* names kept for compatibility but now
-     carry Express values. -->
+     accent Mint #0F866C, muted sage secondary #6B7A70. This file is the
+     single Express design-token source; ev_* / ev_theme_* are the only
+     token prefixes. -->
 <resources>
     <color name="brand_primary">#ff0f866c</color>
     <color name="brand_teal">#ff54b50e</color>
@@ -37,32 +37,32 @@
     <color name="black">#ff000000</color>
     <color name="white">#ffffffff</color>
     <color name="ic_launcher_background">#ff54b50e</color>
-    <!-- Design tokens (Express palette; legacy tg_ names). -->
-    <color name="tg_background_light">#fff8f8ee</color>
-    <color name="tg_surface_light">#ffffffff</color>
-    <color name="tg_surface_variant_light">#ffefefe4</color>
-    <color name="tg_text_primary_light">#ff12211a</color>
-    <color name="tg_text_secondary_light">#ff6b7a70</color>
+    <!-- Design tokens (Express palette, per-theme light/dark pairs). -->
+    <color name="ev_theme_background_light">#fff8f8ee</color>
+    <color name="ev_theme_surface_light">#ffffffff</color>
+    <color name="ev_theme_surface_variant_light">#ffefefe4</color>
+    <color name="ev_theme_text_primary_light">#ff12211a</color>
+    <color name="ev_theme_text_secondary_light">#ff6b7a70</color>
     <!-- Hint on cream #F4F3EC: #8A968E was 2.76:1; #67766C is 4.31:1
          (4.79:1 on white). -->
-    <color name="tg_text_hint_light">#ff67766c</color>
-    <color name="tg_divider_light">#ffe7e7da</color>
-    <color name="tg_accent_light">#ff0f866c</color>
-    <color name="tg_accent_secondary_light">#ff54b50e</color>
-    <color name="tg_pressed_light">#1412211a</color>
-    <color name="tg_selected_light">#ffe4f2e4</color>
+    <color name="ev_theme_text_hint_light">#ff67766c</color>
+    <color name="ev_theme_divider_light">#ffe7e7da</color>
+    <color name="ev_theme_accent_light">#ff0f866c</color>
+    <color name="ev_theme_accent_secondary_light">#ff54b50e</color>
+    <color name="ev_theme_pressed_light">#1412211a</color>
+    <color name="ev_theme_selected_light">#ffe4f2e4</color>
     <!-- Dark tokens: exact spec §1.4 dark table values. -->
-    <color name="tg_background_dark">#ff0b1512</color>
-    <color name="tg_surface_dark">#ff16211c</color>
-    <color name="tg_surface_variant_dark">#ff1e2b24</color>
-    <color name="tg_text_primary_dark">#fff2f5ef</color>
-    <color name="tg_text_secondary_dark">#ff9db0a3</color>
-    <color name="tg_text_hint_dark">#ff6e8174</color>
-    <color name="tg_divider_dark">#ff24332b</color>
-    <color name="tg_accent_dark">#ff2fbf9b</color>
-    <color name="tg_accent_secondary_dark">#ff8cc902</color>
-    <color name="tg_pressed_dark">#14f2f5ef</color>
-    <color name="tg_selected_dark">#ff1e3a2a</color>
+    <color name="ev_theme_background_dark">#ff0b1512</color>
+    <color name="ev_theme_surface_dark">#ff16211c</color>
+    <color name="ev_theme_surface_variant_dark">#ff1e2b24</color>
+    <color name="ev_theme_text_primary_dark">#fff2f5ef</color>
+    <color name="ev_theme_text_secondary_dark">#ff9db0a3</color>
+    <color name="ev_theme_text_hint_dark">#ff6e8174</color>
+    <color name="ev_theme_divider_dark">#ff24332b</color>
+    <color name="ev_theme_accent_dark">#ff2fbf9b</color>
+    <color name="ev_theme_accent_secondary_dark">#ff8cc902</color>
+    <color name="ev_theme_pressed_dark">#14f2f5ef</color>
+    <color name="ev_theme_selected_dark">#ff1e3a2a</color>
     <!-- Express hero / protected tokens -->
     <color name="ev_hero_deep">#ff3fae1e</color>
     <color name="ev_hero">#ff79b527</color>

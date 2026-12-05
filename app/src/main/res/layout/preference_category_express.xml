@@ -11,5 +11,4 @@
     android:paddingBottom="@dimen/space_8"
     android:textAppearance="@style/TextAppearance.V2PLUS.SectionHeader"
     android:textColor="?attr/colorOnSurface"
-    android:textStyle="bold"
     android:textAllCaps="false" />

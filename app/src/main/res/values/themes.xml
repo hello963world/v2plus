@@ -225,7 +225,7 @@
         <item name="cornerSize">@dimen/corner_dialog</item>
     </style>
 
-    <!-- Telegram bottom sheet: top corners only, surface background. -->
+    <!-- Express bottom sheet: top corners only, surface background. -->
     <style name="ThemeOverlay.V2PLUS.BottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
         <item name="bottomSheetStyle">@style/Widget.V2PLUS.BottomSheet</item>
     </style>
@@ -295,7 +295,7 @@
         <item name="rippleColor">?attr/colorPrimaryContainer</item>
     </style>
 
-    <!-- Telegram text field: filled surface, green underline on focus,
+    <!-- Express text field: filled surface, green underline on focus,
          rounded top corners, square bottom (underline grammar). -->
     <style name="Widget.V2PLUS.TextField" parent="Widget.Material3.TextInputLayout.FilledBox">
         <item name="boxBackgroundColor">?attr/colorSurfaceContainerLow</item>
@@ -343,7 +343,7 @@
         <item name="android:textAppearance">@style/TextAppearance.V2PLUS.Body</item>
     </style>
 
-    <!-- Telegram progress: thin green indicator on a quiet track -->
+    <!-- Express progress: thin green indicator on a quiet track -->
     <style name="Widget.V2PLUS.CircularProgress" parent="Widget.Material3.CircularProgressIndicator">
         <item name="indicatorColor">?attr/colorPrimary</item>
         <item name="trackColor">?attr/colorSurfaceContainerHighest</item>
@@ -561,7 +561,7 @@
         <item name="itemIconSize">@dimen/drawer_icon_size</item>
         <item name="elevation">@dimen/elevation_drawer</item>
     </style>
-    <!-- Telegram type roles: subtitle, secondary text, section
+    <!-- Express type roles: subtitle, secondary text, section
          header (accent, medium), button label (no all-caps). -->
     <style name="TextAppearance.V2PLUS.Subtitle" parent="TextAppearance.Material3.TitleMedium">
         <item name="android:textSize">@dimen/text_subtitle</item>
