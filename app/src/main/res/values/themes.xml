@@ -60,8 +60,8 @@
         <!-- Express pressed/ripple: ink ~8% on light surfaces. -->
         <item name="colorControlHighlight">#1414201A</item>
         <item name="android:colorControlHighlight">#1414201A</item>
-        <item name="android:textColorPrimary">#14201A</item>
-        <item name="android:textColorSecondary">#5F6F66</item>
+        <item name="android:textColorPrimary">@color/text_color_primary</item>
+        <item name="android:textColorSecondary">@color/text_color_secondary</item>
         <item name="android:textColorHint">#8A968E</item>
         <item name="materialButtonStyle">@style/Widget.V2PLUS.Button</item>
         <item name="materialCardViewStyle">@style/Widget.V2PLUS.Card</item>
@@ -135,8 +135,8 @@
         <!-- Express pressed/ripple: pale green ~8% on dark surfaces. -->
         <item name="colorControlHighlight">#14F2F7F0</item>
         <item name="android:colorControlHighlight">#14F2F7F0</item>
-        <item name="android:textColorPrimary">#F2F7F0</item>
-        <item name="android:textColorSecondary">#A8BBA9</item>
+        <item name="android:textColorPrimary">@color/text_color_primary</item>
+        <item name="android:textColorSecondary">@color/text_color_secondary</item>
         <item name="android:textColorHint">#7E9384</item>
         <item name="materialButtonStyle">@style/Widget.V2PLUS.Button</item>
         <item name="materialCardViewStyle">@style/Widget.V2PLUS.Card</item>
