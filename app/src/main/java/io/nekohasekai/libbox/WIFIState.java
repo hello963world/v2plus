@@ -1,9 +1,14 @@
 package io.nekohasekai.libbox;
 
-import go.Seq;
-import java.util.Arrays;
+// Hand-mirrored binding for the sing-box v1.14.7 Libbox API (gomobile,
+// sagernet fork), written ahead of the rebuilt core AAR so the Kotlin
+// VPN glue can be ported and compile-verified now. When the real AAR
+// lands, delete this whole directory and use its classes.jar instead;
+// the Kotlin call sites are written against the generated API shape
+// (see REBUILD_NOTES.md, "Libbox API port").
 
-/* loaded from: classes.dex */
+import go.Seq;
+
 public final class WIFIState implements Seq.Proxy {
     public final int refnum;
 
@@ -11,57 +16,28 @@ public final class WIFIState implements Seq.Proxy {
         Libbox.touch();
     }
 
-    public WIFIState(int i6) {
-        this.refnum = i6;
-        Seq.trackGoRef(i6, this);
+    public WIFIState(String ssid, String bssid) {
+        int ref = __New(ssid, bssid);
+        this.refnum = ref;
+        Seq.trackGoRef(ref, this);
     }
 
-    private static native int __NewWIFIState(String str, String str2);
+    private static native int __New(String ssid, String bssid);
 
-    public boolean equals(Object obj) {
-        if (obj == null || !(obj instanceof WIFIState)) {
-            return false;
-        }
-        WIFIState wIFIState = (WIFIState) obj;
-        String ssid = getSSID();
-        String ssid2 = wIFIState.getSSID();
-        if (ssid == null) {
-            if (ssid2 != null) {
-                return false;
-            }
-        } else if (!ssid.equals(ssid2)) {
-            return false;
-        }
-        String bssid = getBSSID();
-        String bssid2 = wIFIState.getBSSID();
-        return bssid == null ? bssid2 == null : bssid.equals(bssid2);
-    }
+    public final native String getSsid();
+    public final native void setSsid(String value);
 
-    public final native String getBSSID();
+    public final native String getBssid();
+    public final native void setBssid(String value);
 
-    public final native String getSSID();
-
-    public int hashCode() {
-        return Arrays.hashCode(new Object[]{getSSID(), getBSSID()});
-    }
-
-    @Override // go.Seq.GoObject
+    @Override
     public final int incRefnum() {
         Seq.incGoRef(this.refnum, this);
         return this.refnum;
     }
 
-    public final native void setBSSID(String str);
-
-    public final native void setSSID(String str);
-
-    public String toString() {
-        return "WIFIState{SSID:" + getSSID() + ",BSSID:" + getBSSID() + ",}";
-    }
-
-    public WIFIState(String str, String str2) {
-        int __NewWIFIState = __NewWIFIState(str, str2);
-        this.refnum = __NewWIFIState;
-        Seq.trackGoRef(__NewWIFIState, this);
+    public WIFIState(int refnum) {
+        this.refnum = refnum;
+        Seq.trackGoRef(refnum, this);
     }
 }

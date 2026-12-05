@@ -1,12 +1,20 @@
 package io.nekohasekai.libbox;
 
-/* loaded from: classes.dex */
-public interface CommandServerHandler {
-    SystemProxyStatus getSystemProxyStatus();
+// Hand-mirrored binding for the sing-box v1.14.7 Libbox API; see
+// Libbox.java header.
 
-    void postServiceClose();
+public interface CommandServerHandler {
+    void serviceStop();
 
     void serviceReload();
 
-    void setSystemProxyEnabled(boolean z5);
+    SystemProxyStatus getSystemProxyStatus();
+
+    void setSystemProxyEnabled(boolean enabled);
+
+    void triggerNativeCrash();
+
+    void writeDebugMessage(String message);
+
+    int connectSSHAgent();
 }

@@ -1,9 +1,11 @@
 package io.nekohasekai.libbox;
 
-import go.Seq;
-import java.util.Arrays;
+// Hand-mirrored binding for the sing-box v1.14.7 Libbox API; see
+// Libbox.java header. In the new API the CommandServer owns the
+// service lifecycle (BoxService/newService no longer exist).
 
-/* loaded from: classes.dex */
+import go.Seq;
+
 public final class CommandServer implements Seq.Proxy {
     public final int refnum;
 
@@ -11,47 +13,49 @@ public final class CommandServer implements Seq.Proxy {
         Libbox.touch();
     }
 
-    public CommandServer(int i6) {
-        this.refnum = i6;
-        Seq.trackGoRef(i6, this);
+    public CommandServer(CommandServerHandler handler, PlatformInterface platformInterface) {
+        int ref = __NewCommandServer(handler, platformInterface);
+        this.refnum = ref;
+        Seq.trackGoRef(ref, this);
     }
 
-    private static native int __NewCommandServer(CommandServerHandler commandServerHandler, int i6);
+    private static native int __NewCommandServer(
+            CommandServerHandler handler, PlatformInterface platformInterface);
+
+    public native void start();
 
     public native void close();
 
-    public boolean equals(Object obj) {
-        if (obj == null || !(obj instanceof CommandServer)) {
-            return false;
-        }
-        return true;
-    }
+    public native void startOrReloadService(String configContent, OverrideOptions options);
 
-    public int hashCode() {
-        return Arrays.hashCode(new Object[0]);
-    }
+    public native void closeService();
 
-    @Override // go.Seq.GoObject
+    public native void writeMessage(int level, String message);
+
+    public native void setError(String message);
+
+    public native boolean needWIFIState();
+
+    public native boolean needFindProcess();
+
+    public native void pause();
+
+    public native void wake();
+
+    public native void wakeNow();
+
+    public native void resetNetwork();
+
+    public native void updateWIFIState();
+
+    @Override
     public final int incRefnum() {
         Seq.incGoRef(this.refnum, this);
         return this.refnum;
     }
 
-    public native void resetLog();
-
-    public native void setService(BoxService boxService);
-
-    public native void start();
-
-    public String toString() {
-        return "CommandServer{}";
-    }
-
-    public native void writeMessage(String str);
-
-    public CommandServer(CommandServerHandler commandServerHandler, int i6) {
-        int __NewCommandServer = __NewCommandServer(commandServerHandler, i6);
-        this.refnum = __NewCommandServer;
-        Seq.trackGoRef(__NewCommandServer, this);
+    public CommandServer(int refnum) {
+        this.refnum = refnum;
+        Seq.trackGoRef(refnum, this);
     }
 }

@@ -1,9 +1,14 @@
 package io.nekohasekai.libbox;
 
-import go.Seq;
-import java.util.Arrays;
+// Hand-mirrored binding for the sing-box v1.14.7 Libbox API (gomobile,
+// sagernet fork), written ahead of the rebuilt core AAR so the Kotlin
+// VPN glue can be ported and compile-verified now. When the real AAR
+// lands, delete this whole directory and use its classes.jar instead;
+// the Kotlin call sites are written against the generated API shape
+// (see REBUILD_NOTES.md, "Libbox API port").
 
-/* loaded from: classes.dex */
+import go.Seq;
+
 public final class SystemProxyStatus implements Seq.Proxy {
     public final int refnum;
 
@@ -12,45 +17,27 @@ public final class SystemProxyStatus implements Seq.Proxy {
     }
 
     public SystemProxyStatus() {
-        int __New = __New();
-        this.refnum = __New;
-        Seq.trackGoRef(__New, this);
+        int ref = __New();
+        this.refnum = ref;
+        Seq.trackGoRef(ref, this);
     }
 
     private static native int __New();
 
-    public boolean equals(Object obj) {
-        if (obj == null || !(obj instanceof SystemProxyStatus)) {
-            return false;
-        }
-        SystemProxyStatus systemProxyStatus = (SystemProxyStatus) obj;
-        return getAvailable() == systemProxyStatus.getAvailable() && getEnabled() == systemProxyStatus.getEnabled();
-    }
-
     public final native boolean getAvailable();
+    public final native void setAvailable(boolean value);
 
     public final native boolean getEnabled();
+    public final native void setEnabled(boolean value);
 
-    public int hashCode() {
-        return Arrays.hashCode(new Object[]{Boolean.valueOf(getAvailable()), Boolean.valueOf(getEnabled())});
-    }
-
-    @Override // go.Seq.GoObject
+    @Override
     public final int incRefnum() {
         Seq.incGoRef(this.refnum, this);
         return this.refnum;
     }
 
-    public final native void setAvailable(boolean z5);
-
-    public final native void setEnabled(boolean z5);
-
-    public String toString() {
-        return "SystemProxyStatus{Available:" + getAvailable() + ",Enabled:" + getEnabled() + ",}";
-    }
-
-    public SystemProxyStatus(int i6) {
-        this.refnum = i6;
-        Seq.trackGoRef(i6, this);
+    public SystemProxyStatus(int refnum) {
+        this.refnum = refnum;
+        Seq.trackGoRef(refnum, this);
     }
 }

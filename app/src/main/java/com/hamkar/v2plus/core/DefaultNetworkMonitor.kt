@@ -5,14 +5,17 @@ import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.os.Build
 import io.nekohasekai.libbox.InterfaceUpdateListener
 import java.net.NetworkInterface
 
 /**
- * Tracks the system default network (clean-room equivalent of the original
- * io.nekohasekai.sfa DefaultNetworkMonitor) and reports interface changes to
- * the libbox listener registered by the core.
+ * Tracks the system default network (clean-room equivalent of the
+ * sing-box-for-android DefaultNetworkMonitor) and reports interface
+ * changes to the libbox listener registered by the core.
+ *
+ * Ported to the v1.14.7 listener: updateDefaultInterface now also
+ * carries isExpensive/isConstrained, derived from the network
+ * capabilities when available.
  */
 object DefaultNetworkMonitor {
 
@@ -61,7 +64,7 @@ object DefaultNetworkMonitor {
         }
     }
 
-    /** Mirrors the original: setting a listener immediately fires one update. */
+    /** Setting a listener immediately fires one update. */
     fun setListener(newListener: InterfaceUpdateListener?) {
         listener = newListener
         if (newListener != null) notifyListenerWithRetry()
@@ -80,7 +83,7 @@ object DefaultNetworkMonitor {
                     return@Thread
                 }
             }
-            listener?.updateDefaultInterface("", -1)
+            listener?.updateDefaultInterface("", -1, false, false)
         }.start()
     }
 
@@ -88,16 +91,21 @@ object DefaultNetworkMonitor {
     private fun notifyListener(): Boolean {
         val current = listener ?: return false
         val network = defaultNetwork ?: run {
-            current.updateDefaultInterface("", -1)
+            current.updateDefaultInterface("", -1, false, false)
             return true
         }
-        val name = interfaceName(network)
-        return if (name != null) {
-            current.updateDefaultInterface(name, indexOf(name))
-            true
-        } else {
-            false
-        }
+        val name = interfaceName(network) ?: return false
+        val caps = connectivity?.getNetworkCapabilities(network)
+        val isExpensive = caps != null &&
+            !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        // NET_CAPABILITY_NOT_BANDWIDTH_CONSTRAINED exists from
+        // API 34; below that, report unconstrained rather than a
+        // false positive.
+        val isConstrained = caps != null &&
+            android.os.Build.VERSION.SDK_INT >= 34 &&
+            !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_BANDWIDTH_CONSTRAINED)
+        current.updateDefaultInterface(name, indexOf(name), isExpensive, isConstrained)
+        return true
     }
 
     private fun interfaceName(network: Network): String? {
@@ -106,11 +114,7 @@ object DefaultNetworkMonitor {
     }
 
     private fun indexOf(name: String): Int = try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            NetworkInterface.getByName(name)?.index ?: -1
-        } else {
-            NetworkInterface.getByName(name)?.index ?: -1
-        }
+        NetworkInterface.getByName(name)?.index ?: -1
     } catch (e: Exception) {
         -1
     }

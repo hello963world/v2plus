@@ -1,9 +1,14 @@
 package io.nekohasekai.libbox;
 
-import go.Seq;
-import java.util.Arrays;
+// Hand-mirrored binding for the sing-box v1.14.7 Libbox API (gomobile,
+// sagernet fork), written ahead of the rebuilt core AAR so the Kotlin
+// VPN glue can be ported and compile-verified now. When the real AAR
+// lands, delete this whole directory and use its classes.jar instead;
+// the Kotlin call sites are written against the generated API shape
+// (see REBUILD_NOTES.md, "Libbox API port").
 
-/* loaded from: classes.dex */
+import go.Seq;
+
 public final class Notification implements Seq.Proxy {
     public final int refnum;
 
@@ -12,115 +17,42 @@ public final class Notification implements Seq.Proxy {
     }
 
     public Notification() {
-        int __New = __New();
-        this.refnum = __New;
-        Seq.trackGoRef(__New, this);
+        int ref = __New();
+        this.refnum = ref;
+        Seq.trackGoRef(ref, this);
     }
 
     private static native int __New();
 
-    public boolean equals(Object obj) {
-        if (obj == null || !(obj instanceof Notification)) {
-            return false;
-        }
-        Notification notification = (Notification) obj;
-        String identifier = getIdentifier();
-        String identifier2 = notification.getIdentifier();
-        if (identifier == null) {
-            if (identifier2 != null) {
-                return false;
-            }
-        } else if (!identifier.equals(identifier2)) {
-            return false;
-        }
-        String typeName = getTypeName();
-        String typeName2 = notification.getTypeName();
-        if (typeName == null) {
-            if (typeName2 != null) {
-                return false;
-            }
-        } else if (!typeName.equals(typeName2)) {
-            return false;
-        }
-        if (getTypeID() != notification.getTypeID()) {
-            return false;
-        }
-        String title = getTitle();
-        String title2 = notification.getTitle();
-        if (title == null) {
-            if (title2 != null) {
-                return false;
-            }
-        } else if (!title.equals(title2)) {
-            return false;
-        }
-        String subtitle = getSubtitle();
-        String subtitle2 = notification.getSubtitle();
-        if (subtitle == null) {
-            if (subtitle2 != null) {
-                return false;
-            }
-        } else if (!subtitle.equals(subtitle2)) {
-            return false;
-        }
-        String body = getBody();
-        String body2 = notification.getBody();
-        if (body == null) {
-            if (body2 != null) {
-                return false;
-            }
-        } else if (!body.equals(body2)) {
-            return false;
-        }
-        String openURL = getOpenURL();
-        String openURL2 = notification.getOpenURL();
-        return openURL == null ? openURL2 == null : openURL.equals(openURL2);
-    }
-
-    public final native String getBody();
-
     public final native String getIdentifier();
-
-    public final native String getOpenURL();
-
-    public final native String getSubtitle();
-
-    public final native String getTitle();
-
-    public final native int getTypeID();
+    public final native void setIdentifier(String value);
 
     public final native String getTypeName();
+    public final native void setTypeName(String value);
 
-    public int hashCode() {
-        return Arrays.hashCode(new Object[]{getIdentifier(), getTypeName(), Integer.valueOf(getTypeID()), getTitle(), getSubtitle(), getBody(), getOpenURL()});
-    }
+    public final native int getTypeID();
+    public final native void setTypeID(int value);
 
-    @Override // go.Seq.GoObject
+    public final native String getTitle();
+    public final native void setTitle(String value);
+
+    public final native String getSubtitle();
+    public final native void setSubtitle(String value);
+
+    public final native String getBody();
+    public final native void setBody(String value);
+
+    public final native String getOpenURL();
+    public final native void setOpenURL(String value);
+
+    @Override
     public final int incRefnum() {
         Seq.incGoRef(this.refnum, this);
         return this.refnum;
     }
 
-    public final native void setBody(String str);
-
-    public final native void setIdentifier(String str);
-
-    public final native void setOpenURL(String str);
-
-    public final native void setSubtitle(String str);
-
-    public final native void setTitle(String str);
-
-    public final native void setTypeID(int i6);
-
-    public final native void setTypeName(String str);
-
-    public String toString() {
-        return "Notification{Identifier:" + getIdentifier() + ",TypeName:" + getTypeName() + ",TypeID:" + getTypeID() + ",Title:" + getTitle() + ",Subtitle:" + getSubtitle() + ",Body:" + getBody() + ",OpenURL:" + getOpenURL() + ",}";
-    }
-
-    public Notification(int i6) {
-        this.refnum = i6;
-        Seq.trackGoRef(i6, this);
+    public Notification(int refnum) {
+        this.refnum = refnum;
+        Seq.trackGoRef(refnum, this);
     }
 }

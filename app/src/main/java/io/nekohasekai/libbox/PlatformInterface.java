@@ -1,40 +1,65 @@
 package io.nekohasekai.libbox;
 
-/* loaded from: classes.dex */
+// Hand-mirrored binding for the sing-box v1.14.7 Libbox API; see
+// Libbox.java header. This is the complete new method set: the
+// 1.10-era useProcFS/uidByPackageName/packageNameByUid/writeLog and
+// the platform getter/monitor booleans are gone; shell/bridge/
+// neighbor/tailscale methods are new and stubbed in VPNService.
+
 public interface PlatformInterface {
-    void autoDetectInterfaceControl(int i6);
-
-    void clearDNSCache();
-
-    void closeDefaultInterfaceMonitor(InterfaceUpdateListener interfaceUpdateListener);
-
-    int findConnectionOwner(int i6, String str, int i7, String str2, int i8);
-
-    NetworkInterfaceIterator getInterfaces();
-
-    boolean includeAllNetworks();
-
-    int openTun(TunOptions tunOptions);
-
-    String packageNameByUid(int i6);
-
-    WIFIState readWIFIState();
-
-    void sendNotification(Notification notification);
-
-    void startDefaultInterfaceMonitor(InterfaceUpdateListener interfaceUpdateListener);
-
-    int uidByPackageName(String str);
-
-    boolean underNetworkExtension();
+    LocalDNSTransport localDNSTransport();
 
     boolean usePlatformAutoDetectInterfaceControl();
 
-    boolean usePlatformDefaultInterfaceMonitor();
+    void autoDetectInterfaceControl(int fd);
 
-    boolean usePlatformInterfaceGetter();
+    int openTun(TunOptions options);
 
-    boolean useProcFS();
+    ConnectionOwner findConnectionOwner(
+            int ipProtocol, String sourceAddress, int sourcePort,
+            String destinationAddress, int destinationPort);
 
-    void writeLog(String str);
+    void startDefaultInterfaceMonitor(InterfaceUpdateListener listener);
+
+    void closeDefaultInterfaceMonitor(InterfaceUpdateListener listener);
+
+    NetworkInterfaceIterator getInterfaces();
+
+    boolean underNetworkExtension();
+
+    boolean includeAllNetworks();
+
+    WIFIState readWIFIState();
+
+    void clearDNSCache();
+
+    void sendNotification(Notification notification);
+
+    void cancelNotification(String identifier, int typeID);
+
+    void startNeighborMonitor(NeighborUpdateListener listener);
+
+    void closeNeighborMonitor(NeighborUpdateListener listener);
+
+    void registerMyInterface(String name);
+
+    boolean usePlatformShell();
+
+    void checkPlatformShell();
+
+    ShellSession openShellSession(
+            PlatformUser user, String command, StringIterator environ,
+            String term, int rows, int cols);
+
+    PlatformUser lookupUser(String username);
+
+    String lookupSFTPServer();
+
+    String readSystemSSHHostKey();
+
+    String tailscaleHostname();
+
+    boolean usePlatformBridge();
+
+    BridgeSession createBridge(BridgeOptions options);
 }

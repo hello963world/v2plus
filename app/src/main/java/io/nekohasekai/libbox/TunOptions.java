@@ -1,42 +1,47 @@
 package io.nekohasekai.libbox;
 
-/* loaded from: classes.dex */
+// Hand-mirrored binding for the sing-box v1.14.7 Libbox API; see
+// Libbox.java header. Changes vs 1.10: getDnsServerAddress() returns
+// an iterator (was a single String), getDnsMode() is new.
+
 public interface TunOptions {
+    RoutePrefixIterator getInet4Address();
+
+    RoutePrefixIterator getInet6Address();
+
+    StringBox getDnsMode();
+
+    StringIterator getDnsServerAddress();
+
+    int getMtu();
+
     boolean getAutoRoute();
 
-    String getDNSServerAddress();
+    boolean getStrictRoute();
+
+    RoutePrefixIterator getInet4RouteAddress();
+
+    RoutePrefixIterator getInet6RouteAddress();
+
+    RoutePrefixIterator getInet4RouteExcludeAddress();
+
+    RoutePrefixIterator getInet6RouteExcludeAddress();
+
+    RoutePrefixIterator getInet4RouteRange();
+
+    RoutePrefixIterator getInet6RouteRange();
+
+    StringIterator getIncludePackage();
 
     StringIterator getExcludePackage();
 
-    StringIterator getHTTPProxyBypassDomain();
-
-    StringIterator getHTTPProxyMatchDomain();
+    boolean isHTTPProxyEnabled();
 
     String getHTTPProxyServer();
 
     int getHTTPProxyServerPort();
 
-    StringIterator getIncludePackage();
+    StringIterator getHTTPProxyBypassDomain();
 
-    RoutePrefixIterator getInet4Address();
-
-    RoutePrefixIterator getInet4RouteAddress();
-
-    RoutePrefixIterator getInet4RouteExcludeAddress();
-
-    RoutePrefixIterator getInet4RouteRange();
-
-    RoutePrefixIterator getInet6Address();
-
-    RoutePrefixIterator getInet6RouteAddress();
-
-    RoutePrefixIterator getInet6RouteExcludeAddress();
-
-    RoutePrefixIterator getInet6RouteRange();
-
-    int getMTU();
-
-    boolean getStrictRoute();
-
-    boolean isHTTPProxyEnabled();
+    StringIterator getHTTPProxyMatchDomain();
 }

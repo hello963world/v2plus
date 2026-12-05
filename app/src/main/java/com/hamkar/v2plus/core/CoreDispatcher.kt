@@ -16,11 +16,12 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.hamkar.v2plus.R
 import com.hamkar.v2plus.bg.VPNService
-import io.nekohasekai.libbox.BoxService
 import io.nekohasekai.libbox.CommandServer
 import io.nekohasekai.libbox.CommandServerHandler
 import io.nekohasekai.libbox.Libbox
+import io.nekohasekai.libbox.OverrideOptions
 import io.nekohasekai.libbox.PlatformInterface
+import io.nekohasekai.libbox.SetupOptions
 import io.nekohasekai.libbox.SystemProxyStatus
 import io.nekohasekai.libv2ray.Libv2ray
 import kotlinx.coroutines.CoroutineScope
@@ -28,17 +29,26 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Owns the sing-box service lifecycle for one VPNService instance — the
- * clean-room equivalent of the original v4/m dispatcher:
+ * Owns the sing-box service lifecycle for one VPNService instance.
  *
- *  - one-time Libbox.setup + CommandServer bootstrap
- *  - the three-mode config dispatch (singbox / xray / wireguard) where
- *    sing-box always owns the TUN and the other cores are local SOCKS
- *    upstreams reachable on ProxyAddr
- *  - close / reload handling and the foreground notification (id 44)
+ * Ported to the sing-box v1.14.7 Libbox API (see REBUILD_NOTES.md,
+ * "Libbox API port"): BoxService/newService no longer exist — the
+ * [CommandServer] owns the service, started/reloaded with
+ * [CommandServer.startOrReloadService] and stopped with
+ * [CommandServer.closeService]. Bootstrap is a one-time
+ * [Libbox.setup] with [SetupOptions] (stderr redirect and the memory
+ * limit are internal now; the local DNS transport is returned from
+ * [PlatformInterface.localDNSTransport] instead of being registered
+ * globally).
+ *
+ * The three-mode config dispatch is unchanged: sing-box always owns
+ * the TUN, xray/Warp are local SOCKS upstreams on ProxyAddr.
+ * Per-app tunneling is passed as [OverrideOptions.excludePackage]
+ * (own package + user-blocked apps) and applied in
+ * [VPNService.openTun] from TunOptions, as in sing-box-for-android.
  */
 class CoreDispatcher(
     private val service: VPNService,
@@ -63,7 +73,6 @@ class CoreDispatcher(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private var commandServer: CommandServer? = null
-    private var boxService: BoxService? = null
     private var receiverRegistered = false
 
     private val serviceReceiver = object : BroadcastReceiver() {
@@ -74,7 +83,11 @@ class CoreDispatcher(
                 PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                         val pm = service.getSystemService(Context.POWER_SERVICE) as PowerManager
-                        if (pm.isDeviceIdleMode) boxService?.pause() else boxService?.wake()
+                        if (pm.isDeviceIdleMode) {
+                            commandServer?.pause()
+                        } else {
+                            commandServer?.wake()
+                        }
                     }
                 }
             }
@@ -84,6 +97,15 @@ class CoreDispatcher(
     /** Entry point from VPNService.onStartCommand once the extras are stored. */
     fun start() {
         if (status != Status.Stopped) return
+        if (!AppState.coreAvailable) {
+            // Guarded startup: the UI already refuses to connect in
+            // this state; never let a stray start intent crash here.
+            Log.w(TAG, "start refused: Go core unavailable")
+            writeLog("core unavailable")
+            CoreBridge.broadcastConnectionState(service, VPNService.STATE_DISCONNECTED)
+            service.stopSelf()
+            return
+        }
         status = Status.Starting
         registerReceiverOnce()
         scope.launch {
@@ -96,7 +118,7 @@ class CoreDispatcher(
         }
     }
 
-    /** v4/m.c(): tear the connection down and return to Stopped. */
+    /** Tear the connection down and return to Stopped. */
     fun close() {
         AppState.isConnected = false
         stopUpstreamPoints()
@@ -109,11 +131,27 @@ class CoreDispatcher(
         unregisterReceiver()
         stopForegroundNotification()
         scope.launch {
-            try {
-                closeBoxService()
-            } catch (e: Exception) {
-                Log.w(TAG, "close failed", e)
-            }
+            closeServiceGuarded()
+            service.closeTunFd()
+            status = Status.Stopped
+            service.stopSelf()
+        }
+    }
+
+    // -- CommandServerHandler -------------------------------------------------
+
+    /** Called by the core when the service is stopped externally. */
+    override fun serviceStop() {
+        if (status == Status.Stopped || status == Status.Stopping) return
+        AppState.isConnected = false
+        stopUpstreamPoints()
+        CoreBridge.broadcastConnectionState(service, VPNService.STATE_DISCONNECTED)
+        status = Status.Stopping
+        unregisterReceiver()
+        stopForegroundNotification()
+        scope.launch {
+            closeServiceGuarded()
+            service.closeTunFd()
             status = Status.Stopped
             service.stopSelf()
         }
@@ -124,10 +162,8 @@ class CoreDispatcher(
         status = Status.Starting
         scope.launch {
             try {
-                stopForegroundNotification()
-                service.closeTunFd()
-                commandServer?.setService(null)
-                closeBoxService()
+                // startOrReloadService replaces the running service;
+                // the core re-opens the TUN via PlatformInterface.
                 startService(reload = true)
             } catch (e: Exception) {
                 onStartError(e)
@@ -135,19 +171,32 @@ class CoreDispatcher(
         }
     }
 
-    override fun postServiceClose() {
-        // The original left this empty as well.
-    }
-
     override fun getSystemProxyStatus(): SystemProxyStatus =
         SystemProxyStatus().apply {
-            available = false
-            enabled = false
+            available = service.systemProxyAvailable
+            enabled = service.systemProxyEnabled
         }
 
     override fun setSystemProxyEnabled(enabled: Boolean) {
+        service.systemProxyEnabled = enabled
         serviceReload()
     }
+
+    override fun triggerNativeCrash() {
+        // Debug hook, mirroring sing-box-for-android.
+        Thread {
+            Thread.sleep(200)
+            throw RuntimeException("debug native crash")
+        }.start()
+    }
+
+    override fun writeDebugMessage(message: String?) {
+        if (message == null) return
+        Log.d(TAG, message)
+        writeLog(message)
+    }
+
+    override fun connectSSHAgent(): Int = -1
 
     fun writeLog(message: String) {
         serviceStub.broadcastLog(message)
@@ -156,28 +205,61 @@ class CoreDispatcher(
     fun onDestroy() {
         serviceStub.kill()
         try {
-            boxService?.close()
+            commandServer?.close()
         } catch (e: Exception) {
             // Already closed.
         }
-        boxService = null
+        commandServer = null
     }
 
     // -- internals ----------------------------------------------------------
 
-    private suspend fun bootstrapIfNeeded() {
+    private fun bootstrapIfNeeded() {
         if (commandServer != null) return
-        val externalDir = service.getExternalFilesDir(null) ?: service.filesDir
-        Libbox.setup(
-            service.filesDir.path,
-            externalDir.path,
-            service.cacheDir.path,
-            false,
-        )
-        Libbox.redirectStderr(File(externalDir, "stderr.log").path)
-        val server = Libbox.newCommandServer(this, COMMAND_SERVER_MAX_LINES)
+        setupLibboxOnce()
+        val server = CommandServer(this, platformInterface)
         server.start()
         commandServer = server
+    }
+
+    private fun setupLibboxOnce() {
+        if (!setupDone.compareAndSet(false, true)) return
+        try {
+            val externalDir = service.getExternalFilesDir(null) ?: service.filesDir
+            var versionName = ""
+            var versionCode = 0L
+            try {
+                val info = service.packageManager.getPackageInfo(service.packageName, 0)
+                versionName = info.versionName ?: ""
+                versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    info.longVersionCode
+                } else {
+                    @Suppress("DEPRECATION")
+                    info.versionCode.toLong()
+                }
+            } catch (e: Exception) {
+                versionName = ""
+                versionCode = 0
+            }
+            Libbox.setup(
+                SetupOptions().apply {
+                    basePath = service.filesDir.path
+                    workingPath = externalDir.path
+                    tempPath = service.cacheDir.path
+                    fixAndroidStack = true
+                    logMaxLines = COMMAND_SERVER_MAX_LINES
+                    crashReportSource = "v2plus"
+                    appVersion = versionCode.toString()
+                    appMarketingVersion = versionName
+                    // Old API: setMemoryLimit(false).
+                    oomKillerEnabled = false
+                    oomKillerDisabled = true
+                }
+            )
+        } catch (e: Exception) {
+            setupDone.set(false)
+            throw e
+        }
     }
 
     private suspend fun startService(reload: Boolean) {
@@ -207,44 +289,62 @@ class CoreDispatcher(
         }
 
         DefaultNetworkMonitor.start(service)
-        Libbox.registerLocalDNSTransport(PlatformDnsTransport)
-        Libbox.setMemoryLimit(false)
 
-        val newService = Libbox.newService(configJson, platformInterface)
+        val server = commandServer
+            ?: throw IllegalStateException("command server not started")
         if (reload) delay(RELOAD_DELAY_MS)
-        newService.start()
+        server.startOrReloadService(
+            configJson,
+            OverrideOptions().apply {
+                autoRedirect = false
+                excludePackage = StringArrayIterator(excludedPackages())
+            },
+        )
 
-        if (newService.needWIFIState() &&
+        if (server.needWIFIState() &&
             ContextCompat.checkSelfPermission(service, Manifest.permission.ACCESS_FINE_LOCATION)
             != PackageManager.PERMISSION_GRANTED
         ) {
-            newService.close()
+            closeServiceGuarded()
             onStartError(IllegalStateException("missing location permission for Wi-Fi state"))
             return
         }
 
-        boxService = newService
         CoreBridge.broadcastConnectionState(service, VPNService.STATE_CONNECTED)
-        commandServer?.setService(newService)
         status = Status.Started
         AppState.isConnected = true
         startForegroundNotification()
     }
 
+    /** Own package plus per-app tunneling exclusions (mode 0 = bypass). */
+    private fun excludedPackages(): List<String> {
+        val excluded = ArrayList<String>()
+        excluded.add(service.packageName)
+        for (app in AppState.blockedApps) {
+            if (app.mode == 0 && app.packageName !in excluded) {
+                excluded.add(app.packageName)
+            }
+        }
+        return excluded
+    }
+
     private fun onStartError(e: Exception) {
         Log.w(TAG, "service start failed", e)
+        CrashLog.record("CoreDispatcher start failed", e)
         writeLog(e.message ?: "start failed")
         close()
     }
 
-    private fun closeBoxService() {
-        val current = boxService ?: return
-        boxService = null
-        current.close()
+    private fun closeServiceGuarded() {
         try {
-            go.Seq.destroyRef(current.refnum)
+            commandServer?.closeService()
         } catch (e: Exception) {
-            // Ref already released.
+            Log.w(TAG, "closeService failed", e)
+            try {
+                commandServer?.setError("android: close service: ${e.message}")
+            } catch (ignored: Exception) {
+                // Command server already gone.
+            }
         }
     }
 
@@ -260,7 +360,11 @@ class CoreDispatcher(
             // Not running.
         }
         if (AppState.warpConfig.isEnabled) {
-            Libv2ray.warpExplicitExit()
+            try {
+                Libv2ray.warpExplicitExit()
+            } catch (e: Exception) {
+                // Core unavailable.
+            }
         }
     }
 
@@ -333,10 +437,13 @@ class CoreDispatcher(
 
     companion object {
         private const val TAG = "CoreDispatcher"
-        private const val COMMAND_SERVER_MAX_LINES = 300
+        private const val COMMAND_SERVER_MAX_LINES = 300L
         private const val RELOAD_DELAY_MS = 1000L
         private const val NOTIFICATION_ID = 44
         private const val NOTIFICATION_CHANNEL_ID = "v2plus-service"
         private const val NOTIFICATION_CHANNEL_NAME = "v2plus service"
+
+        /** Libbox.setup is process-wide and must run exactly once. */
+        private val setupDone = AtomicBoolean(false)
     }
 }

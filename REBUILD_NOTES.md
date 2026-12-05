@@ -271,3 +271,89 @@ found these defects in the v1.0.0 build, all fixed in v1.1.0
   operation, subscription flows and QR camera on hardware. Those
   still need the owner's Redmi Note 14; if anything crashes there,
   `filesDir/crash.log` now contains the stack trace.
+
+## Libbox API port (sing-box v1.14.7, ahead of the rebuilt Go core)
+
+The owner reversed the "keep the recovered core" decision: the Go
+core is being rebuilt with the latest Go (sing-box v1.14.7 +
+xray-core v26.11.9, endpoint extracted from the old binary). The
+Kotlin VPN glue has been ported to the new Libbox API in parallel,
+before the new core AAR exists:
+
+* **Bindings:** `io.nekohasekai.libbox` Java sources are now
+  hand-mirrored from the upstream Go API (`experimental/libbox` at
+  v1.14.7) + the sing-box-for-android reference implementation, for
+  the subset the app uses. Unused 1.10-era bindings (CommandClient,
+  profiles, outbound groups, HTTP client, BoxService, ...) were
+  deleted. When the rebuilt core AAR lands, delete that directory
+  (and `go/` if the AAR supplies it) and depend on the AAR instead —
+  call sites already use the generated API shape. Verify the
+  `TODO-VERIFY` constants in `Libbox.java` (DNSMode strings,
+  InterfaceType ints) against the generated classes then.
+  **Until the new `.so` is in, this tree compiles but cannot run
+  the VPN core** (the shipped `libv2ray.so` is still sing-box
+  v1.10.2 with an incompatible JNI surface); the guarded startup
+  path keeps the UI opening. Do not ship a release from this tree
+  before integration.
+* **CoreDispatcher:** one-time `Libbox.setup(SetupOptions)` (base =
+  filesDir, working = external files, temp = cacheDir,
+  `fixAndroidStack=true`, logMaxLines 300, crashReportSource
+  "v2plus", OOM killer disabled — the old `setMemoryLimit(false)`);
+  `CommandServer(handler, platformInterface)` created once and
+  started; connect/reload = `startOrReloadService(config,
+  OverrideOptions)`, disconnect = `closeService()`, idle mode =
+  `commandServer.pause()/wake()`, Wi-Fi check =
+  `commandServer.needWIFIState()`. Handler implements the new
+  surface (`serviceStop`, `serviceReload`, system-proxy status,
+  `triggerNativeCrash`, `writeDebugMessage`, `connectSSHAgent` = -1).
+  Three-mode dispatch (singbox / xray / wireguard) and the
+  foreground notification are unchanged. Per-app tunneling is now
+  passed as `OverrideOptions.excludePackage` (own package + mode-0
+  blocked apps) instead of being read from AppState in `openTun`.
+* **VPNService / PlatformInterface:** full new method set.
+  `localDNSTransport()` returns the existing PlatformDnsTransport
+  (global registration is gone). `openTun` follows
+  sing-box-for-android: DNS servers registered only when
+  `dnsMode != disabled` (iterator API), routes via IpPrefix +
+  excludeRoute on API 33+, core-folded route ranges below that,
+  include/exclude packages from TunOptions, system HTTP proxy on
+  API 29+ when the config enables it (default off; toggled via
+  CommandServerHandler). Previous TUN fd is closed after a reload
+  establishes the new one. `findConnectionOwner` returns a
+  `ConnectionOwner` (uid via ConnectivityManager on API 29+,
+  procfs inside the core below that; package names filled in).
+  `getInterfaces` now reports type/DNS/gateway/metered from
+  ConnectivityManager. Shell/bridge/neighbor methods are stubs
+  (no root helper): `usePlatformShell/usePlatformBridge` = false,
+  the rest throw; notifications from the core are logged and
+  discarded, as in the original.
+* **DefaultNetworkMonitor:** new listener signature
+  (`updateDefaultInterface(name, index, isExpensive,
+  isConstrained)`), expensive/constrained derived from network
+  capabilities (constrained only on API 34+).
+
+### Verification
+
+* Compile-only check with the manual pipeline (Gradle still blocked
+  in the sandbox): javac 17 (41 binding sources) + kotlinc 2.5.0
+  (30 app sources) against android-37 + the modernized dependency
+  graph — **zero errors** (only pre-existing deprecation warnings).
+* Robolectric launch test (SDK 36): **2/2 pass** — same guarded
+  startup path as v1.1.0, MainActivity reaches resumed.
+* No release APK was rebuilt or signed for this port.
+
+### Still needs the real AAR / a real device
+
+1. Swap hand-mirrored bindings for the AAR; verify TODO-VERIFY
+   constants and any generated-name differences (acronym casing in
+   getters, e.g. `getDnsServerAddress` vs `getDNSServerAddress`).
+2. TUN establish + traffic on the owner's Redmi Note 14, all three
+   modes (singbox / xray upstream / Warp).
+3. DNS: local transport exchange/lookup, dnsMode handling, IR-direct
+   rule-sets with the modernized config templates.
+4. Per-app tunneling via OverrideOptions (excluded apps bypass,
+   own package excluded), reload path (fd replacement), idle
+   pause/wake, Wi-Fi-state permission flow.
+5. Subscription flows against the real endpoint, QR camera,
+   QS tile, connection-owner lookups (process rules if the server
+   config uses them).
