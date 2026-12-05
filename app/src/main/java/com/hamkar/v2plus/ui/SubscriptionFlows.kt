@@ -194,7 +194,10 @@ object SubscriptionFlows {
             host.lockOrientation()
             host.rebuildAdapter()
         }
+        updateInFlight.set(true)
+        runOnUi { host.onUpdateRunningChanged(true, null) }
         Thread {
+            var updateSuccess: Boolean? = null
             try {
                 updateSuccess = fetchSubscription()
             } catch (e: Exception) {
@@ -202,9 +205,8 @@ object SubscriptionFlows {
                 // fetchSubscription handles its own known failures; this
                 // keeps an unexpected throw (e.g. from the Go bridge)
                 // from leaving isUpdating stuck true until app restart.
+                updateSuccess = false
                 runOnUi { host.showUpdateFailedDialog() }
-        updateInFlight.set(true)
-        runOnUi { host.onUpdateRunningChanged(true, null) }
             } finally {
                 AppState.isUpdating = false
                 updateInFlight.set(false)
@@ -220,11 +222,9 @@ object SubscriptionFlows {
 
     private fun fetchSubscription(): Boolean {
         val host = host ?: return false
-            var updateSuccess: Boolean? = null
         runOnUi { host.showProgressOverlay(true, autoConnectStyle = false) }
         val gsi = CoreBridge.fetchSubscription(AppState.subToken)
         if (gsi == null || gsi.servers.isNullOrBlank() || gsi.servers == "err") {
-                updateSuccess = false
             runOnUi {
                 host.showProgressOverlay(false, autoConnectStyle = false)
                 host.showUpdateFailedDialog()
@@ -302,11 +302,13 @@ object SubscriptionFlows {
                 host.showProgressOverlay(false, autoConnectStyle = false)
                 host.rebuildAdapter()
             }
+            return true
         } catch (e: Exception) {
             runOnUi {
                 host.showProgressOverlay(false, autoConnectStyle = false)
                 host.showUpdateFailedDialog()
             }
+            return false
         }
     }
 
@@ -321,13 +323,11 @@ object SubscriptionFlows {
                 // bla() reports server errors as {"bad","bad"} and missing
                 // fields as empty strings; neither may overwrite (and
                 // persist over) the last good values or render as
-            return true
                 // "Traffic: bad" in the drawer.
                 val update = info?.let {
                     SubscriptionParsing.trafficUpdate(it.a, it.b)
                 }
                 if (update != null) {
-            return false
                     update.first?.let { AppState.endDate = it }
                     update.second?.let { AppState.traffic = it }
                     SettingsStore.traffic = AppState.traffic

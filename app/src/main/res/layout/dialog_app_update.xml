@@ -153,7 +153,7 @@
             app:cardCornerRadius="@dimen/corner_medium"
             app:cardElevation="0dp"
             app:strokeColor="?attr/colorOutlineVariant"
-            app:strokeWidth="1dp">
+            app:strokeWidth="@dimen/hairline">
 
             <TextView
                 android:id="@+id/update_notes"
@@ -205,14 +205,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_24"
-            android:minHeight="48dp" />
+            android:minHeight="@dimen/touch_target" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/update_secondary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_8"
-            android:minHeight="48dp"
+            android:minHeight="@dimen/touch_target"
             style="@style/Widget.Material3.Button.OutlinedButton" />
 
         <com.google.android.material.button.MaterialButton
@@ -221,7 +221,7 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="@dimen/space_4"
-            android:minHeight="48dp"
+            android:minHeight="@dimen/touch_target"
             style="@style/Widget.Material3.Button.TextButton" />
     </LinearLayout>
 </ScrollView>
