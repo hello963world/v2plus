@@ -15,6 +15,7 @@ import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.view.Menu
 import android.view.MenuItem
 import android.view.Surface
 import android.view.View
@@ -106,12 +107,26 @@ class MainActivity : AppCompatActivity(),
             R.string.navigation_drawer_open, R.string.navigation_drawer_close,
         )
         drawerLayout.addDrawerListener(toggle)
-        toggle.syncState()
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        // Must run after setDisplayHomeAsUpEnabled(true): syncState()
+        // installs the DrawerArrowDrawable (hamburger) as the toolbar
+        // navigation icon. The reverse order lets AppCompat replace it
+        // with the home-as-up arrow.
+        toggle.syncState()
 
         navigationView = findViewById(R.id.nav_view)
         navigationView.setNavigationItemSelectedListener(this)
         setupThemeSwitch(dark)
+        // The only version label in the app: drawer header, set
+        // dynamically from packageInfo so it can never go stale
+        // (it was previously hardcoded in the layout, and a
+        // duplicate footer label was removed).
+        navigationView.getHeaderView(0)
+            ?.findViewById<TextView>(R.id.app_version)?.text = try {
+            "Version: ${packageManager.getPackageInfo(packageName, 0).versionName}"
+        } catch (e: Exception) {
+            ""
+        }
 
         progressOverlay = findViewById(R.id.llProgressBar)
         overlayText = progressOverlay.findViewById(R.id.pbText)
@@ -131,12 +146,6 @@ class MainActivity : AppCompatActivity(),
         fab.setOnClickListener { onFabClicked() }
         AppState.layoutTest?.setOnClickListener {
             if (AppState.isConnected) SubscriptionFlows.connectionTest()
-        }
-
-        findViewById<TextView>(R.id.version)?.text = try {
-            "Version: ${packageManager.getPackageInfo(packageName, 0).versionName}"
-        } catch (e: Exception) {
-            ""
         }
 
         refreshDrawerInfo()
@@ -264,6 +273,20 @@ class MainActivity : AppCompatActivity(),
     }
 
     // -- toolbar ------------------------------------------------------------------
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        // The options menu must be inflated here, not via app:menu in
+        // the layout: setSupportActionBar() hands the toolbar to
+        // AppCompat's menu panel, which replaces any layout-inflated
+        // menu with the activity options menu. Without this override
+        // that menu is empty, so Ping, Update and the overflow button
+        // all disappear.
+        menuInflater.inflate(
+            if (AppState.isDarkMode) R.menu.toolbar_items_dark else R.menu.toolbar_items_white,
+            menu,
+        )
+        return true
+    }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
