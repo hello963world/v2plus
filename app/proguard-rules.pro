@@ -101,6 +101,49 @@
 # QR import (camera + gallery), clipboard/deep-link import,
 # notification Disconnect/Stop, QS tile, in-app updater install,
 # Logs copy report, stored servers/settings survive the update.
+
+# --- AGP/aapt2-generated keeps (manual pipeline has no AGP!) ---
+# v1.2.5 launch crash: R8 renamed/tree-shook layout custom-view classes
+# (DrawerLayout->gu, RecyclerView->ur0, ConstraintLayout/AppBarLayout/
+# MaterialToolbar/MaterialCardView/FloatingActionButton removed entirely)
+# because nothing in code referenced them by name; LayoutInflater looks
+# them up by FQCN from binary XML -> InflateException on first screen.
+# AGP normally generates these keeps from layouts/manifest; spelled out
+# here so script/r8-dex.py is safe with this file alone.
+-keep public class * extends android.view.View {
+    public <init>(android.content.Context);
+    public <init>(android.content.Context, android.util.AttributeSet);
+    public <init>(android.content.Context, android.util.AttributeSet, int);
+}
+-keep class * extends androidx.coordinatorlayout.widget.CoordinatorLayout$Behavior {
+    public <init>();
+    public <init>(android.content.Context, android.util.AttributeSet);
+}
+-keep class * extends androidx.recyclerview.widget.RecyclerView$LayoutManager {
+    public <init>();
+    public <init>(android.content.Context, android.util.AttributeSet, int, int);
+}
+-keep class * extends androidx.preference.Preference {
+    public <init>(android.content.Context);
+    public <init>(android.content.Context, android.util.AttributeSet);
+    public <init>(android.content.Context, android.util.AttributeSet, int);
+    public <init>(android.content.Context, android.util.AttributeSet, int, int);
+}
+-keep class * extends androidx.fragment.app.Fragment {
+    public <init>();
+}
+# View inflaters are named by theme attribute strings, instantiated
+# reflectively by AppCompatDelegate.
+-keep class androidx.appcompat.app.AppCompatViewInflater { *; }
+-keep class com.google.android.material.theme.MaterialComponentsViewInflater { *; }
+# Startup initializers + CameraX config provider are named in manifest
+# meta-data strings, loaded via Class.forName.
+-keep class * implements androidx.startup.Initializer { *; }
+-keep class androidx.camera.camera2.Camera2Config$DefaultProvider { *; }
+# ServiceLoader entries in META-INF/services (coroutines Main dispatcher
+# + exception handler); renamed in v1.2.5 -> ServiceConfigurationError.
+-keep class kotlinx.coroutines.android.AndroidDispatcherFactory { *; }
+-keep class kotlinx.coroutines.android.AndroidExceptionPreHandler { *; }
 # Manifest android:appComponentFactory is instantiated by the framework
 # by exact class name before Application.onCreate; it was tree-shaken
 # entirely in v1.2.5 (absent from dex+mapping) -> launch crash.

@@ -339,7 +339,30 @@ object AppUpdater {
                             "Updater",
                             "check failed: $checkError (${error.message})",
                         )
-                        transition(AppUpdateEvent.CheckFailed(checkError))
+                        val rediscovered = pendingRediscovered
+                        pendingRediscovered = null
+                        if (rediscovered != null &&
+                            AppUpdateLogic.rediscoveryAction(
+                                rediscovered.versionName,
+                                latestVersion = null,
+                                checkFailed = true,
+                            ) == AppUpdateLogic.RediscoveryAction.OFFER_AS_FALLBACK
+                        ) {
+                            // Offline / rate-limited: the downloaded
+                            // APK is the only update path.
+                            AppLog.i(
+                                "Updater",
+                                "offering downloaded " +
+                                    "${rediscovered.versionName} as fallback",
+                            )
+                            transitionTo(
+                                AppUpdateState.Ready(rediscovered),
+                                "rediscovered fallback",
+                            )
+                            showSheet(activity)
+                        } else {
+                            transition(AppUpdateEvent.CheckFailed(checkError))
+                        }
                     },
                 )
             }
