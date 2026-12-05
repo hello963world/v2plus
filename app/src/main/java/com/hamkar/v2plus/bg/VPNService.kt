@@ -62,6 +62,10 @@ class VPNService : VpnService(), PlatformInterface {
 
     private var tunFd: ParcelFileDescriptor? = null
 
+    /** Blackhole TUN held by the kill switch; see [establishBlockingTun]. */
+    private var blockingTunFd: ParcelFileDescriptor? = null
+    private var blockingDrainThread: Thread? = null
+
     /** System HTTP proxy state, reported via CommandServerHandler. */
     @Volatile
     var systemProxyAvailable: Boolean = false
@@ -86,19 +90,9 @@ class VPNService : VpnService(), PlatformInterface {
         dispatcher.outboundJson = outbound
         dispatcher.coreType = coreType ?: ""
 
-        if (AppState.isConnected) {
-            dispatcher.close()
-        }
-        try {
-            AppState.xrayPoint.stop()
-        } catch (e: Exception) {
-            // Not running.
-        }
-        try {
-            AppState.warpToSPoint.stop()
-        } catch (e: Exception) {
-            // Not running.
-        }
+        // start() also handles switching servers while connected and
+        // connecting out of the kill-switch blocked state; it is an
+        // explicit user connect, so it sets user intent.
         dispatcher.start()
         return START_NOT_STICKY
     }
@@ -111,11 +105,17 @@ class VPNService : VpnService(), PlatformInterface {
             dispatcher.onDestroy()
         }
         closeTunFd()
+        closeBlockingTun()
         super.onDestroy()
     }
 
     override fun onRevoke() {
-        dispatcher.close()
+        // Permission revoked (user disabled the VPN in system
+        // settings, or another VPN took over). Android has already
+        // torn the TUN down and we cannot re-establish a blocking
+        // one without the revoked permission — see
+        // KillSwitchPolicy for the Always-on VPN hard guarantee.
+        dispatcher.onRevoke()
     }
 
     fun closeTunFd() {
@@ -125,6 +125,102 @@ class VPNService : VpnService(), PlatformInterface {
             // Already closed.
         }
         tunFd = null
+    }
+
+    /**
+     * Establish the kill-switch blackhole TUN: routes capture all
+     * IPv4/IPv6 traffic and DNS, nothing reads it except a drain
+     * thread that discards packets, so traffic cannot leak outside
+     * the (dead) tunnel. No allowBypass() — bypass stays off.
+     *
+     * Our own package (and the user's per-app bypass exclusions,
+     * same as the real tunnel) are disallowed so the app itself can
+     * still reach the network to reconnect; that matches the normal
+     * tunnel's exclusion set and is the standard kill-switch shape.
+     *
+     * establish() atomically replaces any existing VPN interface,
+     * so calling this while the core TUN is still up closes the
+     * leak window instead of opening one. Returns false when the
+     * TUN cannot be established (e.g. permission revoked).
+     */
+    fun establishBlockingTun(excludedPackages: List<String>): Boolean {
+        if (prepare(this) != null) {
+            Log.w(TAG, "blocking TUN refused: missing vpn permission")
+            return false
+        }
+        val builder = Builder()
+            .setSession("$SESSION_NAME (Kill Switch)")
+            .setMtu(BLOCKING_TUN_MTU)
+            .addAddress(BLOCKING_TUN_ADDRESS_V4, 30)
+            .addRoute("0.0.0.0", 0)
+            .addDnsServer(BLOCKING_TUN_DNS)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            builder.setMetered(false)
+        }
+        try {
+            builder.addAddress(BLOCKING_TUN_ADDRESS_V6, 126)
+            builder.addRoute("::", 0)
+        } catch (e: Exception) {
+            // IPv6 unavailable on this device/network; IPv4 capture
+            // still applies. Logged, not fatal.
+            Log.w(TAG, "blocking TUN IPv6 capture unavailable", e)
+        }
+        for (pkg in excludedPackages) {
+            try {
+                builder.addDisallowedApplication(pkg)
+            } catch (e: PackageManager.NameNotFoundException) {
+                Log.w(TAG, "blocking TUN exclusion failed: $pkg", e)
+            }
+        }
+        val fd = try {
+            builder.establish()
+        } catch (e: Exception) {
+            Log.w(TAG, "blocking TUN establish failed", e)
+            null
+        } ?: return false
+
+        val previous = blockingTunFd
+        blockingTunFd = fd
+        try {
+            previous?.close()
+        } catch (e: Exception) {
+            // Already closed / replaced by establish().
+        }
+        startBlockingDrain(fd)
+        return true
+    }
+
+    fun closeBlockingTun() {
+        blockingDrainThread?.interrupt()
+        blockingDrainThread = null
+        try {
+            blockingTunFd?.close()
+        } catch (e: Exception) {
+            // Already closed.
+        }
+        blockingTunFd = null
+    }
+
+    /** Discard everything routed into the blackhole TUN. */
+    private fun startBlockingDrain(fd: ParcelFileDescriptor) {
+        blockingDrainThread?.interrupt()
+        val thread = Thread {
+            val buffer = ByteArray(32767)
+            try {
+                ParcelFileDescriptor.AutoCloseInputStream(fd).use { input ->
+                    while (!Thread.currentThread().isInterrupted) {
+                        if (input.read(buffer) < 0) break
+                    }
+                }
+            } catch (e: Exception) {
+                // fd closed (block released or replaced by the real
+                // TUN on reconnect); drain ends quietly.
+            }
+        }
+        thread.isDaemon = true
+        thread.name = "v2plus-killswitch-drain"
+        blockingDrainThread = thread
+        thread.start()
     }
 
     // -- PlatformInterface ----------------------------------------------------
@@ -273,7 +369,8 @@ class VPNService : VpnService(), PlatformInterface {
         val fd = builder.establish()
             ?: throw IllegalStateException("android: the application is not prepared or is revoked")
         // On reload the core opens a fresh TUN; close the previous fd
-        // only after the new interface is established.
+        // only after the new interface is established. establish()
+        // also replaced any kill-switch blocking TUN, so release it.
         val previous = tunFd
         tunFd = fd
         try {
@@ -281,6 +378,7 @@ class VPNService : VpnService(), PlatformInterface {
         } catch (e: Exception) {
             // Already closed.
         }
+        closeBlockingTun()
         return fd.fd
     }
 
@@ -489,5 +587,13 @@ class VPNService : VpnService(), PlatformInterface {
 
         private const val TAG = "VPNService"
         private const val SESSION_NAME = "V2PLUS"
+
+        // Kill-switch blackhole TUN: same address as the core TUN
+        // template, DNS captured so queries die inside the block
+        // instead of leaking to the ISP resolver.
+        private const val BLOCKING_TUN_MTU = 1500
+        private const val BLOCKING_TUN_ADDRESS_V4 = "172.19.0.1"
+        private const val BLOCKING_TUN_ADDRESS_V6 = "fd00::1"
+        private const val BLOCKING_TUN_DNS = "8.8.8.8"
     }
 }

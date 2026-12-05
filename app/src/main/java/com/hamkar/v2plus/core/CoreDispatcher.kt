@@ -49,13 +49,26 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Per-app tunneling is passed as [OverrideOptions.excludePackage]
  * (own package + user-blocked apps) and applied in
  * [VPNService.openTun] from TunOptions, as in sing-box-for-android.
+ *
+ * Kill switch: decisions live in [KillSwitchPolicy]. An explicit
+ * user connect sets [userIntentConnected]; an explicit disconnect
+ * ([close], via ACTION_SERVICE_CLOSE from the FAB / QS tile /
+ * settings) clears it and always tears down cleanly. An unexpected
+ * drop (core serviceStop, start/reload failure) with intent set and
+ * the setting on enters [Status.Blocked]: a blackhole TUN holds
+ * all traffic while a bounded reconnect loop (backoff, max
+ * [KillSwitchPolicy.MAX_RECONNECT_ATTEMPTS] attempts) tries to
+ * restore the tunnel; after that the block stays until the user
+ * disconnects. Revocation cannot be blocked in-app (see policy).
  */
 class CoreDispatcher(
     private val service: VPNService,
     private val platformInterface: PlatformInterface,
 ) : CommandServerHandler {
 
-    enum class Status { Stopped, Starting, Started, Stopping }
+    // Ordinals 0-3 are the recovered IService wire contract;
+    // Blocked (4) is appended so existing consumers keep working.
+    enum class Status { Stopped, Starting, Started, Stopping, Blocked }
 
     @Volatile
     var status: Status = Status.Stopped
@@ -74,6 +87,20 @@ class CoreDispatcher(
 
     private var commandServer: CommandServer? = null
     private var receiverRegistered = false
+
+    /** True between an explicit user connect and disconnect. */
+    @Volatile
+    private var userIntentConnected = false
+
+    /**
+     * Bumped on every user disconnect / new connect so a stale
+     * reconnect loop from a previous drop can never resurrect a
+     * tunnel the user has since turned off or replaced.
+     */
+    @Volatile
+    private var generation = 0
+
+    private var reconnectJob: kotlinx.coroutines.Job? = null
 
     private val serviceReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -94,37 +121,89 @@ class CoreDispatcher(
         }
     }
 
-    /** Entry point from VPNService.onStartCommand once the extras are stored. */
+    /**
+     * Entry point from VPNService.onStartCommand once the extras are
+     * stored. This is always an explicit user connect (FAB, QS tile,
+     * Auto Connect winner), including switching servers while
+     * connected and connecting out of the kill-switch blocked state.
+     */
     fun start() {
-        if (status != Status.Stopped) return
         if (!AppState.coreAvailable) {
             // Guarded startup: the UI already refuses to connect in
             // this state; never let a stray start intent crash here.
             Log.w(TAG, "start refused: Go core unavailable")
             writeLog("core unavailable")
+            userIntentConnected = false
+            AppState.isKillSwitchBlocking = false
+            service.closeBlockingTun()
             CoreBridge.broadcastConnectionState(service, VPNService.STATE_DISCONNECTED)
             service.stopSelf()
             return
         }
+        userIntentConnected = true
+        val gen = ++generation
+        reconnectJob?.cancel()
+        reconnectJob = null
+        val switching = status == Status.Started || status == Status.Starting
         status = Status.Starting
         registerReceiverOnce()
         scope.launch {
             try {
+                if (switching) {
+                    // Server switch: hold traffic with the blocking
+                    // TUN while the old core comes down, so the
+                    // switch itself cannot leak (kill switch on).
+                    if (AppState.killSwitchEnabled) {
+                        service.establishBlockingTun(excludedPackages())
+                    }
+                    stopUpstreamPoints()
+                    closeServiceGuarded()
+                    service.closeTunFd()
+                }
                 bootstrapIfNeeded()
                 startService(reload = false)
+                if (gen == generation) {
+                    AppState.isKillSwitchBlocking = false
+                }
             } catch (e: Exception) {
-                onStartError(e)
+                if (gen == generation) onStartError(e)
             }
         }
     }
 
-    /** Tear the connection down and return to Stopped. */
+    /**
+     * Explicit user disconnect (ACTION_SERVICE_CLOSE from the FAB,
+     * QS tile, or turning the kill switch off while blocked).
+     * User intent wins: this always releases any block and tears
+     * down cleanly, from any status including Blocked.
+     */
     fun close() {
+        userIntentConnected = false
+        generation++
+        reconnectJob?.cancel()
+        reconnectJob = null
+        teardown()
+    }
+
+    /** VPN permission revoked; blocking is impossible, tear down. */
+    fun onRevoke() {
+        Log.w(TAG, "VPN permission revoked; tearing down (cannot block)")
+        CrashLog.record("VPN permission revoked (onRevoke)", IllegalStateException("onRevoke"))
+        userIntentConnected = false
+        generation++
+        reconnectJob?.cancel()
+        reconnectJob = null
+        teardown()
+    }
+
+    /** Full teardown to Stopped; shared by disconnect/revoke/drop. */
+    private fun teardown() {
         AppState.isConnected = false
+        AppState.isKillSwitchBlocking = false
         stopUpstreamPoints()
         CoreBridge.broadcastConnectionState(service, VPNService.STATE_DISCONNECTED)
-        if (status != Status.Started && status != Status.Starting) {
-            status = Status.Stopped
+        if (status == Status.Stopped) {
+            service.closeBlockingTun()
             return
         }
         status = Status.Stopping
@@ -133,8 +212,124 @@ class CoreDispatcher(
         scope.launch {
             closeServiceGuarded()
             service.closeTunFd()
+            service.closeBlockingTun()
             status = Status.Stopped
             service.stopSelf()
+        }
+    }
+
+    /**
+     * Unexpected tunnel drop: apply the kill-switch policy. Either
+     * block traffic + bounded reconnect, or clean teardown.
+     */
+    private fun onTunnelDropped(reason: String) {
+        val phase = when (status) {
+            Status.Started -> KillSwitchPolicy.Phase.Connected
+            Status.Starting -> KillSwitchPolicy.Phase.Connecting
+            Status.Blocked -> KillSwitchPolicy.Phase.Blocking
+            Status.Stopping -> KillSwitchPolicy.Phase.Stopping
+            Status.Stopped -> KillSwitchPolicy.Phase.Open
+        }
+        val decision = KillSwitchPolicy.decide(
+            phase = phase,
+            event = KillSwitchPolicy.Event.TunnelDropped,
+            killSwitchEnabled = AppState.killSwitchEnabled,
+            userIntentConnected = userIntentConnected,
+        )
+        if (!decision.blockTraffic) {
+            userIntentConnected = false
+            teardown()
+            return
+        }
+        enterKillSwitch(reason)
+    }
+
+    private fun enterKillSwitch(reason: String) {
+        Log.w(TAG, "tunnel dropped ($reason); kill switch blocking traffic")
+        CrashLog.record("Kill switch engaged: $reason", IllegalStateException(reason))
+        AppState.isConnected = false
+        stopUpstreamPoints()
+        status = Status.Blocked
+        AppState.isKillSwitchBlocking = true
+        registerReceiverOnce()
+        // Establish the blackhole TUN first: establish() atomically
+        // replaces the core TUN, so there is no leak window while
+        // the dead core is being closed.
+        val blocked = service.establishBlockingTun(excludedPackages())
+        // Now that traffic is held, close the dead core service and
+        // its (already replaced) TUN fd.
+        closeServiceGuarded()
+        service.closeTunFd()
+        CoreBridge.broadcastConnectionState(service, VPNService.STATE_DISCONNECTED)
+        if (!blocked) {
+            // Permission gone or establish refused: we cannot hold
+            // the block. Say so honestly and tear down rather than
+            // pretending traffic is protected.
+            Log.e(TAG, "kill switch could not establish blocking TUN; tearing down")
+            CrashLog.record("Kill switch blocking TUN failed; unprotected teardown", IllegalStateException("establishBlockingTun returned false"))
+            userIntentConnected = false
+            teardown()
+            return
+        }
+        startForegroundNotification(blocked = true)
+        scheduleReconnect(generation)
+    }
+
+    /**
+     * Bounded reconnect while blocked: backoff per
+     * [KillSwitchPolicy.reconnectDelayMs]; the core's openTun
+     * establish() atomically replaces the blocking TUN on success.
+     * On failure the block is re-established before the next wait.
+     * Exhaustion leaves the block up with no further retries.
+     */
+    private fun scheduleReconnect(gen: Int) {
+        reconnectJob?.cancel()
+        reconnectJob = scope.launch {
+            var attempt = 0
+            while (gen == generation && userIntentConnected &&
+                status == Status.Blocked
+            ) {
+                attempt++
+                val delayMs = KillSwitchPolicy.reconnectDelayMs(attempt)
+                if (delayMs == null) {
+                    Log.w(TAG, "kill switch reconnect attempts exhausted; staying blocked")
+                    writeLog("kill switch: reconnect failed, traffic blocked")
+                    return@launch
+                }
+                delay(delayMs)
+                if (gen != generation || !userIntentConnected ||
+                    status != Status.Blocked
+                ) {
+                    return@launch
+                }
+                try {
+                    Log.i(TAG, "kill switch reconnect attempt $attempt")
+                    bootstrapIfNeeded()
+                    startService(reload = false)
+                    if (gen == generation) {
+                        AppState.isKillSwitchBlocking = false
+                        writeLog("kill switch: tunnel restored")
+                    }
+                    return@launch
+                } catch (e: Exception) {
+                    Log.w(TAG, "kill switch reconnect attempt $attempt failed", e)
+                    if (gen != generation || !userIntentConnected) return@launch
+                    // The failed start may have replaced/closed the
+                    // blocking TUN; put the block back before waiting.
+                    AppState.isConnected = false
+                    status = Status.Blocked
+                    AppState.isKillSwitchBlocking = true
+                    stopUpstreamPoints()
+                    closeServiceGuarded()
+                    service.closeTunFd()
+                    if (!service.establishBlockingTun(excludedPackages())) {
+                        Log.e(TAG, "kill switch re-block failed; tearing down")
+                        userIntentConnected = false
+                        teardown()
+                        return@launch
+                    }
+                }
+            }
         }
     }
 
@@ -142,19 +337,17 @@ class CoreDispatcher(
 
     /** Called by the core when the service is stopped externally. */
     override fun serviceStop() {
-        if (status == Status.Stopped || status == Status.Stopping) return
-        AppState.isConnected = false
-        stopUpstreamPoints()
-        CoreBridge.broadcastConnectionState(service, VPNService.STATE_DISCONNECTED)
-        status = Status.Stopping
-        unregisterReceiver()
-        stopForegroundNotification()
-        scope.launch {
-            closeServiceGuarded()
-            service.closeTunFd()
-            status = Status.Stopped
-            service.stopSelf()
+        // Blocked: we are already handling the drop (closing the
+        // core service ourselves can re-trigger this callback).
+        if (status == Status.Stopped || status == Status.Stopping ||
+            status == Status.Blocked
+        ) {
+            return
         }
+        // Not a user disconnect: if the user still wants the tunnel
+        // and the kill switch is on, this is exactly the drop it
+        // exists for.
+        onTunnelDropped("core serviceStop")
     }
 
     override fun serviceReload() {
@@ -203,6 +396,10 @@ class CoreDispatcher(
     }
 
     fun onDestroy() {
+        generation++
+        reconnectJob?.cancel()
+        reconnectJob = null
+        AppState.isKillSwitchBlocking = false
         serviceStub.kill()
         try {
             commandServer?.close()
@@ -265,8 +462,7 @@ class CoreDispatcher(
     private suspend fun startService(reload: Boolean) {
         val parts = AppState.proxyAddr.split(":")
         if (parts.size != 2) {
-            onStartError(IllegalStateException("invalid proxy addr"))
-            return
+            throw IllegalStateException("invalid proxy addr")
         }
         val host = parts[0]
         val port = parts[1].toIntOrNull() ?: 0
@@ -306,8 +502,7 @@ class CoreDispatcher(
             != PackageManager.PERMISSION_GRANTED
         ) {
             closeServiceGuarded()
-            onStartError(IllegalStateException("missing location permission for Wi-Fi state"))
-            return
+            throw IllegalStateException("missing location permission for Wi-Fi state")
         }
 
         CoreBridge.broadcastConnectionState(service, VPNService.STATE_CONNECTED)
@@ -332,7 +527,10 @@ class CoreDispatcher(
         Log.w(TAG, "service start failed", e)
         CrashLog.record("CoreDispatcher start failed", e)
         writeLog(e.message ?: "start failed")
-        close()
+        // A failed start/reload while the user wants the tunnel is
+        // a drop: block + bounded reconnect if the kill switch is
+        // on, clean teardown if it is off.
+        onTunnelDropped("start failed: ${e.message}")
     }
 
     private fun closeServiceGuarded() {
@@ -394,7 +592,7 @@ class CoreDispatcher(
         }
     }
 
-    private fun startForegroundNotification() {
+    private fun startForegroundNotification(blocked: Boolean = false) {
         val manager = service.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
@@ -408,7 +606,13 @@ class CoreDispatcher(
         val title = profileName.ifEmpty { "V2PLUS" }
         val notification = NotificationCompat.Builder(service, NOTIFICATION_CHANNEL_ID)
             .setContentTitle(title)
-            .setContentText("V2PLUS")
+            .setContentText(
+                if (blocked) {
+                    "Kill switch: tunnel dropped, traffic blocked"
+                } else {
+                    "V2PLUS"
+                }
+            )
             .setSmallIcon(R.drawable.ic_stat_name)
             .setOngoing(true)
             .build()

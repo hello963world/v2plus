@@ -106,6 +106,7 @@ class MainApplication : Application() {
         SettingsStore.msgHash // read and discarded, as in the original
         AppState.selectedPos = SettingsStore.selectedPos
         AppState.irDirectState = SettingsStore.irDirectState
+        AppState.killSwitchEnabled = SettingsStore.killSwitchEnabled
         AppState.subToken = SettingsStore.subToken ?: ""
         AppState.isDarkMode = SettingsStore.darkModeState
         SettingsStore.vpnMode // read for parity; the value is unused

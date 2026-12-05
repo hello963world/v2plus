@@ -11,9 +11,10 @@ import com.hamkar.v2plus.data.SettingsStore
 
 /**
  * Settings screen: a PreferenceFragmentCompat over the recovered
- * pref_settings_black/white XML. The two live preferences mirror into
- * MMKV + AppState; isKillSwitchEnabled exists in the XML but was never
- * read by the original, so it stays decorative here too.
+ * pref_settings_black/white XML. The live preferences mirror into
+ * MMKV + AppState. isKillSwitchEnabled was decorative in the
+ * original (never read); it is wired up now — see KillSwitchPolicy
+ * for the semantics and their limits.
  */
 class SettingsActivity : AppCompatActivity() {
 
@@ -64,6 +65,28 @@ class SettingsActivity : AppCompatActivity() {
                 val value = newValue as Boolean
                 SettingsStore.irDirectState = value
                 AppState.irDirectState = value
+                true
+            }
+
+            val killSwitch = findPreference<SwitchPreference>("isKillSwitchEnabled")
+            killSwitch?.isChecked = SettingsStore.killSwitchEnabled
+            // Honest limits, in the UI: the in-app kill switch holds
+            // a blocking TUN after an unexpected drop, but only
+            // Android's Always-on VPN + "Block connections without
+            // VPN" also covers revocation / process death.
+            killSwitch?.summary =
+                "Block traffic if the tunnel drops unexpectedly. " +
+                    "For a hard guarantee also enable Always-on VPN + " +
+                    "\"Block connections without VPN\" in Android settings."
+            killSwitch?.setOnPreferenceChangeListener { _, newValue ->
+                val value = newValue as Boolean
+                SettingsStore.killSwitchEnabled = value
+                AppState.killSwitchEnabled = value
+                if (!value && AppState.isKillSwitchBlocking) {
+                    // Turning it off while blocked is the user
+                    // asking to release the block.
+                    com.hamkar.v2plus.core.CoreBridge.stopVpn(requireContext())
+                }
                 true
             }
 

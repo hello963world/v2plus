@@ -21,7 +21,9 @@ class QSTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        if (AppState.isConnected) {
+        if (AppState.isConnected || AppState.isKillSwitchBlocking) {
+            // Explicit user disconnect; also releases a kill-switch
+            // block (user intent always wins).
             CoreBridge.stopVpn(this)
             setTileState(Tile.STATE_INACTIVE)
             return
@@ -42,7 +44,8 @@ class QSTileService : TileService() {
         val tile = qsTile ?: return
         tile.state = when {
             AppState.subToken.isEmpty() -> Tile.STATE_UNAVAILABLE
-            AppState.isConnected || AppState.isConnecting -> Tile.STATE_ACTIVE
+            AppState.isConnected || AppState.isConnecting ||
+                AppState.isKillSwitchBlocking -> Tile.STATE_ACTIVE
             else -> Tile.STATE_INACTIVE
         }
         tile.updateTile()

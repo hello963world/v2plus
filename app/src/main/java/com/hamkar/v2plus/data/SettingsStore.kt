@@ -94,6 +94,15 @@ object SettingsStore {
         get() = getBool(KEY_DARK_MODE, false)
         set(value) = putBool(KEY_DARK_MODE, value)
 
+    /**
+     * Kill switch (default on, matching the settings XML). Not part
+     * of the original 15-key schema — the original shipped the
+     * switch in the UI but never read it; this key wires it up.
+     */
+    var killSwitchEnabled: Boolean
+        get() = getBool(KEY_KILL_SWITCH, true)
+        set(value) = putBool(KEY_KILL_SWITCH, value)
+
     var proxyAddr: String
         get() = getString(KEY_PROXY_ADDR) ?: DEFAULT_PROXY_ADDR
         set(value) = putString(KEY_PROXY_ADDR, value)
@@ -157,6 +166,7 @@ object SettingsStore {
     const val KEY_TRAFFIC = "Traffic"
     const val KEY_END_DATE = "EndDate"
     const val KEY_MSG_HASH = "MsgHash"
+    const val KEY_KILL_SWITCH = "IsKillSwitchEnabled"
 
     const val DEFAULT_PROXY_ADDR = "0.0.0.0:20800"
 }
