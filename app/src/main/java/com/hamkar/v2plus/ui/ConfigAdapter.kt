@@ -147,13 +147,13 @@ class ConfigAdapter(
         // as "ping: -1ms", so every freshly updated list looked broken.
         val (color, text) = when {
             config.pingVal > 0 ->
-                (if (dark) Color.rgb(0, 255, 0) else Color.rgb(0, 170, 0)) to
+                (if (dark) Color.rgb(10, 207, 131) else Color.rgb(0, 150, 96)) to
                     "ping: ${config.pingVal}ms"
             config.pingVal < 0 ->
-                (if (dark) Color.rgb(255, 0, 0) else Color.rgb(170, 0, 0)) to
+                (if (dark) Color.rgb(255, 107, 107) else Color.rgb(217, 48, 37)) to
                     "ping: failed"
             else ->
-                (if (dark) Color.rgb(160, 160, 160) else Color.rgb(120, 120, 120)) to
+                (if (dark) Color.rgb(127, 145, 164) else Color.rgb(112, 117, 121)) to
                     "ping: —"
         }
         holder.pingView.setTextColor(color)

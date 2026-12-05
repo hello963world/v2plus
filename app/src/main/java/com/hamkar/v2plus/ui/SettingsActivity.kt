@@ -20,8 +20,8 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(
-            if (AppState.isDarkMode) com.google.android.material.R.style.Theme_Material3_Dark_NoActionBar
-            else com.google.android.material.R.style.Theme_Material3_Light_NoActionBar
+            if (AppState.isDarkMode) com.hamkar.v2plus.R.style.Theme_V2PLUS_Dark
+            else com.hamkar.v2plus.R.style.Theme_V2PLUS
         )
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)

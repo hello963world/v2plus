@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout android:theme="@style/Theme.Material3.Dark" android:gravity="center" android:id="@id/linearLayout" android:background="@drawable/nav_header_bg" android:layout_width="fill_parent" android:layout_height="170.0dip"
-  xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
-    <TextView android:textAppearance="@style/TextAppearance.AppCompat.Body1" android:textSize="30.0sp" android:id="@id/textView3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/app_name" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent" />
-    <TextView android:id="@id/app_version" android:layout_width="wrap_content" android:layout_height="wrap_content" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintHorizontal_bias="0.094" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/textView3" app:layout_constraintVertical_bias="0.652" />
-</androidx.constraintlayout.widget.ConstraintLayout>
+<LinearLayout android:orientation="vertical" android:gravity="bottom" android:id="@+id/linearLayout" android:background="@drawable/bg_nav_header" android:layout_width="match_parent" android:layout_height="188dp" android:paddingStart="24dp" android:paddingEnd="24dp" android:paddingBottom="24dp"
+    xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <TextView android:id="@+id/textView3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/app_name" android:textAppearance="@style/TextAppearance.Material3.HeadlineMedium" android:textStyle="bold" android:textColor="@color/white" android:letterSpacing="0.02" />
+    <TextView android:id="@+id/app_version" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textAppearance="@style/TextAppearance.Material3.LabelLarge" android:textColor="#D6E4F0" />
+</LinearLayout>

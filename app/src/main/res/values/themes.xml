@@ -1,9 +1,147 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Declared application theme (see AndroidManifest.xml). The
-         activities switch between the Material3 light/dark NoActionBar
-         themes at runtime based on the stored dark-mode setting; this
-         is the valid AppCompat/Material3 baseline used from process
-         start until that switch happens. -->
-    <style name="Theme.V2PLUS" parent="Theme.Material3.Light.NoActionBar" />
+    <!-- V2PLUS design system: Material3 schemes derived from the brand
+         Telegram palette: light #FFFFFF/#2481CC/#2AABEE,
+         dark #0E1621/#17212B/#5288C1. Activities pick Light/Dark at runtime from the
+         stored dark-mode setting; Theme.V2PLUS (light) is the
+         manifest baseline from process start. -->
+
+    <style name="Theme.V2PLUS" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">#2481CC</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#D9EAF7</item>
+        <item name="colorOnPrimaryContainer">#0B3D66</item>
+        <item name="colorSecondary">#2AABEE</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSecondaryContainer">#D6F0FD</item>
+        <item name="colorOnSecondaryContainer">#075985</item>
+        <item name="colorTertiary">#2481CC</item>
+        <item name="colorOnTertiary">#FFFFFF</item>
+        <item name="colorTertiaryContainer">#D9EAF7</item>
+        <item name="colorOnTertiaryContainer">#0B3D66</item>
+        <item name="colorError">#D93025</item>
+        <item name="colorOnError">#FFFFFF</item>
+        <item name="colorErrorContainer">#FCE8E6</item>
+        <item name="colorOnErrorContainer">#601410</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#000000</item>
+        <item name="colorSurfaceVariant">#F1F1F1</item>
+        <item name="colorOnSurfaceVariant">#707579</item>
+        <item name="colorOutline">#A8A8A8</item>
+        <item name="colorOutlineVariant">#E6E6E6</item>
+        <item name="colorSurfaceContainerLowest">#FFFFFF</item>
+        <item name="colorSurfaceContainerLow">#F7F7F7</item>
+        <item name="colorSurfaceContainer">#F1F1F1</item>
+        <item name="colorSurfaceContainerHigh">#EDEDED</item>
+        <item name="colorSurfaceContainerHighest">#E6E6E6</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="android:windowBackground">#FFFFFF</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="shapeAppearanceSmallComponent">@style/Shape.V2PLUS.Small</item>
+        <item name="shapeAppearanceMediumComponent">@style/Shape.V2PLUS.Medium</item>
+        <item name="shapeAppearanceLargeComponent">@style/Shape.V2PLUS.Large</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
+    </style>
+
+    <style name="Theme.V2PLUS.Dark" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#5288C1</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#2B5278</item>
+        <item name="colorOnPrimaryContainer">#D6E4F0</item>
+        <item name="colorSecondary">#64B5EF</item>
+        <item name="colorOnSecondary">#0E1621</item>
+        <item name="colorSecondaryContainer">#1F3A52</item>
+        <item name="colorOnSecondaryContainer">#C7E3F7</item>
+        <item name="colorTertiary">#5288C1</item>
+        <item name="colorOnTertiary">#FFFFFF</item>
+        <item name="colorTertiaryContainer">#2B5278</item>
+        <item name="colorOnTertiaryContainer">#D6E4F0</item>
+        <item name="colorError">#FF6B6B</item>
+        <item name="colorOnError">#0E1621</item>
+        <item name="colorErrorContainer">#5C1A1A</item>
+        <item name="colorOnErrorContainer">#FFDAD6</item>
+        <item name="colorSurface">#17212B</item>
+        <item name="colorOnSurface">#FFFFFF</item>
+        <item name="colorSurfaceVariant">#242F3D</item>
+        <item name="colorOnSurfaceVariant">#7F91A4</item>
+        <item name="colorOutline">#5A6B7C</item>
+        <item name="colorOutlineVariant">#101921</item>
+        <item name="colorSurfaceContainerLowest">#0A0F16</item>
+        <item name="colorSurfaceContainerLow">#131E2A</item>
+        <item name="colorSurfaceContainer">#17212B</item>
+        <item name="colorSurfaceContainerHigh">#1F2C3A</item>
+        <item name="colorSurfaceContainerHighest">#242F3D</item>
+        <item name="android:colorBackground">#0E1621</item>
+        <item name="android:windowBackground">#0E1621</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="shapeAppearanceSmallComponent">@style/Shape.V2PLUS.Small</item>
+        <item name="shapeAppearanceMediumComponent">@style/Shape.V2PLUS.Medium</item>
+        <item name="shapeAppearanceLargeComponent">@style/Shape.V2PLUS.Large</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
+    </style>
+
+    <style name="Shape.V2PLUS.Small" parent="ShapeAppearance.Material3.SmallComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">8dp</item>
+    </style>
+    <style name="Shape.V2PLUS.Medium" parent="ShapeAppearance.Material3.MediumComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">16dp</item>
+    </style>
+    <style name="Shape.V2PLUS.Large" parent="ShapeAppearance.Material3.LargeComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">24dp</item>
+    </style>
+
+    <style name="ThemeOverlay.V2PLUS.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="shapeAppearanceMediumComponent">@style/Shape.V2PLUS.Large</item>
+    </style>
+
+    <style name="Widget.V2PLUS.AppBar" parent="Widget.Material3.AppBarLayout">
+        <item name="android:background">?attr/colorSurface</item>
+        <item name="elevation">0dp</item>
+    </style>
+
+    <style name="Widget.V2PLUS.Toolbar" parent="Widget.Material3.Toolbar">
+        <item name="android:background">?attr/colorSurface</item>
+        <item name="titleTextAppearance">@style/TextAppearance.V2PLUS.ToolbarTitle</item>
+        <item name="titleTextColor">?attr/colorOnSurface</item>
+        <item name="subtitleTextColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+
+    <style name="TextAppearance.V2PLUS.ToolbarTitle" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textSize">21sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.01</item>
+    </style>
+
+    <style name="Widget.V2PLUS.Fab" parent="Widget.Material3.FloatingActionButton.Primary">
+        <item name="shapeAppearanceOverlay">@style/Shape.V2PLUS.Fab</item>
+        <item name="elevation">6dp</item>
+        <item name="hoveredFocusedTranslationZ">8dp</item>
+        <item name="pressedTranslationZ">10dp</item>
+    </style>
+    <style name="Shape.V2PLUS.Fab" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">20dp</item>
+    </style>
+
+    <style name="Widget.V2PLUS.NavView" parent="Widget.Material3.NavigationView">
+        <item name="android:background">?attr/colorSurfaceContainerLow</item>
+        <item name="itemIconTint">?attr/colorOnSurfaceVariant</item>
+        <item name="itemTextColor">?attr/colorOnSurface</item>
+        <item name="itemBackground">@drawable/selector_nav_item</item>
+        <item name="itemHorizontalPadding">16dp</item>
+        <item name="itemIconPadding">12dp</item>
+        <item name="itemTextAppearance">@style/TextAppearance.Material3.BodyLarge</item>
+        <item name="elevation">0dp</item>
+    </style>
 </resources>

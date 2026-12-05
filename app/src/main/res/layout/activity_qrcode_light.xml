@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout android:layout_width="fill_parent" android:layout_height="fill_parent"
-  xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
-    <com.google.android.material.appbar.AppBarLayout android:layout_width="fill_parent" android:layout_height="?actionBarSize">
-        <com.google.android.material.appbar.MaterialToolbar android:id="@id/qrcode_toolbar_light" android:layout_width="fill_parent" android:layout_height="wrap_content" app:title="QRCode scan" />
+<androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="match_parent" android:background="?attr/colorSurface"
+    xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <com.google.android.material.appbar.AppBarLayout style="@style/Widget.V2PLUS.AppBar" android:id="@+id/qrcode_appbar" android:layout_width="match_parent" android:layout_height="wrap_content" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent">
+        <com.google.android.material.appbar.MaterialToolbar style="@style/Widget.V2PLUS.Toolbar" android:id="@+id/qrcode_toolbar_light" android:layout_width="match_parent" android:layout_height="?attr/actionBarSize" app:title="QRCode scan" />
     </com.google.android.material.appbar.AppBarLayout>
-    <androidx.camera.view.PreviewView android:id="@id/activity_main_previewView" android:layout_width="355.0dip" android:layout_height="355.0dip" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent" />
+    <androidx.camera.view.PreviewView android:id="@+id/activity_main_previewView" android:layout_width="0dp" android:layout_height="0dp" android:layout_margin="24dp" app:layout_constraintDimensionRatio="1:1" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@+id/qrcode_appbar" />
 </androidx.constraintlayout.widget.ConstraintLayout>

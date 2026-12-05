@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="70.0dip"
-  xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
-    <androidx.cardview.widget.CardView android:layout_width="fill_parent" android:layout_height="fill_parent" android:layout_marginStart="10.0dip" android:layout_marginTop="5.0dip" android:layout_marginEnd="10.0dip" app:cardCornerRadius="8.0dip">
-        <RelativeLayout android:id="@id/appitem_body" android:layout_width="fill_parent" android:layout_height="wrap_content">
-            <LinearLayout android:gravity="start" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="fill_parent">
-                <ImageView android:layout_gravity="center" android:id="@id/app_icon" android:layout_width="35.0dip" android:layout_height="35.0dip" android:layout_marginStart="10.0dip" android:layout_marginEnd="10.0dip" />
-                <LinearLayout android:layout_gravity="center" android:orientation="vertical" android:layout_width="fill_parent" android:layout_height="wrap_content">
-                    <TextView android:textSize="14.0sp" android:id="@id/app_name" android:layout_width="wrap_content" android:layout_height="wrap_content" />
-                    <TextView android:textSize="11.0sp" android:id="@id/app_package" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+<LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content"
+    xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginTop="4dp" android:layout_marginBottom="4dp" app:cardCornerRadius="18dp" app:cardElevation="0dp" app:strokeWidth="1dp" app:strokeColor="?attr/colorOutlineVariant" app:cardBackgroundColor="?attr/colorSurfaceContainerLowest">
+        <RelativeLayout android:id="@+id/appitem_body" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="72dp">
+            <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="match_parent" android:paddingEnd="148dp">
+                <ImageView android:layout_gravity="center_vertical" android:id="@+id/app_icon" android:layout_width="42dp" android:layout_height="42dp" android:layout_marginStart="14dp" android:layout_marginEnd="12dp" android:contentDescription="@null" />
+                <LinearLayout android:layout_gravity="center_vertical" android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content">
+                    <TextView android:id="@+id/app_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.Material3.TitleSmall" android:textColor="?attr/colorOnSurface" android:maxLines="1" android:ellipsize="end" />
+                    <TextView android:id="@+id/app_package" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.Material3.BodySmall" android:textColor="?attr/colorOnSurfaceVariant" android:maxLines="1" android:ellipsize="end" />
                 </LinearLayout>
             </LinearLayout>
-            <RadioGroup android:gravity="end" android:layout_gravity="center" android:orientation="horizontal" android:id="@id/app_mode" android:paddingEnd="5.0dip" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_centerInParent="true">
-                <RadioButton android:textSize="10.0sp" android:layout_gravity="center" android:id="@id/app_direct_radio" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Direct" android:textAlignment="center" />
-                <RadioButton android:textSize="10.0sp" android:layout_gravity="center" android:id="@id/app_proxy_radio" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Proxy" android:textAlignment="center" />
+            <RadioGroup android:gravity="end|center_vertical" android:orientation="horizontal" android:id="@+id/app_mode" android:paddingEnd="10dp" android:layout_width="wrap_content" android:layout_height="match_parent" android:layout_alignParentEnd="true">
+                <RadioButton android:layout_gravity="center_vertical" android:id="@+id/app_direct_radio" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Direct" android:textAppearance="@style/TextAppearance.Material3.LabelMedium" />
+                <RadioButton android:layout_gravity="center_vertical" android:id="@+id/app_proxy_radio" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Proxy" android:textAppearance="@style/TextAppearance.Material3.LabelMedium" />
             </RadioGroup>
         </RelativeLayout>
-    </androidx.cardview.widget.CardView>
+    </com.google.android.material.card.MaterialCardView>
 </LinearLayout>

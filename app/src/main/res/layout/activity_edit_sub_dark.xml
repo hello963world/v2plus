@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout android:orientation="vertical" android:layout_width="fill_parent" android:layout_height="fill_parent"
-  xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
-    <com.google.android.material.appbar.AppBarLayout android:layout_width="fill_parent" android:layout_height="?actionBarSize">
-        <com.google.android.material.appbar.MaterialToolbar android:id="@id/editsub_toolbar_dark" android:layout_width="fill_parent" android:layout_height="wrap_content" app:title="Edit token" />
+<LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent" android:background="?attr/colorSurface"
+    xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <com.google.android.material.appbar.AppBarLayout style="@style/Widget.V2PLUS.AppBar" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <com.google.android.material.appbar.MaterialToolbar style="@style/Widget.V2PLUS.Toolbar" android:id="@+id/editsub_toolbar_dark" android:layout_width="match_parent" android:layout_height="?attr/actionBarSize" app:title="Edit token" />
     </com.google.android.material.appbar.AppBarLayout>
-    <LinearLayout android:orientation="vertical" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="10.0dip">
-        <TextView android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginStart="7.0dip" android:layout_marginEnd="7.0dip" android:text="Subscription token" />
-        <EditText android:gravity="top" android:id="@id/subedit_token" android:scrollbars="vertical" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginStart="7.0dip" android:layout_marginTop="10.0dip" android:layout_marginEnd="7.0dip" android:maxLines="10" android:minLines="5" android:inputType="textMultiLine" />
-    </LinearLayout>
+    <com.google.android.material.textfield.TextInputLayout style="@style/Widget.Material3.TextInputLayout.OutlinedBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_margin="20dp" android:hint="Subscription token" app:boxCornerRadiusTopStart="16dp" app:boxCornerRadiusTopEnd="16dp" app:boxCornerRadiusBottomStart="16dp" app:boxCornerRadiusBottomEnd="16dp">
+        <com.google.android.material.textfield.TextInputEditText android:gravity="top" android:id="@+id/subedit_token" android:scrollbars="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="10" android:minLines="5" android:inputType="textMultiLine" android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
+    </com.google.android.material.textfield.TextInputLayout>
 </LinearLayout>

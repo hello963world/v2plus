@@ -82,8 +82,8 @@ class MainActivity : AppCompatActivity(),
     override fun onCreate(savedInstanceState: Bundle?) {
         val dark = AppState.isDarkMode
         setTheme(
-            if (dark) com.google.android.material.R.style.Theme_Material3_Dark_NoActionBar
-            else com.google.android.material.R.style.Theme_Material3_Light_NoActionBar
+            if (dark) com.hamkar.v2plus.R.style.Theme_V2PLUS_Dark
+            else com.hamkar.v2plus.R.style.Theme_V2PLUS
         )
         super.onCreate(savedInstanceState)
         setContentView(if (dark) R.layout.activity_main_dark else R.layout.activity_main_white)
