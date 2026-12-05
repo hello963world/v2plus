@@ -21,6 +21,8 @@
         <androidx.fragment.app.FragmentContainerView
             android:id="@+id/fragment_settings"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingBottom="@dimen/space_24" />
     </LinearLayout>
 </androidx.drawerlayout.widget.DrawerLayout>

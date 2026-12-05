@@ -36,13 +36,16 @@
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="@dimen/space_8"
                 android:text="@string/token_title"
-                android:textAppearance="@style/TextAppearance.V2PLUS.SectionHeader" />
+                android:textAppearance="@style/TextAppearance.V2PLUS.SectionHeader"
+                android:textColor="?attr/colorOnSurface"
+                android:textStyle="bold" />
             <LinearLayout
                 android:id="@+id/subedit_card"
                 android:orientation="vertical"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_token_card"
+                android:elevation="2dp"
                 android:padding="@dimen/card_padding">
                 <LinearLayout
                     android:orientation="horizontal"
@@ -128,7 +131,8 @@
                         android:text="@string/token_paste"
                         app:icon="@drawable/ic_clipboard"
                         app:iconSize="@dimen/button_icon_size"
-                        app:iconPadding="@dimen/button_icon_padding" />
+                        app:iconPadding="@dimen/button_icon_padding"
+                        app:cornerRadius="@dimen/corner_xlarge" />
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/subedit_save"
                         android:layout_width="0dp"
@@ -139,7 +143,8 @@
                         android:text="@string/token_save"
                         app:icon="@drawable/ic_check"
                         app:iconSize="@dimen/button_icon_size"
-                        app:iconPadding="@dimen/button_icon_padding" />
+                        app:iconPadding="@dimen/button_icon_padding"
+                        app:cornerRadius="@dimen/corner_xlarge" />
                 </LinearLayout>
             </LinearLayout>
             <TextView

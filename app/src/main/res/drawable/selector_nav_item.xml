@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Telegram drawer row: full-bleed ripple, checked row soft blue tint. -->
+<!-- ExpressVPN drawer row: inset rounded pill, checked = green tint. -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="?attr/colorPrimaryContainer">
     <item android:id="@android:id/mask">
         <shape android:shape="rectangle">
+            <corners android:radius="@dimen/corner_medium" />
             <solid android:color="@android:color/white" />
         </shape>
     </item>
@@ -11,11 +12,13 @@
         <selector>
             <item android:state_checked="true">
                 <shape android:shape="rectangle">
+                    <corners android:radius="@dimen/corner_medium" />
                     <solid android:color="?attr/colorPrimaryContainer" />
                 </shape>
             </item>
             <item>
                 <shape android:shape="rectangle">
+                    <corners android:radius="@dimen/corner_medium" />
                     <solid android:color="@android:color/transparent" />
                 </shape>
             </item>

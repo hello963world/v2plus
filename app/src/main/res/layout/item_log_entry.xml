@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Log entry: Telegram list row — flat surface, level color bar,
+<!-- Log entry inside the white ExpressVPN card: level color bar,
      monospace text, hairline divider inset to the text start.
      LogActivity tints bar and text by level. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?attr/colorSurface"
+    android:background="@android:color/transparent"
     android:orientation="vertical">
     <LinearLayout
         android:layout_width="match_parent"

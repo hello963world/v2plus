@@ -1,18 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Telegram settings row: 24dp icon, title + summary column,
-     value/widget at the end, divider inset to the text column.
-     Ids are the AndroidX Preference contract. -->
+<!-- ExpressVPN settings row: white rounded card, icon + title/summary,
+     value/widget at the end. Ids are the AndroidX Preference contract. -->
 <FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_telegram_row">
+    android:paddingStart="@dimen/screen_padding_h"
+    android:paddingEnd="@dimen/screen_padding_h"
+    android:paddingTop="@dimen/space_4"
+    android:paddingBottom="@dimen/space_4">
     <LinearLayout
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:minHeight="@dimen/settings_row_min_height"
+        android:background="@drawable/bg_telegram_row"
+        android:elevation="1dp"
         android:paddingStart="@dimen/screen_padding_h"
         android:paddingEnd="@dimen/screen_padding_h"
         android:paddingTop="@dimen/space_8"
@@ -54,10 +58,4 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content" />
     </LinearLayout>
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="@dimen/hairline"
-        android:layout_gravity="bottom"
-        android:layout_marginStart="@dimen/settings_divider_inset"
-        android:background="?attr/colorOutlineVariant" />
 </FrameLayout>

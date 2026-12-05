@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Soft Telegram-palette gradient for page/sheet headers:
-     primary blue flowing into the lighter secondary blue. -->
+<!-- ExpressVPN hero gradient for sheet headers: brand green
+     flowing from primary into the lighter secondary. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <corners android:radius="@dimen/corner_large" />

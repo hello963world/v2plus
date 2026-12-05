@@ -75,7 +75,7 @@
     <dimen name="icon_badge_icon">24dp</dimen>
     <dimen name="button_icon_padding">8dp</dimen>
     <!-- Telegram-style controls: modest radii, flat actions -->
-    <dimen name="corner_dialog">16dp</dimen>
+    <dimen name="corner_dialog">20dp</dimen>
     <dimen name="button_height">48dp</dimen>
     <dimen name="button_padding_h">20dp</dimen>
     <dimen name="dialog_button_padding_h">12dp</dimen>

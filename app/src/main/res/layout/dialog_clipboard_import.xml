@@ -65,6 +65,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_16"
         android:background="@drawable/bg_token_card"
+        android:elevation="2dp"
         android:padding="@dimen/card_padding">
         <TextView
             android:id="@+id/clipboard_import_preview"
@@ -84,7 +85,8 @@
         android:text="@string/clipboard_import_action"
         app:icon="@drawable/ic_check"
         app:iconSize="@dimen/button_icon_size"
-        app:iconPadding="@dimen/button_icon_padding" />
+        app:iconPadding="@dimen/button_icon_padding"
+        app:cornerRadius="@dimen/corner_xlarge" />
     <com.google.android.material.button.MaterialButton
         android:id="@+id/clipboard_import_cancel"
         style="@style/Widget.V2PLUS.Button.Text"

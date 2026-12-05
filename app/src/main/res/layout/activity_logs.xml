@@ -25,7 +25,9 @@
         android:paddingEnd="@dimen/screen_padding_h"
         android:paddingTop="@dimen/space_16"
         android:text="Filter"
-        android:textAppearance="@style/TextAppearance.V2PLUS.SectionHeader" />
+        android:textAppearance="@style/TextAppearance.V2PLUS.SectionHeader"
+        android:textColor="?attr/colorOnSurface"
+        android:textStyle="bold" />
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -118,7 +120,7 @@
         android:layout_marginEnd="@dimen/screen_padding_h"
         style="@style/Widget.V2PLUS.TextField"
         android:hint="Search tag or message"
-        app:boxBackgroundColor="?attr/colorSurfaceVariant"
+        app:boxBackgroundColor="?attr/colorSurface"
         app:boxStrokeWidth="0dp"
         app:boxStrokeWidthFocused="0dp"
         app:startIconDrawable="@drawable/ic_search"
@@ -135,7 +137,10 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:layout_marginStart="@dimen/screen_padding_h"
+        android:layout_marginEnd="@dimen/screen_padding_h"
         android:layout_marginTop="@dimen/space_12"
+        android:elevation="2dp"
         android:background="@drawable/bg_tg_section">
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/log_list"
@@ -178,12 +183,17 @@
             android:textColor="?attr/colorOnSurfaceVariant" />
     </LinearLayout>
     </FrameLayout>
-    <View android:layout_width="match_parent" android:layout_height="@dimen/hairline" android:background="?attr/colorOutlineVariant" />
+    <!-- Floating pill action bar, matching the bottom navigation. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:background="?attr/colorSurface"
+        android:layout_marginStart="@dimen/screen_padding_h"
+        android:layout_marginEnd="@dimen/screen_padding_h"
+        android:layout_marginTop="@dimen/space_12"
+        android:layout_marginBottom="@dimen/space_16"
+        android:elevation="3dp"
+        android:background="@drawable/bg_express_card"
         android:orientation="horizontal"
         android:paddingStart="@dimen/screen_padding_h"
         android:paddingEnd="@dimen/screen_padding_h"
@@ -200,7 +210,8 @@
             android:text="Pause"
             app:icon="@drawable/ic_pause"
             app:iconSize="@dimen/button_icon_size"
-            app:iconPadding="@dimen/button_icon_padding" />
+            app:iconPadding="@dimen/button_icon_padding"
+            app:cornerRadius="@dimen/corner_xlarge" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/log_copy_report"
             android:layout_width="wrap_content"
@@ -212,7 +223,8 @@
             android:text="Copy report"
             app:icon="@drawable/ic_copy"
             app:iconSize="@dimen/button_icon_size"
-            app:iconPadding="@dimen/button_icon_padding" />
+            app:iconPadding="@dimen/button_icon_padding"
+            app:cornerRadius="@dimen/corner_xlarge" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/log_share"
             style="@style/Widget.V2PLUS.Button.Outlined"
@@ -225,7 +237,8 @@
             android:text="Share"
             app:icon="@drawable/ic_share"
             app:iconSize="@dimen/button_icon_size"
-            app:iconPadding="@dimen/button_icon_padding" />
+            app:iconPadding="@dimen/button_icon_padding"
+            app:cornerRadius="@dimen/corner_xlarge" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/log_clear"
             style="@style/Widget.V2PLUS.Button.Text"
@@ -238,6 +251,7 @@
             android:text="Clear"
             app:icon="@drawable/ic_trash"
             app:iconSize="@dimen/button_icon_size"
-            app:iconPadding="@dimen/button_icon_padding" />
+            app:iconPadding="@dimen/button_icon_padding"
+            app:cornerRadius="@dimen/corner_xlarge" />
     </LinearLayout>
 </LinearLayout>

@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Telegram section header: blue, medium, uppercase. -->
+<!-- ExpressVPN section label: dark, bold, sentence case. -->
 <TextView
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/title"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingStart="@dimen/drawer_item_padding_h"
+    android:paddingStart="@dimen/space_20"
     android:paddingEnd="@dimen/screen_padding_h"
     android:paddingTop="@dimen/space_20"
     android:paddingBottom="@dimen/space_8"
     android:textAppearance="@style/TextAppearance.V2PLUS.SectionHeader"
-    android:textAllCaps="true" />
+    android:textColor="?attr/colorOnSurface"
+    android:textStyle="bold"
+    android:textAllCaps="false" />

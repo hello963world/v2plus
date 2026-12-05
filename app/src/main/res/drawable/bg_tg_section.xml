@@ -1,19 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Telegram section surface: flat, hairline top/bottom edges only. -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle">
-            <solid android:color="?attr/colorSurface" />
-        </shape>
-    </item>
-    <item android:height="@dimen/hairline" android:gravity="top">
-        <shape android:shape="rectangle">
-            <solid android:color="?attr/colorOutlineVariant" />
-        </shape>
-    </item>
-    <item android:height="@dimen/hairline" android:gravity="bottom">
-        <shape android:shape="rectangle">
-            <solid android:color="?attr/colorOutlineVariant" />
-        </shape>
-    </item>
-</layer-list>
+<!-- ExpressVPN section card: white rounded container on cream bg. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="@dimen/corner_large" />
+    <solid android:color="?attr/colorSurface" />
+    <stroke android:width="@dimen/hairline" android:color="?attr/colorOutlineVariant" />
+</shape>

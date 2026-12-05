@@ -3,8 +3,8 @@
   Software-update sheet: one layout for every updater state
   (checking / up to date / available / downloading / paused / ready /
   permission / error). AppUpdater shows/hides sections per state, so
-  the flow never dead-ends in a toast. Telegram palette via theme
-  attrs, Lucide badge icon, 4dp geometry tokens.
+  the flow never dead-ends in a toast. ExpressVPN language: cream
+  sheet, white rounded card, green accents, pill actions.
 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -149,9 +149,9 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_16"
             android:visibility="gone"
-            app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-            app:cardCornerRadius="@dimen/corner_medium"
-            app:cardElevation="0dp"
+            app:cardBackgroundColor="?attr/colorSurface"
+            app:cardCornerRadius="@dimen/corner_large"
+            app:cardElevation="2dp"
             app:strokeColor="?attr/colorOutlineVariant"
             app:strokeWidth="@dimen/hairline">
 
@@ -205,7 +205,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_24"
-            android:minHeight="@dimen/touch_target" />
+            android:minHeight="@dimen/touch_target"
+            app:cornerRadius="@dimen/corner_xlarge" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/update_secondary"
@@ -213,7 +214,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_8"
             android:minHeight="@dimen/touch_target"
-            style="@style/Widget.V2PLUS.Button.Outlined" />
+            style="@style/Widget.V2PLUS.Button.Outlined"
+            app:cornerRadius="@dimen/corner_xlarge" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/update_tertiary"
@@ -222,6 +224,7 @@
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="@dimen/space_4"
             android:minHeight="@dimen/touch_target"
-            style="@style/Widget.V2PLUS.Button.Text" />
+            style="@style/Widget.V2PLUS.Button.Text"
+            app:cornerRadius="@dimen/corner_xlarge" />
     </LinearLayout>
 </ScrollView>

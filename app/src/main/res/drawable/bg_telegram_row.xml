@@ -1,15 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Telegram list row: surface fill + full-bleed ripple. -->
+<!-- ExpressVPN settings row card: white rounded surface + ripple. -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="?attr/colorPrimaryContainer">
     <item android:id="@android:id/mask">
         <shape android:shape="rectangle">
+            <corners android:radius="@dimen/corner_medium" />
             <solid android:color="@android:color/white" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
+            <corners android:radius="@dimen/corner_medium" />
             <solid android:color="?attr/colorSurface" />
+            <stroke android:width="@dimen/hairline" android:color="?attr/colorOutlineVariant" />
         </shape>
     </item>
 </ripple>
