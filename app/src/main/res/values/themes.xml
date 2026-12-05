@@ -212,8 +212,20 @@
         <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
         <item name="android:letterSpacing">0</item>
     </style>
+    <!-- The DialogTitle view in Material's m3_alert_dialog_title has
+         no layout_width/layout_height attributes of its own: the stock
+         title-text style chain (Base.MaterialAlertDialog...Title.Text)
+         supplies wrap_content for both. Pointing
+         materialAlertDialogTitleTextStyle at a bare TextAppearance
+         therefore crashes every Material dialog inflation with
+         "You must supply a layout_width attribute". This style parents
+         the stock widget style (keeping its layout params) and swaps
+         in the V2PLUS text appearance instead. -->
+    <style name="Widget.V2PLUS.DialogTitle" parent="MaterialAlertDialog.Material3.Title.Text">
+        <item name="android:textAppearance">@style/TextAppearance.V2PLUS.DialogTitle</item>
+    </style>
     <style name="ThemeOverlay.V2PLUS.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
-        <item name="materialAlertDialogTitleTextStyle">@style/TextAppearance.V2PLUS.DialogTitle</item>
+        <item name="materialAlertDialogTitleTextStyle">@style/Widget.V2PLUS.DialogTitle</item>
         <item name="materialAlertDialogBodyTextStyle">@style/TextAppearance.V2PLUS.DialogBody</item>
         <item name="shapeAppearanceMediumComponent">@style/Shape.V2PLUS.Dialog</item>
         <item name="buttonBarButtonStyle">@style/Widget.V2PLUS.Button.Dialog</item>
