@@ -16,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.hamkar.v2plus.R
 import com.hamkar.v2plus.bg.VPNService
+import com.hamkar.v2plus.core.log.AppLog
 import io.nekohasekai.libbox.CommandServer
 import io.nekohasekai.libbox.CommandServerHandler
 import io.nekohasekai.libbox.Libbox
@@ -189,6 +190,7 @@ class CoreDispatcher(
             return
         }
         userIntentConnected = true
+        AppLog.i("Core", "connect requested: profile=$profileName coreType=$coreType status=$status")
         val gen = ++generation
         reconnectJob?.cancel()
         reconnectJob = null
@@ -271,6 +273,7 @@ class CoreDispatcher(
      * block traffic + bounded reconnect, or clean teardown.
      */
     private fun onTunnelDropped(reason: String) {
+        AppLog.w("Core", "tunnel dropped: $reason (status=$status killSwitch=${AppState.killSwitchEnabled})")
         val phase = when (status) {
             Status.Started -> KillSwitchPolicy.Phase.Connected
             Status.Starting -> KillSwitchPolicy.Phase.Connecting
@@ -403,6 +406,7 @@ class CoreDispatcher(
     }
 
     override fun serviceReload() {
+        AppLog.i("Core", "serviceReload callback (status=$status)")
         if (status != Status.Started) return
         status = Status.Starting
         scope.launch {
@@ -439,6 +443,7 @@ class CoreDispatcher(
         if (message == null) return
         // No error return on the Go side: never throw from here.
         try {
+            AppLog.d("sing-box", message)
             Log.d(TAG, message)
             writeLog(message)
         } catch (ignored: Exception) {
@@ -614,6 +619,7 @@ class CoreDispatcher(
         }
 
         CoreBridge.broadcastConnectionState(service, VPNService.STATE_CONNECTED)
+        AppLog.i("Core", "tunnel started: profile=$profileName coreType=$coreType")
         status = Status.Started
         AppState.isConnected = true
         ensureForeground()
@@ -632,6 +638,7 @@ class CoreDispatcher(
     }
 
     private fun onStartError(e: Exception) {
+        AppLog.e("Core", "service start failed", e)
         Log.w(TAG, "service start failed", e)
         CrashLog.record("CoreDispatcher start failed", e)
         Log.e("V2PLUS-Connect", "connect failed: ${e.message}", e)

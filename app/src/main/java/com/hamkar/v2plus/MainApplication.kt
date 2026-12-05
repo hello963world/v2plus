@@ -7,6 +7,7 @@ import android.util.Base64
 import android.util.Log
 import com.hamkar.v2plus.core.AppState
 import com.hamkar.v2plus.core.CrashLog
+import com.hamkar.v2plus.core.log.AppLog
 import com.hamkar.v2plus.core.SelectionRestore
 import com.hamkar.v2plus.data.SettingsStore
 import com.hamkar.v2plus.types.Country
@@ -41,7 +42,9 @@ class MainApplication : Application() {
         super.onCreate()
         val appCtx = applicationContext
         AppState.appCtx = appCtx
+        AppLog.init(appCtx)
         CrashLog.install(appCtx)
+        AppLog.i("App", "MainApplication.onCreate start")
 
         // 1 + 2: assets dir and the Go environment.
         val assetsPath = resolveAssetsDir()

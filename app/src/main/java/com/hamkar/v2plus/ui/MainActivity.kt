@@ -42,6 +42,7 @@ import com.hamkar.v2plus.core.AppState
 import com.hamkar.v2plus.core.CoreBridge
 import com.hamkar.v2plus.core.DefaultNetworkMonitor
 import com.hamkar.v2plus.core.SelectionRestore
+import com.hamkar.v2plus.core.log.AppLog
 import com.hamkar.v2plus.data.SettingsStore
 import com.hamkar.v2plus.types.ServerConfig
 
@@ -195,6 +196,12 @@ class MainActivity : AppCompatActivity(),
     // -- FAB / connection state -------------------------------------------------
 
     private fun onFabClicked() {
+        AppLog.i(
+            "UI",
+            "connect FAB tapped: connected=${AppState.isConnected} " +
+                "blocking=${AppState.isKillSwitchBlocking} coreAvailable=${AppState.coreAvailable} " +
+                "selected=${AppState.selectedConfig?.name}"
+        )
         if (AppState.isConnected || AppState.isKillSwitchBlocking) {
             // Explicit user disconnect; also releases a kill-switch
             // block (user intent always wins).
@@ -340,6 +347,7 @@ class MainActivity : AppCompatActivity(),
             R.id.nav_settings -> startActivity(Intent(this, SettingsActivity::class.java))
             R.id.nav_split -> startActivity(Intent(this, PerAppTunnelingActivity::class.java))
             R.id.nav_rmsub -> removeSubscription()
+            R.id.nav_logs -> startActivity(Intent(this, LogActivity::class.java))
             R.id.nav_app_update -> AppUpdater.check(this)
             R.id.nav_exit -> finishAffinity()
             R.id.nav_darkmode -> return false

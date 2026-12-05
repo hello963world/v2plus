@@ -120,6 +120,10 @@
             android:name="com.hamkar.v2plus.ui.PerAppTunnelingActivity"
             android:exported="false" />
 
+        <activity
+            android:name="com.hamkar.v2plus.ui.LogActivity"
+            android:exported="false" />
+
         <!-- Shares only the downloaded update APK (cache/files
              updates/ dirs, see res/xml/file_paths.xml) with the
              system installer. The authority is the expanded

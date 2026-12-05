@@ -3,6 +3,7 @@ package com.hamkar.v2plus.core
 import android.content.Context
 import android.os.Build
 import android.util.Log
+import com.hamkar.v2plus.core.log.AppLog
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -34,6 +35,8 @@ object CrashLog {
         logFile = File(context.filesDir, FILE_NAME)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            AppLog.e("Crash", "UNCAUGHT on thread ${thread.name}", throwable)
+            AppLog.flush()
             record("uncaught on thread ${thread.name}", throwable)
             if (previous != null) {
                 previous.uncaughtException(thread, throwable)
@@ -47,6 +50,7 @@ object CrashLog {
 
     /** Append one failure report; never throws. */
     fun record(what: String, throwable: Throwable) {
+        AppLog.w("CrashLog", what, throwable)
         try {
             val file = logFile ?: return
             val trace = StringWriter().also { throwable.printStackTrace(PrintWriter(it)) }

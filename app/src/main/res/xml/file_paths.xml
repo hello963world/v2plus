@@ -11,4 +11,7 @@
     <files-path
         name="update_files"
         path="updates/" />
+    <cache-path
+        name="log_cache"
+        path="logs/" />
 </paths>

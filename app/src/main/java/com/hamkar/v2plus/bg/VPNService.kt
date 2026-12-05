@@ -15,6 +15,7 @@ import android.os.Process
 import android.system.OsConstants
 import android.util.Log
 import com.hamkar.v2plus.core.AppState
+import com.hamkar.v2plus.core.log.AppLog
 import com.hamkar.v2plus.core.CoreDispatcher
 import com.hamkar.v2plus.core.DefaultNetworkMonitor
 import com.hamkar.v2plus.core.NetworkInterfaceArrayIterator
@@ -95,6 +96,7 @@ class VPNService : VpnService(), PlatformInterface {
         dispatcher.profileName = name ?: ""
         dispatcher.outboundJson = outbound
         dispatcher.coreType = coreType ?: ""
+        AppLog.i("VPN", "onStartCommand: profile=$name coreType=$coreType outboundBytes=${outbound.length}")
 
         // start() also handles switching servers while connected and
         // connecting out of the kill-switch blocked state; it is an
@@ -116,6 +118,7 @@ class VPNService : VpnService(), PlatformInterface {
     }
 
     override fun onRevoke() {
+        AppLog.w("VPN", "onRevoke: VPN permission revoked by system/user")
         // Permission revoked (user disabled the VPN in system
         // settings, or another VPN took over). Android has already
         // torn the TUN down and we cannot re-establish a blocking
@@ -244,7 +247,9 @@ class VPNService : VpnService(), PlatformInterface {
     }
 
     override fun openTun(options: TunOptions): Int {
+        AppLog.i("VPN", "openTun: mtu=${options.mtu}")
         if (prepare(this) != null) {
+            AppLog.e("VPN", "openTun: missing VPN permission")
             throw IllegalStateException("android: missing vpn permission")
         }
         val builder = Builder()

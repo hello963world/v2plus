@@ -22,6 +22,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.hamkar.v2plus.R
+import com.hamkar.v2plus.core.log.AppLog
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -113,8 +114,9 @@ object AppUpdater {
         override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
     }
 
-    /** Entry point from the drawer "به‌روزرسانی نرم‌افزار" item. */
+    /** Entry point from the drawer "Software update" item. */
     fun check(activity: Activity) {
+        AppLog.i("Updater", "software update check requested")
         ensureLifecycleCallbacks(activity)
         foregroundActivity = WeakReference(activity)
         when (phase) {

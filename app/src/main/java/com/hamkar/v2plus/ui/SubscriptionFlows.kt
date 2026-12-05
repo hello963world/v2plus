@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import com.hamkar.v2plus.MainApplication
+import com.hamkar.v2plus.core.log.AppLog
 import com.hamkar.v2plus.core.AppState
 import com.hamkar.v2plus.core.CoreBridge
 import com.hamkar.v2plus.core.SelectionRestore
@@ -117,7 +118,11 @@ object SubscriptionFlows {
         val host = host ?: return
         // Serialize: a second press (or a racing entry point) while an
         // update is in flight is a no-op instead of a competing fetch.
-        if (!updateInFlight.compareAndSet(false, true)) return
+        if (!updateInFlight.compareAndSet(false, true)) {
+            AppLog.d("Subscription", "update ignored: already in flight")
+            return
+        }
+        AppLog.i("Subscription", "update started (configs=${AppState.configs.size})")
         AppState.isUpdating = true
         // Invalidate in-flight ping results for the outgoing list and
         // stop its probes; their writes are generation-guarded anyway.
@@ -131,6 +136,7 @@ object SubscriptionFlows {
             try {
                 fetchSubscription()
             } catch (e: Exception) {
+                AppLog.e("Subscription", "update failed unexpectedly", e)
                 // fetchSubscription handles its own known failures; this
                 // keeps an unexpected throw (e.g. from the Go bridge)
                 // from leaving isUpdating stuck true until app restart.
@@ -297,6 +303,7 @@ object SubscriptionFlows {
         val host = host ?: return
         if (AppState.isUpdating) return
         if (!pingInFlight.compareAndSet(false, true)) return
+        AppLog.i("Ping", "ping-all started (configs=${AppState.configs.size})")
         AppState.isPinging = true
         runOnUi {
             host.lockOrientation()
@@ -412,7 +419,11 @@ object SubscriptionFlows {
         // Re-sync selection with the highlighted row first: a subscription
         // update replaces the config list, so the cached selectedConfig
         // may point at a superseded entry (or a stale position).
-        val selected = SelectionRestore.restoreSelection() ?: return
+        val selected = SelectionRestore.restoreSelection() ?: run {
+            AppLog.w("Connect", "connectSelected: no selected server")
+            return
+        }
+        AppLog.i("Connect", "connectSelected: server=${selected.name} proto=${selected.proto} fromTile=$fromTile")
         if (selected.name == MainApplication.AUTO_CONNECT_NAME) {
             autoConnect(fromTile)
             return
@@ -431,6 +442,7 @@ object SubscriptionFlows {
                 }
                 selected.proto = formatProto(result, tileStyle = fromTile)
                 selected.pingVal = if (result.delay > 0) result.delay else -1L
+                AppLog.i("Connect", "analyze ok: core=${result.core} delay=${result.delay}ms; starting VPN service")
                 CoreBridge.startVpnService(
                     AppState.appCtx, selected.name, result.outbound, result.core
                 )
@@ -440,6 +452,7 @@ object SubscriptionFlows {
                     AppState.isAutoConnecting = false
                 }
             } catch (e: Exception) {
+                AppLog.e("Connect", "connect failed for server=${selected.name}", e)
                 selected.pingVal = -1L
                 val index = AppState.configs.indexOf(selected)
                 if (index >= 0) runOnUi { host?.notifyConfigChanged(index) }
@@ -509,6 +522,7 @@ object SubscriptionFlows {
                     }
                 } catch (e: Exception) {
                     config.pingVal = -1L
+                    AppLog.e("Connect", "auto-connect candidate failed: ${config.name}", e)
                     if (claimedWin) {
                         // Winner failed to start the VPN: release the
                         // claim so the all-failed path below can fire.
