@@ -13,4 +13,10 @@
     <attr name="drawerGradientEnd" format="color" />
     <attr name="bottomGradientStart" format="color" />
     <attr name="bottomGradientEnd" format="color" />
+    <!-- Log level colors, resolved per theme so the single logs
+         layout matches LogActivity rows in light and dark. -->
+    <attr name="logDebugColor" format="color" />
+    <attr name="logInfoColor" format="color" />
+    <attr name="logWarnColor" format="color" />
+    <attr name="logErrorColor" format="color" />
 </resources>

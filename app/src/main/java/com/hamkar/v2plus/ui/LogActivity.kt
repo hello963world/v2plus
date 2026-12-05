@@ -14,6 +14,7 @@ import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -91,7 +92,7 @@ class LogActivity : AppCompatActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
         list = findViewById(R.id.log_list)
-        adapter = LogAdapter(AppState.isDarkMode)
+        adapter = LogAdapter(this, AppState.isDarkMode)
         list.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         with(Motion) { list.configureSmoothMotion() }
         list.adapter = adapter
@@ -216,7 +217,7 @@ class LogActivity : AppCompatActivity() {
         }.start()
     }
 
-    private class LogAdapter(private val dark: Boolean) :
+    private class LogAdapter(context: Context, dark: Boolean) :
         RecyclerView.Adapter<LogAdapter.Holder>() {
 
         private val items = ArrayList<LogEntry>()
@@ -259,14 +260,18 @@ class LogActivity : AppCompatActivity() {
 
         override fun getItemCount(): Int = items.size
 
-        // Precomputed once: parseColor per bind (x2) is hot-path waste.
+        // Precomputed once from semantic color tokens (colors.xml),
+        // the same tokens the filter chips resolve via theme attrs.
         private val levelColors: IntArray = intArrayOf(
-            if (dark) 0xFF9E9E9E.toInt() else 0xFF757575.toInt(),
-            if (dark) 0xFF90CAF9.toInt() else 0xFF1565C0.toInt(),
-            if (dark) 0xFFA5D6A7.toInt() else 0xFF2E7D32.toInt(),
-            if (dark) 0xFFFFCC80.toInt() else 0xFFE65100.toInt(),
-            if (dark) 0xFFEF9A9A.toInt() else 0xFFC62828.toInt(),
-        )
+            R.color.log_verbose_dark, R.color.log_debug_dark,
+            R.color.log_info_dark, R.color.log_warn_dark, R.color.log_error_dark,
+        ).let { darkIds ->
+            val ids = if (dark) darkIds else intArrayOf(
+                R.color.log_verbose_light, R.color.log_debug_light,
+                R.color.log_info_light, R.color.log_warn_light, R.color.log_error_light,
+            )
+            IntArray(ids.size) { ContextCompat.getColor(context, ids[it]) }
+        }
 
         private fun colorFor(level: LogLevel): Int = levelColors[level.ordinal]
 

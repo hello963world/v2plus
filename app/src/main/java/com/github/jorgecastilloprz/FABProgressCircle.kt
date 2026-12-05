@@ -370,25 +370,19 @@ class FABProgressCircle @JvmOverloads constructor(
         ConnectButtonState.BLOCKED -> 0f
     }
 
+    private fun token(id: Int): Int = context.getColor(id)
+
+    /** ExpressVPN-style: the power disc itself is white in every
+     *  state; state colour lives in the rings and the power glyph. */
     private fun paletteFor(
         state: ConnectButtonState,
         dark: Boolean,
-    ): Pair<Int, Int> = when (state) {
-        ConnectButtonState.DISCONNECTED -> if (dark) {
-            0xFF546B7D.toInt() to 0xFF34495E.toInt()
-        } else {
-            0xFF6B8296.toInt() to 0xFF46586B.toInt()
-        }
-        ConnectButtonState.CONNECTING -> if (dark) {
-            0xFF64B5EF.toInt() to 0xFF2E8FD0.toInt()
-        } else {
-            0xFF2AABEE.toInt() to 0xFF1773B8.toInt()
-        }
-        ConnectButtonState.CONNECTED -> if (dark) {
-            0xFF64B5EF.toInt() to 0xFF2481CC.toInt()
-        } else {
-            0xFF2AABEE.toInt() to 0xFF1773B8.toInt()
-        }
-        ConnectButtonState.BLOCKED -> 0xFFF59E0B.toInt() to 0xFFD97706.toInt()
+    ): Pair<Int, Int> = 0xFFFFFFFF.toInt() to 0xFFF4F1EA.toInt()
+
+    private fun ringFor(state: ConnectButtonState, dark: Boolean): Int = when (state) {
+        ConnectButtonState.DISCONNECTED -> if (dark) 0xFF7F91A4.toInt() else 0xFF707579.toInt()
+        ConnectButtonState.CONNECTING,
+        ConnectButtonState.CONNECTED -> if (dark) 0xFF64B5EF.toInt() else 0xFF2481CC.toInt()
+        ConnectButtonState.BLOCKED -> 0xFFF59E0B.toInt()
     }
 }

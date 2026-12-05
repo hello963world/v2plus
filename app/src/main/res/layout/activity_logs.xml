@@ -58,7 +58,7 @@
                     android:text="All" />
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_debug"
-                    android:textColor="#1E88C7"
+                    android:textColor="?attr/logDebugColor"
                     style="@style/Widget.Material3.Chip.Filter"
                     app:chipBackgroundColor="@color/chip_log_bg"
                     app:chipStrokeColor="?attr/colorOutlineVariant"
@@ -71,7 +71,7 @@
                     android:text="Debug+" />
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_info"
-                    android:textColor="#0B8A5F"
+                    android:textColor="?attr/logInfoColor"
                     style="@style/Widget.Material3.Chip.Filter"
                     app:chipBackgroundColor="@color/chip_log_bg"
                     app:chipStrokeColor="?attr/colorOutlineVariant"
@@ -84,7 +84,7 @@
                     android:text="Info+" />
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_warn"
-                    android:textColor="#D97706"
+                    android:textColor="?attr/logWarnColor"
                     style="@style/Widget.Material3.Chip.Filter"
                     app:chipBackgroundColor="@color/chip_log_bg"
                     app:chipStrokeColor="?attr/colorOutlineVariant"
@@ -97,7 +97,7 @@
                     android:text="Warn+" />
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_error"
-                    android:textColor="#D93025"
+                    android:textColor="?attr/logErrorColor"
                     style="@style/Widget.Material3.Chip.Filter"
                     app:chipBackgroundColor="@color/chip_log_bg"
                     app:chipStrokeColor="?attr/colorOutlineVariant"

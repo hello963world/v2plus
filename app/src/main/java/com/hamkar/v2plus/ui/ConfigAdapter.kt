@@ -247,6 +247,11 @@ class ConfigAdapter(
         else -> R.drawable.ic_servers // generic Lucide server icon
     }
 
+    // Semantic color tokens (colors.xml), cached per resource id.
+    private val tokenCache = HashMap<Int, Int>()
+    private fun token(id: Int): Int =
+        tokenCache.getOrPut(id) { ContextCompat.getColor(context, id) }
+
     private fun bindPing(holder: Holder, config: ServerConfig, dark: Boolean, animate: Boolean) {
         // Three distinct states: measured (>0), not measured yet (0 —
         // e.g. a config that just arrived via subscription update), and
@@ -255,30 +260,32 @@ class ConfigAdapter(
         val (color, text) = when {
             config.pingVal > 0 ->
                 (when {
-                    dark && holder.bindingAdapterPosition == AppState.selectedPos -> Color.rgb(128, 245, 196)
-                    dark -> Color.rgb(10, 207, 131)
-                    else -> Color.rgb(0, 108, 68)
+                    dark && holder.bindingAdapterPosition == AppState.selectedPos -> token(R.color.ping_good_selected_dark)
+                    dark -> token(R.color.ping_good_dark)
+                    else -> token(R.color.ping_good_light)
                 }) to
                     if (config.pingVal > 999) "ping: 999+ms" else "ping: ${config.pingVal}ms"
             config.pingVal < 0 ->
                 (when {
-                    dark && holder.bindingAdapterPosition == AppState.selectedPos -> Color.rgb(255, 208, 208)
-                    dark -> Color.rgb(255, 107, 107)
-                    else -> Color.rgb(185, 32, 22)
+                    dark && holder.bindingAdapterPosition == AppState.selectedPos -> token(R.color.ping_bad_selected_dark)
+                    dark -> token(R.color.ping_bad_dark)
+                    else -> token(R.color.ping_bad_light)
                 }) to
                     "ping: failed"
             else ->
                 (when {
-                    dark && holder.bindingAdapterPosition == AppState.selectedPos -> Color.rgb(214, 228, 240)
-                    dark -> Color.rgb(145, 163, 182)
-                    else -> Color.rgb(95, 102, 109)
+                    dark && holder.bindingAdapterPosition == AppState.selectedPos -> token(R.color.ping_neutral_selected_dark)
+                    dark -> token(R.color.ping_neutral_dark)
+                    else -> token(R.color.ping_neutral_light)
                 }) to
                     "ping: —"
         }
         holder.pingView.setTextColor(color)
-        holder.pingView.backgroundTintList = ColorStateList.valueOf(
-            Color.argb(20, Color.red(color), Color.green(color), Color.blue(color))
-        )
+        val tint = Color.argb(20, Color.red(color), Color.green(color), Color.blue(color))
+        if (holder.pingView.tag != tint) {
+            holder.pingView.tag = tint
+            holder.pingView.backgroundTintList = tintList(tint)
+        }
         if (animate) {
             with(Motion) { holder.pingView.setTextAnimated(text) }
         } else {
@@ -323,43 +330,33 @@ class ConfigAdapter(
             config.pingVal < 0 -> "ping failed"
             else -> "ping not measured"
         }
-        holder.bodyLayout.contentDescription = buildString {
+        val description = buildString {
             append(holder.nameView.text)
             if (holder.groupView.text.isNotEmpty()) append(", ").append(holder.groupView.text)
             if (config.proto.isNotEmpty()) append(", ").append(config.proto)
             append(", ").append(ping)
             if (selected) append(", selected")
         }
+        if (holder.bodyLayout.contentDescription != description) {
+            holder.bodyLayout.contentDescription = description
+        }
         val secondary = when {
-            selected && dark -> Color.rgb(199, 214, 228) // 5.49:1 on #2B5278
-            selected -> Color.rgb(84, 98, 110) // 5.41:1 on #E3F0FA
-            dark -> Color.rgb(127, 145, 164) // 5.03:1 on #17212B
-            else -> Color.rgb(112, 117, 121) // 4.66:1 on #FFFFFF
+            selected && dark -> token(R.color.row_secondary_selected_dark) // on selected bg
+            selected -> token(R.color.row_secondary_selected_light) // on selected bg
+            dark -> token(R.color.row_secondary_dark) // on dark surface
+            else -> token(R.color.row_secondary_light) // on white
         }
         holder.protoView.setTextColor(secondary)
         holder.groupView.setTextColor(secondary)
-        holder.brandIcon.imageTintList = ColorStateList.valueOf(secondary)
+        if (holder.brandIcon.imageTintList?.defaultColor != secondary) {
+            holder.brandIcon.imageTintList = tintList(secondary)
+        }
     }
 
     private fun bindClickable(holder: Holder) {
-        if (clickable) {
-            holder.itemView.alpha = 1.0f
-            holder.bodyLayout.setOnClickListener {
-                val position = holder.bindingAdapterPosition
-                if (position == RecyclerView.NO_POSITION) return@setOnClickListener
-                val previous = AppState.selectedPos
-                AppState.selectedConfig = configs[position]
-                AppState.selectedPos = position
-                SettingsStore.selectedPos = position
-                if (previous in configs.indices && previous != position) {
-                    notifyItemChanged(previous, PAYLOAD_SELECTION)
-                }
-                notifyItemChanged(position, PAYLOAD_SELECTION)
-            }
-        } else {
-            holder.itemView.alpha = 0.8f
-            holder.bodyLayout.setOnClickListener(null)
-        }
+        // Listener is installed once in onCreateViewHolder and
+        // checks [clickable] at click time; bind only sets alpha.
+        holder.itemView.alpha = if (clickable) 1.0f else 0.8f
     }
 
     override fun onViewRecycled(holder: Holder) {

@@ -51,7 +51,9 @@
     <dimen name="corner_button">12dp</dimen>
     <dimen name="corner_field">12dp</dimen>
     <dimen name="corner_card">16dp</dimen>
-    <dimen name="corner_sheet">20dp</dimen>
+    <dimen name="corner_sheet">24dp</dimen>
+    <dimen name="corner_pill">999dp</dimen> <!-- fully rounded pill -->
+    <dimen name="text_avatar">24sp</dimen>
 
     <!-- Drawer -->
     <dimen name="drawer_width">288dp</dimen>

@@ -55,7 +55,7 @@
                 android:layout_marginTop="@dimen/space_2"
                 android:text="@string/clipboard_import_subtitle"
                 android:textAppearance="@style/TextAppearance.V2PLUS.Caption"
-                android:textColor="#D9FFFFFF" />
+                android:textColor="@color/on_gradient_secondary" />
         </LinearLayout>
     </LinearLayout>
     <LinearLayout
