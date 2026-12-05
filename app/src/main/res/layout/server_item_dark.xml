@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Express server row: full-bleed flat row (no card margins,
-     radius or outline), square flag at the start, single-line title
+     radius or outline), 4:3 flag at the start, single-line title
      with brand subtitle, right-aligned protocol/ping meta, and a
      hairline divider inset to the text column (72dp). Selection is
      a flat tint on the row; pressed state is the platform ripple. -->
@@ -33,10 +33,10 @@
             <ImageView
                 android:id="@+id/config_contry"
                 android:layout_width="@dimen/server_flag_size"
-                android:layout_height="@dimen/server_flag_size"
+                android:layout_height="@dimen/server_flag_height"
                 android:background="@drawable/bg_flag_frame"
                 android:clipToOutline="true"
-                android:scaleType="matrix"
+                android:scaleType="centerCrop"
                 android:contentDescription="@null"
                 android:importantForAccessibility="no" />
             <LinearLayout

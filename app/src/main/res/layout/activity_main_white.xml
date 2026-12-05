@@ -150,7 +150,7 @@
                             <ImageView
                                 android:id="@+id/home_selected_flag"
                                 android:layout_width="@dimen/home_flag_size"
-                                android:layout_height="@dimen/home_flag_size"
+                                android:layout_height="@dimen/home_flag_height"
                                 android:background="@drawable/bg_flag_frame"
                                 android:clipToOutline="true"
                                 android:scaleType="centerCrop"
@@ -366,7 +366,7 @@
                                 <ImageView
                                     android:id="@+id/home_map_flag"
                                     android:layout_width="@dimen/home_map_flag_size"
-                                    android:layout_height="@dimen/home_map_flag_size"
+                                    android:layout_height="@dimen/home_map_flag_height"
                                     android:background="@drawable/bg_flag_frame"
                                     android:clipToOutline="true"
                                     android:scaleType="centerCrop"

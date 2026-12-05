@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- VPN Locations country group header: square flag, country name,
+<!-- VPN Locations country group header: 4:3 flag, country name,
      location count, expand/collapse chevron (rotated when open). -->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
@@ -18,10 +18,10 @@
     <ImageView
         android:id="@+id/location_country_flag"
         android:layout_width="@dimen/server_flag_size"
-        android:layout_height="@dimen/server_flag_size"
+        android:layout_height="@dimen/server_flag_height"
         android:background="@drawable/bg_flag_frame"
         android:clipToOutline="true"
-        android:scaleType="matrix"
+        android:scaleType="centerCrop"
         android:contentDescription="@null"
         android:importantForAccessibility="no" />
     <LinearLayout

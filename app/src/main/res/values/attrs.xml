@@ -13,16 +13,15 @@
     <attr name="drawerGradientEnd" format="color" />
     <attr name="bottomGradientStart" format="color" />
     <attr name="bottomGradientEnd" format="color" />
-    <!-- Home hero concentric-arc bands, outermost to innermost
-         (ExpressVPN-style; per-theme values in themes.xml). -->
-    <attr name="heroArcOuter" format="color" />
-    <attr name="heroArcMid" format="color" />
-    <attr name="heroArcInner" format="color" />
-    <attr name="heroArcCore" format="color" />
-    <attr name="heroArcOffOuter" format="color" />
-    <attr name="heroArcOffMid" format="color" />
-    <attr name="heroArcOffInner" format="color" />
-    <attr name="heroArcOffCore" format="color" />
+    <!-- Home hero smooth radial gradient stops, core to edge
+         (per-theme values in themes.xml). Off* is the desaturated
+         disconnected variant. -->
+    <attr name="heroGradientStart" format="color" />
+    <attr name="heroGradientCenter" format="color" />
+    <attr name="heroGradientEnd" format="color" />
+    <attr name="heroGradientOffStart" format="color" />
+    <attr name="heroGradientOffCenter" format="color" />
+    <attr name="heroGradientOffEnd" format="color" />
     <!-- Log level colors, resolved per theme so the single logs
          layout matches LogActivity rows in light and dark. -->
     <attr name="logDebugColor" format="color" />

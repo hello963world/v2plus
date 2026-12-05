@@ -1,36 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Disconnected hero (design-expressvpn.md D18): same concentric
-     arc geometry as bg_home_hero, but desaturated grey bands
-     (#A3ACB1 family, sampled from the official disconnected UI).
-     MainActivity swaps the hero background in refreshHome(). -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle">
-            <solid android:color="?attr/heroArcOffOuter" />
-        </shape>
-    </item>
-    <item
-        android:width="720dp"
-        android:height="360dp"
-        android:gravity="bottom|center_horizontal">
-        <shape android:shape="oval">
-            <solid android:color="?attr/heroArcOffMid" />
-        </shape>
-    </item>
-    <item
-        android:width="520dp"
-        android:height="260dp"
-        android:gravity="bottom|center_horizontal">
-        <shape android:shape="oval">
-            <solid android:color="?attr/heroArcOffInner" />
-        </shape>
-    </item>
-    <item
-        android:width="320dp"
-        android:height="160dp"
-        android:gravity="bottom|center_horizontal">
-        <shape android:shape="oval">
-            <solid android:color="?attr/heroArcOffCore" />
-        </shape>
-    </item>
-</layer-list>
+<!-- Disconnected hero: same single radial gradient geometry as
+     bg_home_hero, but desaturated grey tones (#A3ACB1 family, sampled
+     from the official disconnected UI). MainActivity swaps the hero
+     background in refreshHome(). Per-theme colours: heroGradientOff*
+     attrs in themes.xml. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:type="radial"
+        android:centerX="0.5"
+        android:centerY="1.0"
+        android:gradientRadius="150%p"
+        android:startColor="?attr/heroGradientOffStart"
+        android:centerColor="?attr/heroGradientOffCenter"
+        android:endColor="?attr/heroGradientOffEnd" />
+</shape>

@@ -2,7 +2,7 @@
 <resources>
     <!-- V2PLUS design system: Material3 schemes derived from the
          ExpressVPN reference palette: light cream #F8F8EE / white cards /
-         hero bands #D7E021-#3FAE1E / Mint accent #0F866C,
+         hero radial gradient lime #C8DE2E to Mint / accent #0F866C,
          dark deep green-charcoal #0B1512/#16211C with brightened
          Mint accent #2FBF9B (spec §1.4 dark table).
          Activities pick Light/Dark at runtime from the
@@ -41,14 +41,12 @@
         <item name="bottomBarBackground">#FFFFFF</item>
         <item name="headerGradientStart">#54B50E</item>
         <item name="headerGradientEnd">#8CC902</item>
-        <item name="heroArcOuter">#3FAE1E</item>
-        <item name="heroArcMid">#79B527</item>
-        <item name="heroArcInner">#A9CE15</item>
-        <item name="heroArcCore">#D7E021</item>
-        <item name="heroArcOffOuter">#A3ACB1</item>
-        <item name="heroArcOffMid">#B7BEC2</item>
-        <item name="heroArcOffInner">#CDD2D5</item>
-        <item name="heroArcOffCore">#E4E8EA</item>
+        <item name="heroGradientStart">#C8DE2E</item>
+        <item name="heroGradientCenter">#3CAE7E</item>
+        <item name="heroGradientEnd">#F6F8EE</item>
+        <item name="heroGradientOffStart">#D8DDE0</item>
+        <item name="heroGradientOffCenter">#B4BBBF</item>
+        <item name="heroGradientOffEnd">#F5F6F1</item>
         <item name="drawerGradientStart">#F8F8EE</item>
         <item name="drawerGradientEnd">#E4F2E4</item>
         <item name="bottomGradientStart">#FFFFFF</item>
@@ -132,14 +130,12 @@
         <item name="bottomBarBackground">#16211C</item>
         <item name="headerGradientStart">#1E6B2E</item>
         <item name="headerGradientEnd">#2E8F1B</item>
-        <item name="heroArcOuter">#1E6B2E</item>
-        <item name="heroArcMid">#2E8F1B</item>
-        <item name="heroArcInner">#5FAE00</item>
-        <item name="heroArcCore">#8AC400</item>
-        <item name="heroArcOffOuter">#596267</item>
-        <item name="heroArcOffMid">#6E777D</item>
-        <item name="heroArcOffInner">#868F94</item>
-        <item name="heroArcOffCore">#A3ACB1</item>
+        <item name="heroGradientStart">#8AC400</item>
+        <item name="heroGradientCenter">#1E7A4F</item>
+        <item name="heroGradientEnd">#0B1512</item>
+        <item name="heroGradientOffStart">#7A838A</item>
+        <item name="heroGradientOffCenter">#394146</item>
+        <item name="heroGradientOffEnd">#0B1512</item>
         <item name="drawerGradientStart">#101B15</item>
         <item name="drawerGradientEnd">#1E2B24</item>
         <item name="bottomGradientStart">#1E2B24</item>
