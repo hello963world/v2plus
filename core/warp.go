@@ -48,12 +48,13 @@ import (
 type warpIdentity struct {
 	ID            string `json:"id"`
 	Token         string `json:"token,omitempty"`
-	PrivateKey    string `json:"private_key"`     // base64 WireGuard private key
-	PeerPublicKey string `json:"peer_public_key"` // base64
-	Endpoint      string `json:"endpoint"`        // host:port from registration (may be hostname)
-	IPv4          string `json:"ipv4"`            // interface address, e.g. 172.16.0.2/32 (keep as returned; normalize to /32 if bare)
-	IPv6          string `json:"ipv6"`            // interface address (normalize to /128 if bare)
-	Reserved      []byte `json:"reserved"`        // 3 bytes decoded from client_id
+	PrivateKey    string `json:"private_key"`              // base64 WireGuard private key
+	PeerPublicKey string `json:"peer_public_key"`          // base64
+	Endpoint      string `json:"endpoint"`                 // host:port from registration (may be hostname)
+	IPv4          string `json:"ipv4"`                     // interface address, e.g. 172.16.0.2/32 (keep as returned; normalize to /32 if bare)
+	IPv6          string `json:"ipv6"`                     // interface address (normalize to /128 if bare)
+	Reserved      []byte `json:"reserved"`                 // 3 bytes decoded from client_id
+	PreSharedKey  string `json:"pre_shared_key,omitempty"` // server-supplied WG PSK, if any
 	License       string `json:"license,omitempty"`
 }
 

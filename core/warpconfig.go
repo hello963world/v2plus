@@ -49,6 +49,9 @@ func warpEndpointObject(id *warpIdentity, endpoint string) (map[string]any, erro
 	if len(reserved) == 3 {
 		peer["reserved"] = reserved
 	}
+	if id.PreSharedKey != "" {
+		peer["pre_shared_key"] = id.PreSharedKey
+	}
 	return map[string]any{
 		"type":        "wireguard",
 		"tag":         "proxy-singbox",
@@ -164,8 +167,14 @@ func prepareWarp() (*warpIdentity, string, error) {
 
 // parseWarpOutbound interprets a server-supplied wireguard-core outbound
 // JSON as a Warp identity. Accepted shapes (dialect-neutral, tolerant):
-//   - sing-box WG endpoint/outbound: {private_key, address:[...],
-//     peers:[{address, port, public_key, reserved:[...]}]}
+//   - sing-box WG endpoint: {private_key, address:[...],
+//     peers:[{address, port, public_key, pre_shared_key, reserved:[...]}]}
+//   - legacy sing-box WG outbound (pre-endpoint, 1.10 era): {server,
+//     server_port, private_key, peer_public_key, pre_shared_key,
+//     local_address:[...], reserved:[...]}
+//   - xray WG outbound: {protocol:"wireguard", settings:{secretKey,
+//     address:[...], peers:[{publicKey, preSharedKey, endpoint,
+//     keepAlive}], reserved:[...]}}
 //   - flat warp-plus style: {private_key, public_key/peer_public_key,
 //     endpoint:"host:port", ipv4/address_v4, ipv6/address_v6,
 //     reserved:"base64"|[b,b,b], license}
@@ -178,63 +187,105 @@ func parseWarpOutbound(outbound string) (id *warpIdentity, endpoint string, ok b
 	if err := json.Unmarshal([]byte(outbound), &obj); err != nil {
 		return nil, "", false
 	}
+	// xray dialect nests everything under "settings".
+	root := obj
+	if settings, isObj := obj["settings"].(map[string]any); isObj {
+		root = settings
+	}
 	id = &warpIdentity{}
-	id.PrivateKey, _ = obj["private_key"].(string)
+	for _, k := range []string{"private_key", "secretKey", "secret_key"} {
+		if s, isStr := root[k].(string); isStr && s != "" {
+			id.PrivateKey = s
+			break
+		}
+	}
 	if id.PrivateKey == "" {
 		return nil, "", false
 	}
 	if v, isStr := obj["license"].(string); isStr {
 		id.License = v
 	}
-	// Addresses: sing-box list or flat fields.
-	if arr, isArr := obj["address"].([]any); isArr {
-		for _, a := range arr {
-			if s, isStr := a.(string); isStr {
-				if strings.Contains(s, ":") {
-					id.IPv6 = s
-				} else {
-					id.IPv4 = s
+	for _, k := range []string{"pre_shared_key", "preSharedKey", "psk"} {
+		if s, isStr := root[k].(string); isStr && s != "" {
+			id.PreSharedKey = s
+			break
+		}
+	}
+	// Addresses: sing-box/xray list (address or legacy local_address)
+	// or flat fields.
+	for _, key := range []string{"address", "local_address"} {
+		if arr, isArr := root[key].([]any); isArr {
+			for _, a := range arr {
+				if s, isStr := a.(string); isStr {
+					if strings.Contains(s, ":") {
+						id.IPv6 = s
+					} else {
+						id.IPv4 = s
+					}
 				}
 			}
 		}
 	}
 	for _, k := range []string{"ipv4", "address_v4", "v4"} {
-		if s, isStr := obj[k].(string); isStr && s != "" {
+		if s, isStr := root[k].(string); isStr && s != "" {
 			id.IPv4 = s
 		}
 	}
 	for _, k := range []string{"ipv6", "address_v6", "v6"} {
-		if s, isStr := obj[k].(string); isStr && s != "" {
+		if s, isStr := root[k].(string); isStr && s != "" {
 			id.IPv6 = s
 		}
 	}
-	// Peer: sing-box peers[0] or flat fields.
-	if peers, isArr := obj["peers"].([]any); isArr && len(peers) > 0 {
+	// Peer: sing-box/xray peers[0] or flat/legacy fields.
+	if peers, isArr := root["peers"].([]any); isArr && len(peers) > 0 {
 		if peer, isObj := peers[0].(map[string]any); isObj {
-			id.PeerPublicKey, _ = peer["public_key"].(string)
-			addr, _ := peer["address"].(string)
-			port := intOf(peer["port"])
-			if addr != "" && port != 0 {
-				endpoint = net.JoinHostPort(addr, strconv.Itoa(port))
+			for _, k := range []string{"public_key", "publicKey"} {
+				if s, isStr := peer[k].(string); isStr && s != "" {
+					id.PeerPublicKey = s
+					break
+				}
+			}
+			for _, k := range []string{"pre_shared_key", "preSharedKey"} {
+				if s, isStr := peer[k].(string); isStr && s != "" {
+					id.PreSharedKey = s
+					break
+				}
+			}
+			if s, isStr := peer["endpoint"].(string); isStr && s != "" {
+				endpoint = s
+			} else {
+				addr, _ := peer["address"].(string)
+				port := intOf(peer["port"])
+				if addr != "" && port != 0 {
+					endpoint = net.JoinHostPort(addr, strconv.Itoa(port))
+				}
 			}
 			id.Reserved = reservedBytes(peer["reserved"])
 		}
 	}
 	if id.PeerPublicKey == "" {
-		for _, k := range []string{"peer_public_key", "public_key"} {
-			if s, isStr := obj[k].(string); isStr && s != "" {
+		for _, k := range []string{"peer_public_key", "public_key", "publicKey"} {
+			if s, isStr := root[k].(string); isStr && s != "" {
 				id.PeerPublicKey = s
 				break
 			}
 		}
 	}
 	if endpoint == "" {
-		if s, isStr := obj["endpoint"].(string); isStr {
+		if s, isStr := root["endpoint"].(string); isStr && s != "" {
 			endpoint = s
 		}
 	}
+	// Legacy sing-box outbound: server/server_port is the peer endpoint.
+	if endpoint == "" {
+		if server, isStr := root["server"].(string); isStr && server != "" {
+			if port := intOf(root["server_port"]); port != 0 {
+				endpoint = net.JoinHostPort(server, strconv.Itoa(port))
+			}
+		}
+	}
 	if len(id.Reserved) == 0 {
-		id.Reserved = reservedBytes(obj["reserved"])
+		id.Reserved = reservedBytes(root["reserved"])
 	}
 	if id.PeerPublicKey == "" || endpoint == "" || (id.IPv4 == "" && id.IPv6 == "") {
 		return nil, "", false

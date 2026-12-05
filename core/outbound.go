@@ -44,20 +44,86 @@ func coreTag(core string) string {
 	return "proxy-singbox"
 }
 
+// legacyOutboundKeys are fields the subscription server may still emit
+// from the sing-box 1.10 era that sing-box v1.14.7's strict JSON decoder
+// rejects as unknown fields, which would fail the whole config at
+// connect time. They are stripped wherever they appear in the outbound.
+var legacyOutboundKeys = []string{
+	"inet4_address", "inet6_address",
+	"inet4_route_address", "inet6_route_address",
+	"inet4_route_exclude_address", "inet6_route_exclude_address",
+	"sniff", "sniff_override_destination", "sniff_timeout",
+}
+
+// sanitizeOutbound makes a server-supplied outbound acceptable to the
+// current cores without changing its meaning:
+//   - "allowInsecure" stripped recursively (xray v26 hard-errors on it)
+//   - legacy sing-box keys above stripped (strict decoder rejects them)
+//   - REALITY public keys normalized to raw base64url: servers/panels
+//     sometimes emit standard base64 with padding, which both cores
+//     reject ("illegal base64 data" / invalid "password")
+//   - a "detour" pointing at an outbound that does not exist in the
+//     generated config (only the proxy + "direct" are embedded) is
+//     dropped instead of failing box construction
+//   - string "server_port" coerced to a number
+func sanitizeOutbound(obj map[string]any) {
+	stripKeyRecursive(obj, "allowInsecure")
+	for _, k := range legacyOutboundKeys {
+		stripKeyRecursive(obj, k)
+	}
+	normalizeRealityKeys(obj)
+	if d, ok := obj["detour"].(string); ok && d != "direct" {
+		delete(obj, "detour")
+	}
+	if s, ok := obj["server_port"].(string); ok {
+		if n, err := strconv.Atoi(strings.TrimSpace(s)); err == nil {
+			obj["server_port"] = n
+		}
+	}
+}
+
+// normalizeRealityKeys rewrites REALITY public keys (sing-box
+// tls.reality.public_key, xray realitySettings.publicKey/password) from
+// standard padded base64 to the raw base64url form both cores require.
+// WireGuard keys elsewhere keep standard base64 and are untouched.
+func normalizeRealityKeys(v any) {
+	switch node := v.(type) {
+	case map[string]any:
+		for key, child := range node {
+			if key == "reality" || key == "realitySettings" {
+				if m, ok := child.(map[string]any); ok {
+					for _, k := range []string{"public_key", "publicKey", "password"} {
+						if s, ok := m[k].(string); ok {
+							m[k] = rawBase64URL(s)
+						}
+					}
+				}
+			}
+			normalizeRealityKeys(child)
+		}
+	case []any:
+		for _, child := range node {
+			normalizeRealityKeys(child)
+		}
+	}
+}
+
+func rawBase64URL(s string) string {
+	s = strings.TrimSpace(s)
+	s = strings.ReplaceAll(s, "+", "-")
+	s = strings.ReplaceAll(s, "/", "_")
+	return strings.TrimRight(s, "=")
+}
+
 // convertOutbound returns the single-outbound JSON for an entry, with the
-// tag for its core injected. Other fields pass through untouched --
-// protocol parameter defaults belong to the cores, not the glue -- with
-// one sanitization: "allowInsecure" is stripped recursively, because
-// current xray-core (v26.x) hard-errors on it instead of ignoring it
-// (RESEARCH_SINGBOX_XRAY.md section 2). Legacy sing-box fields in
-// server-supplied outbounds (1.10-era shapes) remain a compatibility risk
-// to test against the real subscription payload.
+// tag for its core injected. Protocol parameter defaults belong to the
+// cores, not the glue; the only rewriting is sanitizeOutbound above.
 func convertOutbound(e OutboundEntry) (string, error) {
 	obj, err := outboundObject(e)
 	if err != nil {
 		return "", err
 	}
-	stripKeyRecursive(obj, "allowInsecure")
+	sanitizeOutbound(obj)
 	obj["tag"] = coreTag(e.Core)
 	b, err := json.Marshal(obj)
 	if err != nil {

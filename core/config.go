@@ -159,6 +159,46 @@ func GenSingBoxTunToSocks(socksIP string, socksPort int64, irDirect bool) string
 	return out
 }
 
+// splitWireGuardEndpoint handles a server-supplied WireGuard outbound
+// (legacy pre-endpoint shape or endpoint shape) arriving in the sing-box
+// outbound slot: sing-box v1.14 has no wireguard outbound type, so the
+// identity is re-emitted as a WireGuard endpoint tagged "proxy-singbox"
+// (route.final / DNS detour keep working) and the outbound slot gets a
+// direct placeholder. Non-WireGuard outbounds pass through unchanged.
+func splitWireGuardEndpoint(outbound string) (slot, endpointsSuffix string) {
+	var obj map[string]any
+	if err := json.Unmarshal([]byte(outbound), &obj); err != nil || obj["type"] != "wireguard" {
+		return outbound, ""
+	}
+	id, endpoint, ok := parseWarpOutbound(outbound)
+	if !ok {
+		return outbound, ""
+	}
+	ep, err := warpEndpointObject(id, endpoint)
+	if err != nil {
+		return outbound, ""
+	}
+	epJSON, err := json.Marshal(ep)
+	if err != nil {
+		return outbound, ""
+	}
+	return `{ "type": "direct", "tag": "proxy-singbox-direct" }`,
+		`, "endpoints": [` + string(epJSON) + `]`
+}
+
+// injectEndpoints appends an endpoints array (from splitWireGuardEndpoint)
+// to a generated config, before its closing brace.
+func injectEndpoints(cfg, endpointsSuffix string) string {
+	if endpointsSuffix == "" {
+		return cfg
+	}
+	out := strings.TrimSuffix(strings.TrimSpace(cfg), "}") + endpointsSuffix + ` }`
+	if !json.Valid([]byte(out)) {
+		return ""
+	}
+	return out
+}
+
 // GenSingBoxConnJson is template B: TUN + mixed inbound, native sing-box
 // server outbound (already converted/tagged/sanitized by Sco). Returns ""
 // if the outbound is not valid JSON.
@@ -166,19 +206,20 @@ func GenSingBoxConnJson(outbound, listenIP string, listenPort int64, irDirect bo
 	if !json.Valid([]byte(outbound)) {
 		return ""
 	}
+	slot, endpoints := splitWireGuardEndpoint(outbound)
 	mixed := fmt.Sprintf(
 		`, { "listen": %s, "listen_port": %d, "tag": "mixed-in", "type": "mixed" }`,
 		strconv.Quote(listenIP), listenPort)
 	out, err := substitute(singBoxTemplate,
 		"%%INBOUNDS%%", tunInbound+mixed,
-		"%%OUTBOUND%%", outbound,
+		"%%OUTBOUND%%", slot,
 		"%%IRDIRECTRULES%%", irRules(irDirect),
 		"%%ASSETSPATH%%", assetsPath(),
 	)
 	if err != nil {
 		return ""
 	}
-	return out
+	return injectEndpoints(out, endpoints)
 }
 
 // GenSingBoxMixedJson is template C (proxy mode, no TUN). Not part of the
@@ -187,15 +228,16 @@ func GenSingBoxMixedJson(outbound, listenIP string, listenPort int64) string {
 	if !json.Valid([]byte(outbound)) {
 		return ""
 	}
+	slot, endpoints := splitWireGuardEndpoint(outbound)
 	out, err := substitute(singBoxMixedTemplate,
-		"%%OUTBOUND%%", outbound,
+		"%%OUTBOUND%%", slot,
 		"%%LISTENIP%%", listenIP,
 		"%%LISTENPORT%%", strconv.FormatInt(listenPort, 10),
 	)
 	if err != nil {
 		return ""
 	}
-	return out
+	return injectEndpoints(out, endpoints)
 }
 
 // GenXrayJson builds the xray-core config XrayPoint.Run starts: SOCKS
