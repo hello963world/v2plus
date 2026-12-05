@@ -9,7 +9,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.VpnService
@@ -32,6 +31,7 @@ import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.github.jorgecastilloprz.ConnectButtonState
 import com.github.jorgecastilloprz.FABProgressCircle
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.navigation.NavigationView
@@ -46,6 +46,9 @@ import com.hamkar.v2plus.core.SelectionRestore
 import com.hamkar.v2plus.core.log.AppLog
 import com.hamkar.v2plus.data.SettingsStore
 import com.hamkar.v2plus.types.ServerConfig
+import com.hamkar.v2plus.ui.ConnectButtonVisual.cancelConnectVisual
+import com.hamkar.v2plus.ui.ConnectButtonVisual.installConnectVisual
+import com.hamkar.v2plus.ui.ConnectButtonVisual.setConnectVisualState
 
 /**
  * Main screen: server list, connect FAB, drawer and toolbar actions.
@@ -94,13 +97,6 @@ class MainActivity : AppCompatActivity(),
         setContentView(if (dark) R.layout.activity_main_dark else R.layout.activity_main_white)
         applyEdgeToEdge()
         SubscriptionFlows.host = this
-
-        connectedTint = ColorStateList.valueOf(
-            ContextCompat.getColor(this, if (dark) R.color.connected_color_dark else R.color.connected_color_light)
-        )
-        disconnectedTint = ColorStateList.valueOf(
-            ContextCompat.getColor(this, if (dark) R.color.disconnected_color_dark else R.color.disconnected_color_light)
-        )
 
         val toolbar = findViewById<androidx.appcompat.widget.Toolbar>(
             if (dark) R.id.main_toolbar_dark else R.id.main_toolbar_white
@@ -156,11 +152,21 @@ class MainActivity : AppCompatActivity(),
         AppState.fabProgressCircle = findViewById<FABProgressCircle>(R.id.fabProgressCircle)
         AppState.layoutTest = findViewById(R.id.layout_test)
         AppState.tvTestState = findViewById(R.id.tv_test_state)
-        fab.backgroundTintList = if (AppState.isConnected) connectedTint else disconnectedTint
-        fab.contentDescription = if (AppState.isConnected) "Disconnect" else "Connect"
+        val initialFabState = when {
+            AppState.isKillSwitchBlocking -> ConnectButtonState.BLOCKED
+            AppState.isConnecting || AppState.isAutoConnecting -> ConnectButtonState.CONNECTING
+            AppState.isConnected -> ConnectButtonState.CONNECTED
+            else -> ConnectButtonState.DISCONNECTED
+        }
+        AppState.fabProgressCircle?.setConnectState(initialFabState, dark, animate = false)
+        fab.installConnectVisual(initialFabState)
+        fab.contentDescription = when (initialFabState) {
+            ConnectButtonState.BLOCKED -> "Kill switch blocking, tap to disconnect"
+            ConnectButtonState.CONNECTING -> "Connecting"
+            ConnectButtonState.CONNECTED -> "Disconnect"
+            else -> "Connect"
+        }
         fab.setOnClickListener { onFabClicked() }
-        with(Motion) { fab.installPressFeedback() }
-        if (AppState.isKillSwitchBlocking) showBlockedFab()
         with(Motion) {
             fab.animateIn(delayMs = 80)
             AppState.layoutTest?.animateIn(delayMs = 40)
@@ -240,10 +246,10 @@ class MainActivity : AppCompatActivity(),
     override fun onDestroy() {
         pingFlushHandler.removeCallbacks(pingFlushRunnable)
         if (::recyclerView.isInitialized) recyclerView.itemAnimator?.endAnimations()
-        AppState.fab?.let { with(Motion) { it.cancelMotion() } }
+        AppState.fab?.cancelConnectVisual()
+        AppState.fabProgressCircle?.cancelConnectVisual()
         toolbarActionView("Update subscription")?.let { with(Motion) { it.cancelButtonMotion() } }
         toolbarActionView("Ping all")?.let { with(Motion) { it.cancelButtonMotion() } }
-        AppState.fabProgressCircle?.hideProgress()
         if (::connProgress.isInitialized) connProgress.animate().cancel()
         if (::progressOverlay.isInitialized) progressOverlay.animate().cancel()
         hideSkeleton()
@@ -302,16 +308,11 @@ class MainActivity : AppCompatActivity(),
         }
         AppState.isConnecting = true
         lockOrientation()
-        AppState.fab?.let {
-            with(Motion) {
-                it.animateState(disconnectedTint, show = true)
-                it.startConnectingPulse()
-            }
-        }
-        AppState.fabProgressCircle?.apply {
-            setRingColor(connectedTint.defaultColor)
-            showProgress()
-        }
+        AppState.fab?.setConnectVisualState(ConnectButtonState.CONNECTING)
+        AppState.fabProgressCircle?.setConnectState(
+            ConnectButtonState.CONNECTING,
+            AppState.isDarkMode,
+        )
         AppState.tvTestState?.let { with(Motion) { it.setTextAnimated("Connecting…") } }
         SubscriptionFlows.toast("Connecting to the server…", long = false)
         with(Motion) { connProgress.setVisibleAnimated(true) }
@@ -327,9 +328,8 @@ class MainActivity : AppCompatActivity(),
             with(Motion) { it.setTextAnimated("Connected, tap to check connection") }
         }
         AppState.fabProgressCircle?.beginFinalAnimation()
-        AppState.fab?.let { with(Motion) { it.stopLoopPulse() } }
         AppState.fab?.contentDescription = "Disconnect"
-        AppState.fab?.let { with(Motion) { it.animateState(connectedTint, show = true) } }
+        AppState.fab?.setConnectVisualState(ConnectButtonState.CONNECTED)
         with(Motion) { connProgress.setVisibleAnimated(false) }
         AppState.selectedConfig?.let { toastLong(it.name) }
         setListClickable(false)
@@ -350,13 +350,12 @@ class MainActivity : AppCompatActivity(),
         AppState.isConnecting = false
         AppState.isAutoConnecting = false
         AppState.tvTestState?.let { with(Motion) { it.setTextAnimated("Not connected") } }
-        AppState.fabProgressCircle?.hideProgress()
-        AppState.fab?.let { with(Motion) { it.stopLoopPulse() } }
         if (AppState.isKillSwitchBlocking) {
             showBlockedFab()
         } else {
+            AppState.fabProgressCircle?.hideProgress()
             AppState.fab?.contentDescription = "Connect"
-            AppState.fab?.let { with(Motion) { it.animateState(disconnectedTint, show = true) } }
+            AppState.fab?.setConnectVisualState(ConnectButtonState.DISCONNECTED)
         }
         with(Motion) { connProgress.setVisibleAnimated(false) }
         setListClickable(true)
@@ -402,12 +401,15 @@ class MainActivity : AppCompatActivity(),
         }
     }
 
-    /** Kill-switch blocked FAB: amber tint + slow pulse, tap disconnects. */
+    /** Kill-switch blocked FAB: amber gradient + pulse ring, tap disconnects. */
     private fun showBlockedFab() {
         val fab = AppState.fab ?: return
-        fab.backgroundTintList = ColorStateList.valueOf(0xFFD97706.toInt())
         fab.contentDescription = "Kill switch blocking, tap to disconnect"
-        with(Motion) { fab.startBlockedPulse() }
+        AppState.fabProgressCircle?.setConnectState(
+            ConnectButtonState.BLOCKED,
+            AppState.isDarkMode,
+        )
+        fab.setConnectVisualState(ConnectButtonState.BLOCKED)
     }
 
     // -- toolbar ------------------------------------------------------------------

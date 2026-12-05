@@ -2,6 +2,10 @@
 <resources>
     <!-- Tag key for the FAB tint animator (see ui/Motion.kt). -->
     <item type="id" name="motion_fab_tint_animator" />
+    <item type="id" name="motion_connect_icon" />
+    <item type="id" name="motion_connect_state_animator" />
+    <item type="id" name="motion_connect_loop_animator" />
+    <item type="id" name="motion_connect_press_animator" />
 
     <!-- Shared-axis style window motion for secondary activities. -->
     <style name="Animation.V2PLUS.Window" parent="@android:style/Animation.Activity">

@@ -1,25 +1,52 @@
 package com.github.jorgecastilloprz
 
+import android.animation.ArgbEvaluator
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Shader
+import android.os.Build
+import android.os.SystemClock
+import android.provider.Settings
 import android.util.AttributeSet
 import android.view.View
+import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import com.hamkar.v2plus.R
+import kotlin.math.PI
+import kotlin.math.sin
 
 /** Listener for progress completion, mirroring the original library's interface. */
 interface FABProgressListener {
     fun onComplete()
 }
 
+/** Visual states for the connect button hosted by [FABProgressCircle]. */
+enum class ConnectButtonState {
+    DISCONNECTED,
+    CONNECTING,
+    CONNECTED,
+    BLOCKED,
+}
+
 /**
- * Vendored minimal replacement for the FABProgressCircle library
- * (com.github.jorgecastilloprz:FABProgressCircle), which is no longer
- * fetchable from JitPack. Draws a circular progress ring around the child
- * FAB. The app only hosts the view in its layout; the API surface kept here
- * matches the original library's public surface used by layouts/code.
+ * Connect-button stage.
+ *
+ * This started as a vendored minimal replacement for FABProgressCircle, but
+ * now owns the complete flat visual treatment around the child FAB:
+ * a Telegram-palette gradient disc, expanding connection rings, a breathing
+ * connected ring and an amber kill-switch pulse. The stage is deliberately
+ * larger than the 68dp button so those rings have room to expand without
+ * moving the button itself.
+ *
+ * There is intentionally no shadow anywhere in this view: elevation and
+ * translationZ are pinned to zero, outline shadow colours are transparent,
+ * and none of the paints use a shadow layer. The only depth cue is the
+ * alpha of the rings themselves.
  */
 class FABProgressCircle @JvmOverloads constructor(
     context: Context,
@@ -33,30 +60,53 @@ class FABProgressCircle @JvmOverloads constructor(
     var reusable: Boolean = false
         private set
 
-    private var progressVisible = false
+    private var state = ConnectButtonState.DISCONNECTED
+    private var darkMode = false
+    private var stateStartedAt = SystemClock.uptimeMillis()
     private var arcAngle = 0f
+    private var gradientShift = 0f
 
+    private var gradientStart = paletteFor(state, darkMode).first
+    private var gradientEnd = paletteFor(state, darkMode).second
+    private var ringColor = paletteFor(state, darkMode).second
+    private var colorAnimator: ValueAnimator? = null
+
+    private val density = resources.displayMetrics.density
+    private val discPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1f * density
+        color = Color.WHITE
+    }
     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
-        strokeWidth = 3f * resources.displayMetrics.density
-        // Telegram primary from the app theme (was the library's teal).
-        val typed = context.obtainStyledAttributes(intArrayOf(androidx.appcompat.R.attr.colorPrimary))
-        color = typed.getColor(0, 0xFF2481CC.toInt())
-        typed.recycle()
+    }
+    private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeWidth = 3f * density
     }
     private val ringBounds = RectF()
 
-    private val spinRunnable = object : Runnable {
+    private val frameRunnable = object : Runnable {
         override fun run() {
-            arcAngle = (arcAngle + 10f) % 360f
+            if (!shouldAnimate()) return
+            if (state == ConnectButtonState.CONNECTING) {
+                arcAngle = (arcAngle + 7f) % 360f
+            }
             invalidate()
-            if (progressVisible) postOnAnimation(this)
+            postOnAnimation(this)
         }
     }
 
     init {
         setWillNotDraw(false)
+        clipChildren = false
+        clipToPadding = false
+        removeShadow()
         if (attrs != null) {
             val typed = context.obtainStyledAttributes(attrs, R.styleable.FABProgressCircle)
             reusable = typed.getBoolean(R.styleable.FABProgressCircle_reusable, false)
@@ -64,8 +114,20 @@ class FABProgressCircle @JvmOverloads constructor(
         }
     }
 
+    /** Pin every Android shadow source for this stage to zero/transparent. */
+    private fun removeShadow() {
+        elevation = 0f
+        translationZ = 0f
+        stateListAnimator = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            outlineSpotShadowColor = Color.TRANSPARENT
+            outlineAmbientShadowColor = Color.TRANSPARENT
+        }
+    }
+
     fun setRingColor(color: Int) {
-        ringPaint.color = color
+        ringColor = color
+        arcPaint.color = color
         invalidate()
     }
 
@@ -73,39 +135,260 @@ class FABProgressCircle @JvmOverloads constructor(
         this.listener = listener
     }
 
-    fun showProgress() {
-        if (progressVisible) return
-        progressVisible = true
-        removeCallbacks(spinRunnable)
-        post(spinRunnable)
+    /**
+     * Move the gradient/rings to [newState]. Colour changes are interpolated
+     * (including a small diagonal gradient shift); the button shape itself
+     * never changes. With system animations disabled this is instant and no
+     * frame loop is started.
+     */
+    fun setConnectState(
+        newState: ConnectButtonState,
+        darkMode: Boolean,
+        animate: Boolean = true,
+    ) {
+        val stateChanged = state != newState || this.darkMode != darkMode
+        state = newState
+        this.darkMode = darkMode
+        if (stateChanged) stateStartedAt = SystemClock.uptimeMillis()
+
+        val (targetStart, targetEnd) = paletteFor(newState, darkMode)
+        val targetRing = when (newState) {
+            ConnectButtonState.DISCONNECTED -> targetEnd
+            ConnectButtonState.CONNECTING,
+            ConnectButtonState.CONNECTED,
+            ConnectButtonState.BLOCKED -> targetStart
+        }
+        colorAnimator?.cancel()
+        val total = scaledDuration(420L)
+        if (!animate || total == 0L) {
+            gradientStart = targetStart
+            gradientEnd = targetEnd
+            ringColor = targetRing
+            gradientShift = shiftFor(newState)
+        } else {
+            val fromStart = gradientStart
+            val fromEnd = gradientEnd
+            val fromRing = ringColor
+            val fromShift = gradientShift
+            val evaluator = ArgbEvaluator()
+            colorAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = total
+                interpolator = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
+                addUpdateListener { animator ->
+                    val fraction = animator.animatedFraction
+                    gradientStart = evaluator.evaluate(fraction, fromStart, targetStart) as Int
+                    gradientEnd = evaluator.evaluate(fraction, fromEnd, targetEnd) as Int
+                    ringColor = evaluator.evaluate(fraction, fromRing, targetRing) as Int
+                    gradientShift = fromShift + (shiftFor(newState) - fromShift) * fraction
+                    invalidate()
+                }
+            }.also { it.start() }
+        }
+        arcPaint.color = ringColor
+        restartFrameLoop()
         invalidate()
+    }
+
+    fun showProgress() {
+        setConnectState(ConnectButtonState.CONNECTING, darkMode)
     }
 
     fun hideProgress() {
-        progressVisible = false
-        removeCallbacks(spinRunnable)
-        invalidate()
+        setConnectState(ConnectButtonState.DISCONNECTED, darkMode)
     }
 
     fun beginFinalAnimation() {
-        hideProgress()
+        setConnectState(ConnectButtonState.CONNECTED, darkMode)
         listener?.onComplete()
+    }
+
+    /** Cancel colour/frame animation without changing the visible state. */
+    fun cancelConnectVisual() {
+        colorAnimator?.cancel()
+        colorAnimator = null
+        removeCallbacks(frameRunnable)
+    }
+
+    private fun animatorScale(): Float = try {
+        Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f,
+        )
+    } catch (e: Exception) {
+        1f
+    }
+
+    private fun scaledDuration(baseMs: Long): Long {
+        val scale = animatorScale()
+        return if (scale <= 0f) 0L else (baseMs * scale).toLong().coerceAtLeast(1L)
+    }
+
+    private fun shouldAnimate(): Boolean =
+        isAttachedToWindow && animatorScale() > 0f && state != ConnectButtonState.DISCONNECTED
+
+    private fun restartFrameLoop() {
+        removeCallbacks(frameRunnable)
+        if (shouldAnimate()) postOnAnimation(frameRunnable)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        removeShadow()
+        restartFrameLoop()
+    }
+
+    override fun onDetachedFromWindow() {
+        cancelConnectVisual()
+        super.onDetachedFromWindow()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (!progressVisible) return
         val child: View? = if (childCount > 0) getChildAt(0) else null
-        val cx = width / 2f
-        val cy = height / 2f
-        val radius = (minOf(width, height) / 2f) - ringPaint.strokeWidth
-        if (child != null && radius <= 0) return
-        ringBounds.set(cx - radius, cy - radius, cx + radius, cy + radius)
-        canvas.drawArc(ringBounds, arcAngle, 270f, false, ringPaint)
+        val centerX = if (child != null) (child.left + child.right) / 2f else width / 2f
+        val centerY = if (child != null) (child.top + child.bottom) / 2f else height / 2f
+        val childScale = child?.scaleX?.takeIf { it > 0f } ?: 1f
+        val baseRadius = if (child != null) {
+            minOf(child.width, child.height) / 2f * childScale
+        } else {
+            minOf(width, height) / 2f - 24f * density
+        }
+        if (baseRadius <= 0f) return
+
+        drawStateRings(canvas, centerX, centerY, baseRadius)
+        drawGradientDisc(canvas, centerX, centerY, baseRadius)
+        if (state == ConnectButtonState.CONNECTING) {
+            drawProgressArc(canvas, centerX, centerY, baseRadius)
+        }
     }
 
-    override fun onDetachedFromWindow() {
-        removeCallbacks(spinRunnable)
-        super.onDetachedFromWindow()
+    private fun drawGradientDisc(
+        canvas: Canvas,
+        centerX: Float,
+        centerY: Float,
+        radius: Float,
+    ) {
+        val shift = radius * gradientShift
+        discPaint.shader = LinearGradient(
+            centerX - radius + shift,
+            centerY - radius,
+            centerX + radius + shift,
+            centerY + radius,
+            gradientStart,
+            gradientEnd,
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawCircle(centerX, centerY, radius, discPaint)
+        discPaint.shader = null
+
+        // A hairline top-light edge, not a shadow: it keeps the flat disc
+        // legible on both Telegram surfaces.
+        highlightPaint.alpha = if (darkMode) 52 else 72
+        canvas.drawCircle(centerX, centerY, radius - highlightPaint.strokeWidth / 2f, highlightPaint)
+    }
+
+    private fun drawStateRings(
+        canvas: Canvas,
+        centerX: Float,
+        centerY: Float,
+        baseRadius: Float,
+    ) {
+        val elapsed = (SystemClock.uptimeMillis() - stateStartedAt).coerceAtLeast(0L)
+        when (state) {
+            ConnectButtonState.DISCONNECTED -> {
+                drawRing(canvas, centerX, centerY, baseRadius + 5f * density, 34, 1.5f)
+            }
+            ConnectButtonState.CONNECTING -> {
+                // Three soft rings expand and fade in sequence.
+                repeat(3) { index ->
+                    val phase = ((elapsed / 1500f) + index / 3f) % 1f
+                    val radius = baseRadius + (5f + 17f * phase) * density
+                    val alpha = ((1f - phase) * 118f).toInt()
+                    drawRing(canvas, centerX, centerY, radius, alpha, 2f)
+                }
+            }
+            ConnectButtonState.CONNECTED -> {
+                // Gentle alpha/radius breathing; no elevation or glow shadow.
+                val wave = ((sin(elapsed / 2600f * 2f * PI) + 1.0) / 2.0).toFloat()
+                drawRing(
+                    canvas,
+                    centerX,
+                    centerY,
+                    baseRadius + (6f + 4f * wave) * density,
+                    (58f + 54f * wave).toInt(),
+                    2f,
+                )
+                drawRing(canvas, centerX, centerY, baseRadius + 15f * density, 24, 1.5f)
+            }
+            ConnectButtonState.BLOCKED -> {
+                val wave = ((sin(elapsed / 1800f * 2f * PI) + 1.0) / 2.0).toFloat()
+                drawRing(
+                    canvas,
+                    centerX,
+                    centerY,
+                    baseRadius + (6f + 8f * wave) * density,
+                    (72f + 82f * wave).toInt(),
+                    2.5f,
+                )
+            }
+        }
+    }
+
+    private fun drawRing(
+        canvas: Canvas,
+        centerX: Float,
+        centerY: Float,
+        radius: Float,
+        alpha: Int,
+        strokeDp: Float,
+    ) {
+        if (alpha <= 0) return
+        ringPaint.color = ringColor
+        ringPaint.alpha = alpha.coerceIn(0, 255)
+        ringPaint.strokeWidth = strokeDp * density
+        canvas.drawCircle(centerX, centerY, radius, ringPaint)
+    }
+
+    private fun drawProgressArc(
+        canvas: Canvas,
+        centerX: Float,
+        centerY: Float,
+        baseRadius: Float,
+    ) {
+        val radius = baseRadius + 5f * density
+        arcPaint.color = ringColor
+        arcPaint.alpha = 235
+        ringBounds.set(centerX - radius, centerY - radius, centerX + radius, centerY + radius)
+        canvas.drawArc(ringBounds, arcAngle - 90f, 250f, false, arcPaint)
+    }
+
+    private fun shiftFor(state: ConnectButtonState): Float = when (state) {
+        ConnectButtonState.DISCONNECTED -> -0.18f
+        ConnectButtonState.CONNECTING -> 0.08f
+        ConnectButtonState.CONNECTED -> 0.22f
+        ConnectButtonState.BLOCKED -> 0f
+    }
+
+    private fun paletteFor(
+        state: ConnectButtonState,
+        dark: Boolean,
+    ): Pair<Int, Int> = when (state) {
+        ConnectButtonState.DISCONNECTED -> if (dark) {
+            0xFF546B7D.toInt() to 0xFF34495E.toInt()
+        } else {
+            0xFF6B8296.toInt() to 0xFF46586B.toInt()
+        }
+        ConnectButtonState.CONNECTING -> if (dark) {
+            0xFF64B5EF.toInt() to 0xFF2E8FD0.toInt()
+        } else {
+            0xFF2AABEE.toInt() to 0xFF1773B8.toInt()
+        }
+        ConnectButtonState.CONNECTED -> if (dark) {
+            0xFF64B5EF.toInt() to 0xFF2481CC.toInt()
+        } else {
+            0xFF2AABEE.toInt() to 0xFF1773B8.toInt()
+        }
+        ConnectButtonState.BLOCKED -> 0xFFF59E0B.toInt() to 0xFFD97706.toInt()
     }
 }

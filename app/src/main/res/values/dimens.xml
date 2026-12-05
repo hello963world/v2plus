@@ -78,6 +78,13 @@
     <dimen name="status_dot_size">8dp</dimen>
     <dimen name="fab_size">68dp</dimen>
     <dimen name="fab_icon_size">30dp</dimen>
+    <!-- Connect stage is larger than the button so pulse rings can expand
+         without moving it: 24dp of ring room on every side. The negative
+         end margin and reduced bottom margin cancel that inset exactly,
+         keeping the 68dp button at screen_padding_h / fab_bottom_offset. -->
+    <dimen name="fab_stage_size">116dp</dimen>
+    <dimen name="fab_stage_margin_end">-8dp</dimen>
+    <dimen name="fab_stage_margin_bottom">76dp</dimen>
     <!-- FAB bottom offset = test bar (60 + 16 margin) + 24 gap. -->
     <dimen name="fab_bottom_offset">100dp</dimen>
     <dimen name="progress_track">4dp</dimen>
@@ -96,8 +103,8 @@
 
     <!-- Elevation scale -->
     <dimen name="elevation_flat">0dp</dimen>
-    <dimen name="elevation_fab">4dp</dimen>
-    <dimen name="elevation_fab_hover">6dp</dimen>
-    <dimen name="elevation_fab_pressed">8dp</dimen>
+    <dimen name="elevation_fab">0dp</dimen>
+    <dimen name="elevation_fab_hover">0dp</dimen>
+    <dimen name="elevation_fab_pressed">0dp</dimen>
     <dimen name="elevation_drawer">16dp</dimen>
 </resources>
