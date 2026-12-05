@@ -45,6 +45,7 @@ import com.hamkar.v2plus.MainApplication
 import com.hamkar.v2plus.R
 import com.hamkar.v2plus.bg.VPNService
 import com.hamkar.v2plus.core.AppState
+import com.hamkar.v2plus.core.Breadcrumbs
 import com.hamkar.v2plus.core.CoreBridge
 import com.hamkar.v2plus.core.DefaultNetworkMonitor
 import com.hamkar.v2plus.core.SelectionRestore
@@ -93,6 +94,18 @@ class MainActivity : AppCompatActivity(),
     private var homePanel: View? = null
     private var locationsPanel: View? = null
     private var bottomNav: BottomNavigationView? = null
+
+    /**
+     * True while [showPanel] programmatically syncs the bottom-nav
+     * selection. Setting `selectedItemId` re-enters the item-selected
+     * listener through MenuBuilder dispatch; without this guard a
+     * tap on Locations/VPN re-enters showPanel -> setSelectedItemId
+     * -> listener -> … until the item is finally checked, which on
+     * some Material versions recurses into a StackOverflowError —
+     * a crash on the most common tap in the app. The nested call is
+     * a no-op that returns true so the item still gets checked.
+     */
+    private var panelSwitching = false
     private var sessionStartedAtMs: Long = 0L
     private var sessionRxBaseline: Long = -1L
     private var sessionTxBaseline: Long = -1L
@@ -310,6 +323,9 @@ class MainActivity : AppCompatActivity(),
     // -- FAB / connection state -------------------------------------------------
 
     private fun onFabClicked() {
+        Breadcrumbs.record(
+            "fab:connected=${AppState.isConnected} blocking=${AppState.isKillSwitchBlocking}",
+        )
         AppLog.i(
             "UI",
             "connect FAB tapped: connected=${AppState.isConnected} " +
@@ -497,6 +513,7 @@ class MainActivity : AppCompatActivity(),
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        Breadcrumbs.record("toolbar:${item.itemId}")
         when (item.itemId) {
             R.id.top_update -> {
                 when {
@@ -546,6 +563,7 @@ class MainActivity : AppCompatActivity(),
     // -- drawer ---------------------------------------------------------------------
 
     override fun onNavigationItemSelected(item: MenuItem): Boolean {
+        Breadcrumbs.record("drawer:${item.itemId}")
         when (item.itemId) {
             R.id.nav_settings -> with(Motion) { startActivitySmooth(Intent(this@MainActivity, SettingsActivity::class.java)) }
             R.id.nav_split -> with(Motion) { startActivitySmooth(Intent(this@MainActivity, PerAppTunnelingActivity::class.java)) }
@@ -815,6 +833,10 @@ class MainActivity : AppCompatActivity(),
             with(Motion) { startActivitySmooth(Intent(this@MainActivity, SettingsActivity::class.java)) }
         }
         bottomNav?.setOnItemSelectedListener { item ->
+            // Nested dispatch from showPanel's selectedItemId sync:
+            // panels are already switched; just let the check proceed.
+            if (panelSwitching) return@setOnItemSelectedListener true
+            Breadcrumbs.record("bottomNav:${item.itemId}")
             when (item.itemId) {
                 R.id.bottom_vpn -> { showPanel(locations = false); true }
                 R.id.bottom_locations -> { showPanel(locations = true); true }
@@ -844,8 +866,15 @@ class MainActivity : AppCompatActivity(),
     private fun showPanel(locations: Boolean) {
         homePanel?.visibility = if (locations) View.GONE else View.VISIBLE
         locationsPanel?.visibility = if (locations) View.VISIBLE else View.GONE
-        bottomNav?.selectedItemId =
-            if (locations) R.id.bottom_locations else R.id.bottom_vpn
+        val target = if (locations) R.id.bottom_locations else R.id.bottom_vpn
+        if (bottomNav?.selectedItemId != target) {
+            panelSwitching = true
+            try {
+                bottomNav?.selectedItemId = target
+            } finally {
+                panelSwitching = false
+            }
+        }
     }
 
     /** Status, timer, selected location, session traffic, protocol. */

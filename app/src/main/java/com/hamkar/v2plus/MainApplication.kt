@@ -1,11 +1,14 @@
 package com.hamkar.v2plus
 
+import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import android.util.Base64
 import android.util.Log
 import com.hamkar.v2plus.core.AppState
+import com.hamkar.v2plus.core.Breadcrumbs
 import com.hamkar.v2plus.core.CrashLog
 import com.hamkar.v2plus.core.log.AppLog
 import com.hamkar.v2plus.core.SelectionRestore
@@ -58,6 +61,22 @@ class MainApplication : Application() {
             AppLog.init(appCtx)
             CrashLog.install(appCtx)
         }
+        // Breadcrumb trail: remember the foreground screen so a
+        // crash report can say where the user was (CrashLog appends
+        // the trail + connection state to every report). Registered
+        // right after the crash handler so even a first-screen crash
+        // carries the screen name.
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityResumed(activity: Activity) {
+                Breadcrumbs.enterScreen(activity.javaClass.simpleName)
+            }
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+            override fun onActivityStarted(activity: Activity) {}
+            override fun onActivityPaused(activity: Activity) {}
+            override fun onActivityStopped(activity: Activity) {}
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+            override fun onActivityDestroyed(activity: Activity) {}
+        })
         AppLog.i("App", "MainApplication.onCreate start")
 
         // 1 + 2: assets dir and the Go environment.
