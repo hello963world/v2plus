@@ -38,7 +38,7 @@ jobs:
       - name: Install SDK platform 37 and build-tools
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37" "build-tools;37.0.0" "platform-tools"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
 
       - name: Set up Gradle (with cache)
         uses: gradle/actions/setup-gradle@v6
@@ -79,7 +79,7 @@ jobs:
       - name: Install SDK platform 37 and build-tools
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37" "build-tools;37.0.0" "platform-tools"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
 
       - name: Set up Gradle (with cache)
         uses: gradle/actions/setup-gradle@v6
