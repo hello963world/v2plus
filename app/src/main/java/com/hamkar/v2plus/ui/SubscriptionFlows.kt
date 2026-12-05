@@ -770,6 +770,13 @@ object SubscriptionFlows {
 
     // -- HTTPS connection test (ui.c case 13) -------------------------------------
 
+    /** Pure bottom-bar ping text: capped at 999+ms like server rows. */
+    fun formatConnectionTest(ms: Long): String = when {
+        ms < 0 -> "Connection test failed: couldn't detect an internet connection"
+        ms > 999 -> "Success: HTTPS connection took: 999+ms"
+        else -> "Success: HTTPS connection took: ${ms}ms"
+    }
+
     fun connectionTest() {
         Thread {
             val ms = CoreBridge.connectionTest(AppState.proxyAddr)
@@ -778,7 +785,7 @@ object SubscriptionFlows {
                 view.text = if (ms == -1L) {
                     view.context.getString(com.hamkar.v2plus.R.string.connection_test_error)
                 } else {
-                    "Success: HTTPS connection took: ${ms}ms"
+                    formatConnectionTest(ms)
                 }
             }
         }.start()
