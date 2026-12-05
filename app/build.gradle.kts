@@ -24,7 +24,12 @@ android {
                 storePassword = releaseKeystorePwFile.readText().trim()
                 keyAlias = "wetasks"
                 keyPassword = releaseKeystorePwFile.readText().trim()
-                enableV1Signing = true
+                // minSdk 26: v2+ signing is sufficient (v1/JAR signing
+                // is only needed below API 24) and dropping it removes
+                // ~92 KB of META-INF signature files from the APK.
+                // The manual sandbox pipeline should likewise sign
+                // with --v1-signing false.
+                enableV1Signing = false
                 enableV2Signing = true
                 enableV3Signing = true
             }
@@ -43,6 +48,35 @@ android {
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
+
+        // The app UI is English (Persian strings are hardcoded
+        // toasts, not resources); library AARs otherwise pull in
+        // ~85 locales. Keeping en+fa (fa for library dialogs on
+        // Persian-locale devices) shrinks resources.arsc from
+        // 1,387,460 to 797,408 bytes (measured with aapt2 link
+        // -c en,fa on the 1.2.1 inputs). The manual sandbox
+        // pipeline should pass the same -c en,fa to aapt2 link.
+        resConfigs("en", "fa")
+    }
+
+    // Per-ABI split APKs in addition to the universal APK. The Go
+    // core is ~25 MB compressed per ABI, so an arm64 split is
+    // ~38 MB instead of the ~64 MB universal. universalApk stays
+    // enabled and MUST keep being published as the canonical
+    // V2PLUS-<version>.apk release asset: the in-app updater
+    // prefers that exact name (AppUpdateLogic), so it keeps
+    // downloading the universal build. Suggested split asset
+    // names: V2PLUS-<version>-arm64-v8a.apk /
+    // V2PLUS-<version>-armeabi-v7a.apk for manual downloads.
+    // Do not drop the universal APK until the updater learns to
+    // select an asset by device ABI.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = true
         }
     }
 
