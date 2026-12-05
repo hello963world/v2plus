@@ -117,6 +117,18 @@ object SettingsStore {
         set(value) = putBool(KEY_DARK_MODE, value)
 
     /**
+     * Developer mode (default OFF). Gates every Logs entry point:
+     * the bottom-nav Logs item, the drawer Logs item and the
+     * Locations "Help and logs" shortcut stay hidden until this is
+     * on. The Settings screen binds its toggle to this property;
+     * its AndroidX preference key is [PREF_DEVELOPER_MODE] and the
+     * storage key is [KEY_DEVELOPER_MODE].
+     */
+    var developerMode: Boolean
+        get() = getBool(KEY_DEVELOPER_MODE, false)
+        set(value) = putBool(KEY_DEVELOPER_MODE, value)
+
+    /**
      * Kill switch (default on, matching the settings XML). Not part
      * of the original 15-key schema — the original shipped the
      * switch in the UI but never read it; this key wires it up.
@@ -268,6 +280,15 @@ object SettingsStore {
     const val KEY_FIRST_TIME_DONE = "IsFirstTimeDone"
     const val KEY_IR_DIRECT = "IrDirectState"
     const val KEY_DARK_MODE = "DarkModeState"
+    const val KEY_DEVELOPER_MODE = "DeveloperMode"
+
+    /**
+     * AndroidX preference key the Settings screen must use for the
+     * Developer Mode toggle (its persisted value is mirrored into
+     * [KEY_DEVELOPER_MODE] / [developerMode], which is what the UI
+     * gating in MainActivity reads).
+     */
+    const val PREF_DEVELOPER_MODE = "developer_mode"
     const val KEY_PROXY_ADDR = "ProxyAddr"
     const val KEY_UPDATE_HASH = "UpdateSubHash"
     const val KEY_UPDATE_INTERVAL = "UpdateInterval"

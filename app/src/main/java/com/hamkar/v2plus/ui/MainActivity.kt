@@ -290,6 +290,9 @@ class MainActivity : AppCompatActivity(),
     override fun onResume() {
         super.onResume()
         com.hamkar.v2plus.core.JankMonitor.start()
+        // Developer mode may have been flipped in Settings while this
+        // activity was paused underneath it: re-apply the Logs gating.
+        applyDeveloperMode()
         refreshHome()
         if (AppState.isConnected) {
             homeTickHandler.removeCallbacks(homeTick)
@@ -580,7 +583,9 @@ class MainActivity : AppCompatActivity(),
             R.id.nav_settings -> with(Motion) { startActivitySmooth(Intent(this@MainActivity, SettingsActivity::class.java)) }
             R.id.nav_split -> with(Motion) { startActivitySmooth(Intent(this@MainActivity, PerAppTunnelingActivity::class.java)) }
             R.id.nav_rmsub -> removeSubscription()
-            R.id.nav_logs -> with(Motion) { startActivitySmooth(Intent(this@MainActivity, LogActivity::class.java)) }
+            R.id.nav_logs -> if (SettingsStore.developerMode) {
+                with(Motion) { startActivitySmooth(Intent(this@MainActivity, LogActivity::class.java)) }
+            }
             R.id.nav_app_update -> AppUpdater.check(this)
             R.id.nav_exit -> finishAffinity()
             R.id.nav_darkmode -> return false
@@ -833,6 +838,7 @@ class MainActivity : AppCompatActivity(),
         homePanel = findViewById(R.id.home_panel)
         locationsPanel = findViewById(R.id.locations_panel)
         bottomNav = findViewById(R.id.bottom_nav)
+        applyDeveloperMode()
         if (AppState.isConnected && sessionStartedAtMs == 0L) {
             // Restored session: timer counts from screen entry
             // (exact tunnel start is not persisted).
@@ -881,7 +887,12 @@ class MainActivity : AppCompatActivity(),
                     true
                 }
                 R.id.bottom_logs -> {
-                    with(Motion) { startActivitySmooth(Intent(this@MainActivity, LogActivity::class.java)) }
+                    // Hidden unless Developer Mode is on (see
+                    // applyDeveloperMode); guard anyway in case a
+                    // stale menu still dispatches the tap.
+                    if (SettingsStore.developerMode) {
+                        with(Motion) { startActivitySmooth(Intent(this@MainActivity, LogActivity::class.java)) }
+                    }
                     false
                 }
                 R.id.bottom_profile -> {
@@ -892,6 +903,31 @@ class MainActivity : AppCompatActivity(),
             }
         }
         refreshHome()
+    }
+
+    /**
+     * Developer-mode gating: Logs is a developer surface, so every
+     * entry point to it — the bottom-nav Logs item, the drawer Logs
+     * item and the Locations "Help and logs" shortcut — stays hidden
+     * unless [SettingsStore.developerMode] is on. Called from
+     * [setupHome] and again from onResume, because the flag is
+     * flipped in Settings while this activity is paused underneath.
+     */
+    private fun applyDeveloperMode() {
+        val dev = SettingsStore.developerMode
+        bottomNav?.menu?.findItem(R.id.bottom_logs)?.isVisible = dev
+        if (::navigationView.isInitialized) {
+            navigationView.menu.findItem(R.id.nav_logs)?.isVisible = dev
+        }
+        findViewById<View>(R.id.locations_help)?.visibility =
+            if (dev) View.VISIBLE else View.GONE
+        if (!dev && bottomNav?.selectedItemId == R.id.bottom_logs) {
+            // Logs was the checked bottom-nav item when Developer
+            // Mode went away: fall back to Home instead of leaving a
+            // hidden item checked. showPanel syncs the selection
+            // under the panelSwitching guard, so this cannot recurse.
+            showPanel(locations = false)
+        }
     }
 
     private fun showPanel(locations: Boolean) {
