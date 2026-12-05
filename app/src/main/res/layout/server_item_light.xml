@@ -111,17 +111,5 @@
                 android:lines="1"
                 android:textAppearance="@style/TextAppearance.V2PLUS.Ping" />
         </LinearLayout>
-        <!-- Dead control: no delete flow exists in the app (subscription
-             servers are server-managed), so it stays hidden instead of
-             showing a button that does nothing. Id kept for the holder. -->
-        <ImageButton
-            android:id="@+id/config_del"
-            android:visibility="gone"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:layout_width="@dimen/touch_target"
-            android:layout_height="@dimen/touch_target"
-            android:padding="@dimen/space_12"
-            android:src="@drawable/ic_trash"
-            android:contentDescription="Delete" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

@@ -95,7 +95,6 @@ class ConfigAdapter(
         val protoView: TextView = view.findViewById(R.id.config_proto)
         val pingView: TextView = view.findViewById(R.id.config_ping)
         val groupView: TextView = view.findViewById(R.id.config_group)
-        val deleteView: View = view.findViewById(R.id.config_del)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
@@ -248,7 +247,6 @@ class ConfigAdapter(
         }
         holder.protoView.setTextColor(secondary)
         holder.groupView.setTextColor(secondary)
-        holder.deleteView.contentDescription = "Delete ${holder.nameView.text}"
     }
 
     private fun bindClickable(holder: Holder) {
