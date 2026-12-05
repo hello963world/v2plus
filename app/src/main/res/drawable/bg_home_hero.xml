@@ -1,25 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- ExpressVPN-style concentric arcs: layered ovals rising from the
-     bottom centre, in palette colours (recoloured by palette tokens). -->
+<!-- ExpressVPN-style concentric arcs: four semicircular bands centred
+     exactly on the power button, which sits on the hero's bottom edge.
+     Radii grow in even steps so the visible bands have even thickness;
+     the lightest band is at the centre, the deepest at the corners.
+     Static drawable only — no per-frame redraw (design-expressvpn.md §6). -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="?attr/colorPrimary" />
+            <solid android:color="?attr/heroArcOuter" />
         </shape>
     </item>
-    <item android:left="-160dp" android:right="-160dp" android:top="30dp" android:bottom="-260dp">
+    <item
+        android:width="720dp"
+        android:height="360dp"
+        android:gravity="bottom|center_horizontal">
         <shape android:shape="oval">
-            <solid android:color="?attr/colorPrimaryContainer" />
+            <solid android:color="?attr/heroArcMid" />
         </shape>
     </item>
-    <item android:left="-90dp" android:right="-90dp" android:top="80dp" android:bottom="-220dp">
+    <item
+        android:width="520dp"
+        android:height="260dp"
+        android:gravity="bottom|center_horizontal">
         <shape android:shape="oval">
-            <solid android:color="?attr/colorSecondaryContainer" />
+            <solid android:color="?attr/heroArcInner" />
         </shape>
     </item>
-    <item android:left="-30dp" android:right="-30dp" android:top="130dp" android:bottom="-180dp">
+    <item
+        android:width="320dp"
+        android:height="160dp"
+        android:gravity="bottom|center_horizontal">
         <shape android:shape="oval">
-            <solid android:color="?attr/colorPrimary" />
+            <solid android:color="?attr/heroArcCore" />
         </shape>
     </item>
 </layer-list>

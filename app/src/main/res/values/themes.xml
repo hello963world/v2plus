@@ -40,6 +40,10 @@
         <item name="bottomBarBackground">#FFFFFF</item>
         <item name="headerGradientStart">#54B50E</item>
         <item name="headerGradientEnd">#8CC902</item>
+        <item name="heroArcOuter">#3FAE1E</item>
+        <item name="heroArcMid">#55B50D</item>
+        <item name="heroArcInner">#8AC400</item>
+        <item name="heroArcCore">#A6D200</item>
         <item name="drawerGradientStart">#F4F3EC</item>
         <item name="drawerGradientEnd">#E2F3D8</item>
         <item name="bottomGradientStart">#FFFFFF</item>
@@ -115,6 +119,10 @@
         <item name="bottomBarBackground">#16241C</item>
         <item name="headerGradientStart">#1E6B2E</item>
         <item name="headerGradientEnd">#54B50E</item>
+        <item name="heroArcOuter">#1E6B2E</item>
+        <item name="heroArcMid">#2E8F1B</item>
+        <item name="heroArcInner">#5FAE00</item>
+        <item name="heroArcCore">#8AC400</item>
         <item name="drawerGradientStart">#111E16</item>
         <item name="drawerGradientEnd">#1E3026</item>
         <item name="bottomGradientStart">#1E3026</item>

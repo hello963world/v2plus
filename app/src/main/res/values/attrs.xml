@@ -13,6 +13,12 @@
     <attr name="drawerGradientEnd" format="color" />
     <attr name="bottomGradientStart" format="color" />
     <attr name="bottomGradientEnd" format="color" />
+    <!-- Home hero concentric-arc bands, outermost to innermost
+         (ExpressVPN-style; per-theme values in themes.xml). -->
+    <attr name="heroArcOuter" format="color" />
+    <attr name="heroArcMid" format="color" />
+    <attr name="heroArcInner" format="color" />
+    <attr name="heroArcCore" format="color" />
     <!-- Log level colors, resolved per theme so the single logs
          layout matches LogActivity rows in light and dark. -->
     <attr name="logDebugColor" format="color" />

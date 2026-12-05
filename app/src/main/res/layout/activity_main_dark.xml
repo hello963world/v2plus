@@ -57,15 +57,6 @@
                         android:layout_width="match_parent"
                         android:layout_height="@dimen/home_hero_height"
                         android:background="@drawable/bg_home_hero">
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_gravity="center_horizontal|top"
-                            android:layout_marginTop="@dimen/space_24"
-                            android:text="@string/home_hero_tagline"
-                            android:textColor="@color/white"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
                     </FrameLayout>
                     <!-- Big white power button overlapping the hero. -->
                     <com.github.jorgecastilloprz.FABProgressCircle
@@ -109,12 +100,19 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/space_8">
+                        <ImageView
+                            android:layout_width="@dimen/home_status_icon_size"
+                            android:layout_height="@dimen/home_status_icon_size"
+                            android:layout_marginEnd="@dimen/space_6"
+                            android:src="@drawable/ic_lock"
+                            android:tint="?attr/colorPrimary"
+                            android:importantForAccessibility="no" />
                         <TextView
                             android:id="@+id/connection_status"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/home_not_protected"
-                            android:textSize="17sp"
+                            android:textSize="16sp"
                             android:textStyle="bold"
                             android:textColor="?attr/colorOnSurface"
                             android:accessibilityLiveRegion="polite" />
@@ -122,14 +120,15 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="  |  "
-                            android:textSize="17sp"
+                            android:textSize="16sp"
                             android:textColor="?attr/colorOnSurfaceVariant" />
                         <TextView
                             android:id="@+id/connection_timer"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="00:00:00"
-                            android:textSize="17sp"
+                            android:fontFeatureSettings="tnum"
+                            android:textSize="16sp"
                             android:textColor="?attr/colorOnSurfaceVariant" />
                     </LinearLayout>
                     <!-- Selected location card -->
@@ -141,7 +140,7 @@
                         android:layout_marginEnd="@dimen/screen_padding_h"
                         android:layout_marginTop="@dimen/space_20"
                         app:cardBackgroundColor="?attr/colorSurface"
-                        app:cardCornerRadius="@dimen/corner_card"
+                        app:cardCornerRadius="@dimen/home_card_radius"
                         app:cardElevation="@dimen/elevation_flat"
                         app:strokeColor="?attr/colorOutlineVariant"
                         app:strokeWidth="@dimen/hairline">
@@ -191,6 +190,13 @@
                                 android:textSize="14sp"
                                 android:textStyle="bold"
                                 android:textColor="?attr/colorPrimary" />
+                            <ImageView
+                                android:layout_width="@dimen/home_pin_size"
+                                android:layout_height="@dimen/home_pin_size"
+                                android:layout_marginStart="@dimen/space_4"
+                                android:src="@drawable/ic_map_pin"
+                                android:tint="?attr/colorPrimary"
+                                android:importantForAccessibility="no" />
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
                     <!-- Info cards row -->
@@ -207,7 +213,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginEnd="@dimen/space_6"
                             app:cardBackgroundColor="?attr/colorSurface"
-                            app:cardCornerRadius="@dimen/corner_card"
+                            app:cardCornerRadius="@dimen/home_card_radius"
                             app:cardElevation="@dimen/elevation_flat"
                             app:strokeColor="?attr/colorOutlineVariant"
                             app:strokeWidth="@dimen/hairline">
@@ -252,7 +258,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginStart="@dimen/space_6"
                             app:cardBackgroundColor="?attr/colorSurface"
-                            app:cardCornerRadius="@dimen/corner_card"
+                            app:cardCornerRadius="@dimen/home_card_radius"
                             app:cardElevation="@dimen/elevation_flat"
                             app:strokeColor="?attr/colorOutlineVariant"
                             app:strokeWidth="@dimen/hairline">
