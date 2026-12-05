@@ -52,6 +52,15 @@
     <dimen name="corner_field">12dp</dimen>
     <dimen name="corner_card">16dp</dimen>
     <dimen name="corner_sheet">20dp</dimen>
+    <dimen name="corner_dialog">16dp</dimen>
+    <dimen name="button_height">48dp</dimen>
+    <dimen name="button_padding_h">20dp</dimen>
+    <dimen name="dialog_button_padding_h">12dp</dimen>
+    <dimen name="sheet_padding_h">20dp</dimen>
+    <dimen name="sheet_handle_width">36dp</dimen>
+    <dimen name="sheet_handle_height">4dp</dimen>
+    <dimen name="progress_thickness">4dp</dimen>
+    <dimen name="switch_track_width">36dp</dimen>
 
     <!-- Drawer -->
     <dimen name="drawer_width">288dp</dimen>
