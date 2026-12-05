@@ -93,7 +93,7 @@
     <dimen name="locations_search_height">48dp</dimen>
     <dimen name="locations_segment_height">56dp</dimen>
     <dimen name="locations_segment_padding">4dp</dimen>
-    <dimen name="locations_section_icon">18dp</dimen>
+    <dimen name="locations_section_icon">16dp</dimen>
     <dimen name="locations_signal_size">16dp</dimen>
     <dimen name="locations_empty_icon">48dp</dimen>
     <!-- Telegram chat-list geometry: 16dp row padding + 44dp flag +
