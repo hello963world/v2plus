@@ -96,6 +96,25 @@ public class QaSettingsPersistenceRobolectricTest {
 
     /** The bound row view whose title contains {@code needle}. */
     private View rowByTitle(RecyclerView list, String needle) {
+        View row = boundRowByTitle(list, needle);
+        if (row != null) return row;
+        // The emulated viewport is small (320x389): a RecyclerView
+        // only binds the rows that fit on screen, and the
+        // professional Settings layout has 21 rows in 8 sections.
+        // On a real phone the user scrolls the row into view; here
+        // we lay the list out tall enough to bind every row, then
+        // look again. No assertion depends on this — it only makes
+        // the rows reachable, exactly like scrolling does.
+        int w = list.getWidth() > 0 ? list.getWidth() : 1080;
+        list.measure(
+            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(10000, View.MeasureSpec.AT_MOST));
+        list.layout(0, 0, w, 10000);
+        idle();
+        return boundRowByTitle(list, needle);
+    }
+
+    private View boundRowByTitle(RecyclerView list, String needle) {
         for (int i = 0; i < list.getChildCount(); i++) {
             View row = list.getChildAt(i);
             TextView title = row.findViewById(android.R.id.title);

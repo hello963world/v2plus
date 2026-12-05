@@ -231,14 +231,11 @@ class MainActivity : AppCompatActivity(),
         refreshDrawerInfo()
 
         VpnService.prepare(this)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            ActivityCompat.requestPermissions(
-                this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS
-            )
-        }
+        // POST_NOTIFICATIONS is requested at connect time (see
+        // ensureNotificationPermission), not here: asking at launch
+        // interrupts cold start before the user has done anything,
+        // and the permission only becomes relevant when the first
+        // connection notification is about to be posted.
 
         val filter = IntentFilter(VPNService.ACTION_CONNECTION_INFO)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -338,6 +335,22 @@ class MainActivity : AppCompatActivity(),
 
     // -- FAB / connection state -------------------------------------------------
 
+    /**
+     * Contextual POST_NOTIFICATIONS request (Android 13+): asked on
+     * the connect tap, the first moment the connection notification
+     * can actually be posted, instead of on every cold start.
+     */
+    private fun ensureNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(
+                this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS
+            )
+        }
+    }
+
     private fun onFabClicked() {
         AppLog.i(
             "UI",
@@ -351,6 +364,7 @@ class MainActivity : AppCompatActivity(),
             CoreBridge.stopVpn(this)
             return
         }
+        ensureNotificationPermission()
         val prepareIntent = VpnService.prepare(this)
         if (prepareIntent != null) {
             @Suppress("DEPRECATION")
