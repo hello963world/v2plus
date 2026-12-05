@@ -15,6 +15,11 @@
     <string name="speed_test_upload">Upload</string>
     <string name="speed_test_tap_stop">tap to stop</string>
     <string name="speed_test_failed">Speed test failed · tap to retry</string>
+    <!-- Connect FAB TalkBack labels, one per button state (audit F4) -->
+    <string name="fab_connect">Connect</string>
+    <string name="fab_disconnect">Disconnect</string>
+    <string name="fab_blocked">Kill Switch blocking, tap to disconnect</string>
+    <string name="fab_connecting">Connecting</string>
     <string name="exit">Exit</string>
     <string name="expire">Expires: —</string>
     <string name="login">Log in</string>
@@ -139,7 +144,8 @@
     <string name="bottom_nav_locations">Locations</string>
     <string name="bottom_nav_ping">Ping</string>
     <string name="bottom_nav_logs">Logs</string>
-    <string name="bottom_nav_profile">Profile</string>
+    <!-- Labelled "Settings": this item opens SettingsActivity (audit F5). -->
+    <string name="bottom_nav_profile">Settings</string>
     <string name="locations_title">VPN Locations</string>
     <string name="locations_back">Back to VPN home</string>
     <string name="locations_help">Help and logs</string>

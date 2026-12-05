@@ -110,7 +110,12 @@ object SpeedTestController {
             // A late progress/result update must not resurrect test
             // text over the disconnected state.
             if (!AppState.isConnected && !running) return@runOnUi
-            view.text = build(view.context)
+            val text = build(view.context)
+            view.text = text
+            // The bar itself is the clickable element: give TalkBack
+            // the same single label as the visible text instead of a
+            // blob of child texts (audit F11).
+            AppState.layoutTest?.contentDescription = text
         }
     }
 }

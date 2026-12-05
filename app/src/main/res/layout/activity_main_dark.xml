@@ -101,14 +101,14 @@
                             android:outlineAmbientShadowColor="@android:color/transparent"
                             android:stateListAnimator="@null"
                             android:src="@drawable/ic_power"
-                            app:tint="?attr/colorPrimary"
+                            app:tint="?attr/fabGlyphTint"
                             app:backgroundTint="@color/white"
                             app:elevation="@dimen/elevation_flat"
                             app:hoveredFocusedTranslationZ="@dimen/elevation_flat"
                             app:pressedTranslationZ="@dimen/elevation_flat"
                             app:fabCustomSize="@dimen/home_power_size"
                             app:maxImageSize="@dimen/home_power_icon_size"
-                            android:contentDescription="Connect" />
+                            android:contentDescription="@string/fab_connect" />
                     </com.github.jorgecastilloprz.FABProgressCircle>
                     <LinearLayout
                         android:orientation="horizontal"
@@ -595,6 +595,7 @@
                     <!-- Connection test bar (existing flow) -->
                     <LinearLayout
                         android:id="@+id/layout_test"
+                        android:contentDescription="@string/speed_test_idle"
                         android:orientation="horizontal"
                         android:gravity="center_vertical"
                         android:focusable="true"

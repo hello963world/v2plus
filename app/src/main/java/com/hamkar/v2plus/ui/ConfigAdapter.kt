@@ -432,10 +432,10 @@ class ConfigAdapter(
         holder.nameView.text = row.country
         holder.countView.text =
             if (row.count == 1) "1 location" else "${row.count} locations"
-        // Chevron points down when expanded; mirror in RTL.
-        val rtl = holder.itemView.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        // Chevron points down when expanded. RTL mirroring is handled
+        // by the drawable itself (autoMirrored on ic_chevron_right,
+        // audit F6) — a manual scaleX flip here would double-mirror it.
         holder.chevronView.rotation = if (row.expanded) 90f else 0f
-        holder.chevronView.scaleX = if (rtl) -1f else 1f
         holder.bodyLayout.contentDescription =
             "${row.country}, ${holder.countView.text}, " +
                 if (row.expanded) "expanded" else "collapsed"

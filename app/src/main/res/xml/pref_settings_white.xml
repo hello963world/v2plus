@@ -14,13 +14,13 @@
     </PreferenceCategory>
 
     <PreferenceCategory android:key="cat_routing" android:title="Routing" android:layout="@layout/preference_category_express">
-        <SwitchPreferenceCompat android:layout="@layout/preference_express" app:widgetLayout="@layout/preference_widget_switch_express" android:icon="@drawable/ic_route_black" android:title="Iran direct traffic" android:summary="Iranian sites bypass the tunnel" android:key="isIrDirect" android:defaultValue="true" />
+        <SwitchPreferenceCompat android:layout="@layout/preference_express" app:widgetLayout="@layout/preference_widget_switch_express" android:icon="@drawable/ic_route_black" android:title="Iran Direct" android:summary="Iranian sites bypass the tunnel" android:key="isIrDirect" android:defaultValue="true" />
     </PreferenceCategory>
 
     <PreferenceCategory android:key="cat_dns" android:title="DNS" android:layout="@layout/preference_category_express" />
 
     <PreferenceCategory android:key="cat_privacy" android:title="Privacy &amp; Security" android:layout="@layout/preference_category_express">
-        <SwitchPreferenceCompat android:layout="@layout/preference_express" app:widgetLayout="@layout/preference_widget_switch_express" android:icon="@drawable/ic_killswitch_black" android:title="Kill switch" android:summary="Block traffic if the tunnel drops" android:key="isKillSwitchEnabled" android:defaultValue="true" />
+        <SwitchPreferenceCompat android:layout="@layout/preference_express" app:widgetLayout="@layout/preference_widget_switch_express" android:icon="@drawable/ic_killswitch_black" android:title="Kill Switch" android:summary="Block traffic if the tunnel drops" android:key="isKillSwitchEnabled" android:defaultValue="true" />
     </PreferenceCategory>
 
     <PreferenceCategory android:key="cat_appearance" android:title="Appearance" android:layout="@layout/preference_category_express">
@@ -33,7 +33,7 @@
 
     <PreferenceCategory android:key="cat_advanced" android:title="Advanced" android:layout="@layout/preference_category_express">
         <EditTextPreference android:layout="@layout/preference_express" android:icon="@drawable/ic_protocol" android:title="Local proxy address (SOCKS5)" android:summary="Local SOCKS5 address for other apps" android:key="proxyAddr" android:dialogTitle="Local proxy address" />
-        <SwitchPreferenceCompat android:layout="@layout/preference_express" app:widgetLayout="@layout/preference_widget_switch_express" android:icon="@drawable/ic_code" android:title="Developer mode" android:summary="Show logs and developer tools" android:key="developer_mode" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:layout="@layout/preference_express" app:widgetLayout="@layout/preference_widget_switch_express" android:icon="@drawable/ic_code" android:title="Developer Mode" android:summary="Show logs and developer tools" android:key="developer_mode" android:defaultValue="false" />
         <Preference android:layout="@layout/preference_express" android:icon="@drawable/ic_logs" android:title="Logs" android:summary="View the app log" android:key="viewLogs" />
         <Preference android:layout="@layout/preference_express" android:icon="@drawable/ic_copy" android:title="Copy diagnostic report" android:summary="App, device and connection info with the redacted log" android:key="diagnostics" />
     </PreferenceCategory>

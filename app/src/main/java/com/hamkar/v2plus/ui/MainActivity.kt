@@ -211,10 +211,10 @@ class MainActivity : AppCompatActivity(),
         AppState.fabProgressCircle?.setConnectState(initialFabState, dark, animate = false)
         fab.installConnectVisual(initialFabState)
         fab.contentDescription = when (initialFabState) {
-            ConnectButtonState.BLOCKED -> "Kill switch blocking, tap to disconnect"
-            ConnectButtonState.CONNECTING -> "Connecting"
-            ConnectButtonState.CONNECTED -> "Disconnect"
-            else -> "Connect"
+            ConnectButtonState.BLOCKED -> getString(R.string.fab_blocked)
+            ConnectButtonState.CONNECTING -> getString(R.string.fab_connecting)
+            ConnectButtonState.CONNECTED -> getString(R.string.fab_disconnect)
+            else -> getString(R.string.fab_connect)
         }
         fab.setOnClickListener { onFabClicked() }
         with(Motion) {
@@ -423,7 +423,7 @@ class MainActivity : AppCompatActivity(),
             with(Motion) { it.setTextAnimated(getString(R.string.speed_test_idle)) }
         }
         AppState.fabProgressCircle?.beginFinalAnimation()
-        AppState.fab?.contentDescription = "Disconnect"
+        AppState.fab?.contentDescription = getString(R.string.fab_disconnect)
         AppState.fab?.setConnectVisualState(ConnectButtonState.CONNECTED)
         with(Motion) { connProgress.setVisibleAnimated(false) }
         AppState.selectedConfig?.let { selected ->
@@ -473,7 +473,7 @@ class MainActivity : AppCompatActivity(),
             showBlockedFab()
         } else {
             AppState.fabProgressCircle?.hideProgress()
-            AppState.fab?.contentDescription = "Connect"
+            AppState.fab?.contentDescription = getString(R.string.fab_connect)
             AppState.fab?.setConnectVisualState(ConnectButtonState.DISCONNECTED)
         }
         with(Motion) { connProgress.setVisibleAnimated(false) }
@@ -524,7 +524,7 @@ class MainActivity : AppCompatActivity(),
     /** Kill-switch blocked FAB: amber gradient + pulse ring, tap disconnects. */
     private fun showBlockedFab() {
         val fab = AppState.fab ?: return
-        fab.contentDescription = "Kill switch blocking, tap to disconnect"
+        fab.contentDescription = getString(R.string.fab_blocked)
         AppState.fabProgressCircle?.setConnectState(
             ConnectButtonState.BLOCKED,
             AppState.isDarkMode,

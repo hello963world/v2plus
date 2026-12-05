@@ -2,7 +2,7 @@
 <!-- ExpressVPN-inspired palette sampled from the reference UI:
      vivid hero greens #3BAC29/#54B50E/#8CC902, cream background
      #F8F8EE, white cards, near-black green text #12211A, teal-green
-     accent Mint #0F866C, muted sage secondary #6B7A70. This file is the
+     accent Mint #0F866C, muted sage secondary #617062. This file is the
      single Express design-token source; ev_* / ev_theme_* are the only
      token prefixes. -->
 <resources>
@@ -23,7 +23,7 @@
          disconnected ring vanished in dark mode. Light sage reads on
          both the dark background and the grey hero bands. -->
     <color name="disconnected_color_dark">#ffa8bba9</color>
-    <color name="disconnected_color_light">#ff6b7a70</color>
+    <color name="disconnected_color_light">#ff617062</color>
     <color name="purple_200">#ff8cc902</color>
     <color name="purple_500">#ff0f866c</color>
     <color name="purple_700">#ff24401c</color>
@@ -32,7 +32,7 @@
     <color name="fab_orange_bright">#ffffc674</color>
     <color name="fab_orange_light">#ffffb54c</color>
     <color name="fab_orange_dark">#fff97910</color>
-    <color name="gray">#ff6b7a70</color>
+    <color name="gray">#ff617062</color>
     <color name="blue">#ff0f866c</color>
     <color name="black">#ff000000</color>
     <color name="white">#ffffffff</color>
@@ -42,10 +42,11 @@
     <color name="ev_theme_surface_light">#ffffffff</color>
     <color name="ev_theme_surface_variant_light">#ffefefe4</color>
     <color name="ev_theme_text_primary_light">#ff12211a</color>
-    <color name="ev_theme_text_secondary_light">#ff6b7a70</color>
-    <!-- Hint on cream #F4F3EC: #8A968E was 2.76:1; #67766C is 4.31:1
-         (4.79:1 on white). -->
-    <color name="ev_theme_text_hint_light">#ff67766c</color>
+    <color name="ev_theme_text_secondary_light">#ff617062</color>
+    <!-- Hint on cream #F8F8EE: #8A968E was 2.76:1, #67766C was 4.48:1;
+         #617062 is ~4.6:1 on cream, ~4.9:1 on white (a11y audit F2,
+         matches the light textColorHint / secondary family). -->
+    <color name="ev_theme_text_hint_light">#ff617062</color>
     <color name="ev_theme_divider_light">#ffe7e7da</color>
     <color name="ev_theme_accent_light">#ff0f866c</color>
     <color name="ev_theme_accent_secondary_light">#ff54b50e</color>
@@ -78,7 +79,7 @@
     <color name="ev_accent">#ff0f866c</color>
     <color name="ev_accent_dark">#ff2fbf9b</color>
     <color name="ev_hero_core">#ffd7e021</color>
-    <color name="ev_sage">#ff6b7a70</color>
+    <color name="ev_sage">#ff617062</color>
     <color name="ev_map_tint">#ffd8eae7</color>
     <color name="ev_map_tint_dark">#ff1c2e2a</color>
     <color name="ev_dark_bg">#ff0b1512</color>
@@ -92,7 +93,7 @@
     <color name="log_debug_dark">#ff90caf9</color>
     <color name="log_info_light">#ff2e7d32</color>
     <color name="log_info_dark">#ffa5d6a7</color>
-    <color name="log_warn_light">#ffe65100</color>
+    <color name="log_warn_light">#ffbf360c</color>
     <color name="log_warn_dark">#ffffcc80</color>
     <color name="log_error_light">#ffc62828</color>
     <color name="log_error_dark">#ffef9a9a</color>
@@ -102,15 +103,15 @@
     <color name="ping_bad_light">#ffb92016</color>
     <color name="ping_bad_dark">#ffff6b6b</color>
     <color name="ping_bad_selected_dark">#ffffd0d0</color>
-    <color name="ping_neutral_light">#ff6b7a70</color>
+    <color name="ping_neutral_light">#ff617062</color>
     <color name="ping_neutral_dark">#ff9db0a3</color>
     <color name="ping_neutral_selected_dark">#ffd8f3c8</color>
-    <color name="row_secondary_light">#ff6b7a70</color>
+    <color name="row_secondary_light">#ff617062</color>
     <color name="row_secondary_dark">#ff9db0a3</color>
     <color name="row_secondary_selected_light">#ff485c4f</color>
     <color name="row_secondary_selected_dark">#ffd8f3c8</color>
     <color name="connect_off_start_light">#ff7e9384</color>
-    <color name="connect_off_end_light">#ff6b7a70</color>
+    <color name="connect_off_end_light">#ff617062</color>
     <color name="connect_off_start_dark">#ff44584c</color>
     <color name="connect_off_end_dark">#ff2c3d33</color>
     <color name="connect_on_start_light">#ff8cc902</color>
