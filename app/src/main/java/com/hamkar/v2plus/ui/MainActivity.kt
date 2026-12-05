@@ -366,10 +366,10 @@ class MainActivity : AppCompatActivity(),
 
     override fun onNavigationItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
-            R.id.nav_settings -> startActivity(Intent(this, SettingsActivity::class.java))
-            R.id.nav_split -> startActivity(Intent(this, PerAppTunnelingActivity::class.java))
+            R.id.nav_settings -> with(Motion) { startActivitySmooth(Intent(this@MainActivity, SettingsActivity::class.java)) }
+            R.id.nav_split -> with(Motion) { startActivitySmooth(Intent(this@MainActivity, PerAppTunnelingActivity::class.java)) }
             R.id.nav_rmsub -> removeSubscription()
-            R.id.nav_logs -> startActivity(Intent(this, LogActivity::class.java))
+            R.id.nav_logs -> with(Motion) { startActivitySmooth(Intent(this@MainActivity, LogActivity::class.java)) }
             R.id.nav_app_update -> AppUpdater.check(this)
             R.id.nav_exit -> finishAffinity()
             R.id.nav_darkmode -> return false
