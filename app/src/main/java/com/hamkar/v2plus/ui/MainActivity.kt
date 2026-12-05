@@ -16,9 +16,10 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
-import android.view.animation.AnimationUtils
 import android.view.Surface
+import android.view.animation.AnimationUtils
 import android.view.View
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.ActionBarDrawerToggle
@@ -34,6 +35,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.github.jorgecastilloprz.ConnectButtonState
 import com.github.jorgecastilloprz.FABProgressCircle
 import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.navigation.NavigationView
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.hamkar.v2plus.MainApplication
@@ -77,6 +79,21 @@ class MainActivity : AppCompatActivity(),
     private var lastListSignature: Int? = null
 
     private var savedOrientation: Int = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+
+    // ExpressVPN-style home: session timer/traffic + panel switching.
+    private var homePanel: View? = null
+    private var locationsPanel: View? = null
+    private var bottomNav: BottomNavigationView? = null
+    private var sessionStartedAtMs: Long = 0L
+    private var sessionRxBaseline: Long = -1L
+    private var sessionTxBaseline: Long = -1L
+    private val homeTickHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val homeTick = object : Runnable {
+        override fun run() {
+            refreshHome()
+            if (AppState.isConnected) homeTickHandler.postDelayed(this, 1000L)
+        }
+    }
 
     private val connectionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -174,6 +191,7 @@ class MainActivity : AppCompatActivity(),
         AppState.layoutTest?.setOnClickListener {
             if (AppState.isConnected) SubscriptionFlows.connectionTest()
         }
+        setupHome()
 
         refreshDrawerInfo()
 
@@ -239,15 +257,22 @@ class MainActivity : AppCompatActivity(),
     override fun onResume() {
         super.onResume()
         com.hamkar.v2plus.core.JankMonitor.start()
+        refreshHome()
+        if (AppState.isConnected) {
+            homeTickHandler.removeCallbacks(homeTick)
+            homeTickHandler.postDelayed(homeTick, 1000L)
+        }
     }
 
     override fun onPause() {
         com.hamkar.v2plus.core.JankMonitor.stop()
+        homeTickHandler.removeCallbacks(homeTick)
         super.onPause()
     }
 
     override fun onDestroy() {
         pingFlushHandler.removeCallbacks(pingFlushRunnable)
+        homeTickHandler.removeCallbacks(homeTick)
         if (::recyclerView.isInitialized) recyclerView.itemAnimator?.endAnimations()
         AppState.fab?.cancelConnectVisual()
         AppState.fabProgressCircle?.cancelConnectVisual()
@@ -325,6 +350,7 @@ class MainActivity : AppCompatActivity(),
             AppState.isDarkMode,
         )
         AppState.tvTestState?.let { with(Motion) { it.setTextAnimated("Connecting…") } }
+        refreshHome()
         SubscriptionFlows.toast("Connecting to the server…", long = false)
         with(Motion) { connProgress.setVisibleAnimated(true) }
         SubscriptionFlows.connectSelected(fromTile = false)
@@ -332,6 +358,12 @@ class MainActivity : AppCompatActivity(),
 
 
     private fun onVpnConnected() {
+        if (sessionStartedAtMs == 0L) {
+            sessionStartedAtMs = android.os.SystemClock.elapsedRealtime()
+            val uid = android.os.Process.myUid()
+            sessionRxBaseline = android.net.TrafficStats.getUidRxBytes(uid)
+            sessionTxBaseline = android.net.TrafficStats.getUidTxBytes(uid)
+        }
         AppState.isConnected = true
         AppState.isConnecting = false
         AppState.isAutoConnecting = false
@@ -344,6 +376,9 @@ class MainActivity : AppCompatActivity(),
         with(Motion) { connProgress.setVisibleAnimated(false) }
         AppState.selectedConfig?.let { toastLong(it.name) }
         setListClickable(false)
+        refreshHome()
+        homeTickHandler.removeCallbacks(homeTick)
+        homeTickHandler.postDelayed(homeTick, 1000L)
     }
 
     private fun onVpnDisconnected() {
@@ -360,6 +395,12 @@ class MainActivity : AppCompatActivity(),
         AppState.isConnected = false
         AppState.isConnecting = false
         AppState.isAutoConnecting = false
+        if (!AppState.isKillSwitchBlocking) {
+            sessionStartedAtMs = 0L
+            sessionRxBaseline = -1L
+            sessionTxBaseline = -1L
+            homeTickHandler.removeCallbacks(homeTick)
+        }
         AppState.tvTestState?.let { with(Motion) { it.setTextAnimated("Not connected") } }
         if (AppState.isKillSwitchBlocking) {
             showBlockedFab()
@@ -370,6 +411,7 @@ class MainActivity : AppCompatActivity(),
         }
         with(Motion) { connProgress.setVisibleAnimated(false) }
         setListClickable(true)
+        refreshHome()
     }
 
 
@@ -540,6 +582,7 @@ class MainActivity : AppCompatActivity(),
     // -- SubscriptionFlows.Host ---------------------------------------------------------
 
     override fun rebuildAdapter() {
+        refreshHome()
         // Identity signature (name+outbounds): ping/proto-only
         // refreshes must not replay the entrance animation.
         val signature = AppState.configs.fold(17) { acc, c ->
@@ -714,7 +757,8 @@ class MainActivity : AppCompatActivity(),
             })
         }
         // Overlay the list area inside the coordinator layout.
-        findViewById<android.view.ViewGroup>(R.id.main_content)?.addView(
+        (findViewById<android.view.ViewGroup>(R.id.locations_panel)
+            ?: findViewById<android.view.ViewGroup>(R.id.main_content))?.addView(
             container,
             android.view.ViewGroup.LayoutParams(
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT,
@@ -722,6 +766,103 @@ class MainActivity : AppCompatActivity(),
             ),
         )
         return container
+    }
+
+
+    // -- ExpressVPN-style home ---------------------------------------------------
+
+    private fun setupHome() {
+        homePanel = findViewById(R.id.home_panel)
+        locationsPanel = findViewById(R.id.locations_panel)
+        bottomNav = findViewById(R.id.bottom_nav)
+        if (AppState.isConnected && sessionStartedAtMs == 0L) {
+            // Restored session: timer counts from screen entry
+            // (exact tunnel start is not persisted).
+            sessionStartedAtMs = android.os.SystemClock.elapsedRealtime()
+        }
+        findViewById<View>(R.id.selected_location_card)?.setOnClickListener {
+            showPanel(locations = true)
+        }
+        findViewById<View>(R.id.home_protocol_card)?.setOnClickListener {
+            with(Motion) { startActivitySmooth(Intent(this@MainActivity, SettingsActivity::class.java)) }
+        }
+        bottomNav?.setOnItemSelectedListener { item ->
+            when (item.itemId) {
+                R.id.bottom_vpn -> { showPanel(locations = false); true }
+                R.id.bottom_locations -> { showPanel(locations = true); true }
+                R.id.bottom_ping -> {
+                    showPanel(locations = true)
+                    when {
+                        AppState.isUpdating || AppState.isPinging -> toastLong("Please wait…")
+                        !isOnline() -> toastLong("Please check your internet connection")
+                        else -> SubscriptionFlows.pingAll(explicit = true)
+                    }
+                    true
+                }
+                R.id.bottom_logs -> {
+                    with(Motion) { startActivitySmooth(Intent(this@MainActivity, LogActivity::class.java)) }
+                    false
+                }
+                R.id.bottom_profile -> {
+                    with(Motion) { startActivitySmooth(Intent(this@MainActivity, SettingsActivity::class.java)) }
+                    false
+                }
+                else -> false
+            }
+        }
+        refreshHome()
+    }
+
+    private fun showPanel(locations: Boolean) {
+        homePanel?.visibility = if (locations) View.GONE else View.VISIBLE
+        locationsPanel?.visibility = if (locations) View.VISIBLE else View.GONE
+        bottomNav?.selectedItemId =
+            if (locations) R.id.bottom_locations else R.id.bottom_vpn
+    }
+
+    /** Status, timer, selected location, session traffic, protocol. */
+    private fun refreshHome() {
+        val status = findViewById<TextView>(R.id.connection_status) ?: return
+        val timer = findViewById<TextView>(R.id.connection_timer)
+        val elapsedSec = if (sessionStartedAtMs > 0L) {
+            (android.os.SystemClock.elapsedRealtime() - sessionStartedAtMs) / 1000
+        } else 0L
+        status.text = when {
+            AppState.isKillSwitchBlocking -> getString(R.string.home_blocked)
+            AppState.isConnected -> getString(R.string.home_protected)
+            AppState.isConnecting || AppState.isAutoConnecting ->
+                getString(R.string.home_connecting)
+            else -> getString(R.string.home_not_protected)
+        }
+        timer?.text = HomeLogic.formatElapsed(elapsedSec)
+        findViewById<TextView>(R.id.home_session_value)?.text =
+            HomeLogic.formatElapsed(elapsedSec)
+        findViewById<TextView>(R.id.home_session_sub)?.text = when {
+            AppState.isKillSwitchBlocking -> getString(R.string.home_blocked)
+            AppState.isConnected && sessionRxBaseline >= 0L -> {
+                val uid = android.os.Process.myUid()
+                val rx = android.net.TrafficStats.getUidRxBytes(uid)
+                val tx = android.net.TrafficStats.getUidTxBytes(uid)
+                if (rx >= 0 && tx >= 0) {
+                    "↓ " + HomeLogic.formatBytes((rx - sessionRxBaseline).coerceAtLeast(0)) +
+                        "  ↑ " + HomeLogic.formatBytes((tx - sessionTxBaseline).coerceAtLeast(0))
+                } else getString(R.string.home_protected)
+            }
+            AppState.isConnected -> getString(R.string.home_protected)
+            else -> getString(R.string.home_session_idle)
+        }
+        val selected = AppState.selectedConfig
+            ?: AppState.configs.getOrNull(AppState.selectedPos)
+        val resolved = selected?.let { FlagResolver.resolve(it.name, AppState.countries) }
+        findViewById<TextView>(R.id.home_selected_name)?.text =
+            resolved?.displayName?.ifEmpty { selected?.name }
+                ?: getString(R.string.home_no_server)
+        findViewById<ImageView>(R.id.home_selected_flag)?.setImageResource(
+            resolved?.country?.resource ?: R.drawable.unknown_country
+        )
+        val proto = selected?.proto?.trim().orEmpty()
+        findViewById<TextView>(R.id.home_protocol_value)?.text =
+            proto.ifEmpty { getString(R.string.home_protocol_auto) }
     }
 
     override fun lockOrientation() {

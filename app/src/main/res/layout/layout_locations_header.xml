@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- VPN Locations header (ExpressVPN reference): title, search
+     field, Recommended / All Locations segmented tabs. Ping and
+     subscription-update actions stay in the toolbar. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:orientation="vertical"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/colorSurface"
+    android:paddingStart="@dimen/screen_padding_h"
+    android:paddingEnd="@dimen/screen_padding_h">
+    <TextView
+        android:id="@+id/locations_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="@dimen/space_16"
+        android:paddingBottom="@dimen/space_12"
+        android:maxLines="1"
+        android:text="@string/locations_title"
+        android:textAppearance="@style/TextAppearance.V2PLUS.Title"
+        android:textColor="?attr/colorOnSurface" />
+    <com.google.android.material.textfield.TextInputLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:boxBackgroundMode="filled"
+        app:boxCornerRadiusTopStart="@dimen/corner_small"
+        app:boxCornerRadiusTopEnd="@dimen/corner_small"
+        app:boxCornerRadiusBottomStart="@dimen/corner_small"
+        app:boxCornerRadiusBottomEnd="@dimen/corner_small"
+        app:startIconDrawable="@drawable/ic_search"
+        app:hintEnabled="false">
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/locations_search"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/locations_search_hint"
+            android:inputType="text"
+            android:maxLines="1"
+            android:singleLine="true"
+            android:imeOptions="actionSearch"
+            android:textAppearance="@style/TextAppearance.V2PLUS.Body" />
+    </com.google.android.material.textfield.TextInputLayout>
+    <com.google.android.material.button.MaterialButtonToggleGroup
+        android:id="@+id/locations_tabs"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_12"
+        android:layout_marginBottom="@dimen/space_8"
+        app:singleSelection="true"
+        app:checkedButton="@id/tab_recommended">
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/tab_recommended"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:text="@string/locations_recommended"
+            android:textAllCaps="false" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/tab_all"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:text="@string/locations_all"
+            android:textAllCaps="false" />
+    </com.google.android.material.button.MaterialButtonToggleGroup>
+</LinearLayout>

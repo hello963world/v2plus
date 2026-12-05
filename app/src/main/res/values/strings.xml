@@ -103,4 +103,28 @@
     <string name="clipboard_import_none_body">Copy your 32-character token or a v2plus://import/ link, then try again.</string>
     <string name="clipboard_import_action">Import token</string>
     <string name="clipboard_import_cancel">Cancel</string>
+    <!-- ExpressVPN-style home -->
+    <string name="home_hero_tagline">Fast, private, secure</string>
+    <string name="home_protected">Protected</string>
+    <string name="home_not_protected">Not protected</string>
+    <string name="home_connecting">Connecting…</string>
+    <string name="home_blocked">Blocked — kill switch</string>
+    <string name="home_selected_location">Selected Location</string>
+    <string name="home_no_server">No server selected</string>
+    <string name="home_change">Change</string>
+    <string name="home_session">Session</string>
+    <string name="home_session_idle">Not connected</string>
+    <string name="home_protocol">Protocol</string>
+    <string name="home_protocol_auto">Automatic</string>
+    <string name="home_protocol_sub">Selected core</string>
+    <string name="home_locations">VPN Locations</string>
+    <string name="bottom_nav_vpn">VPN</string>
+    <string name="bottom_nav_locations">Locations</string>
+    <string name="bottom_nav_ping">Ping</string>
+    <string name="bottom_nav_logs">Logs</string>
+    <string name="bottom_nav_profile">Profile</string>
+    <string name="locations_title">VPN Locations</string>
+    <string name="locations_search_hint">Search for a city or country</string>
+    <string name="locations_recommended">Recommended</string>
+    <string name="locations_all">All Locations</string>
 </resources>

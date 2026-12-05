@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/bottom_vpn" android:icon="@drawable/ic_home" android:title="@string/bottom_nav_vpn" />
+    <item android:id="@+id/bottom_locations" android:icon="@drawable/ic_servers" android:title="@string/bottom_nav_locations" />
+    <item android:id="@+id/bottom_ping" android:icon="@drawable/ic_ping" android:title="@string/bottom_nav_ping" />
+    <item android:id="@+id/bottom_logs" android:icon="@drawable/ic_logs" android:title="@string/bottom_nav_logs" />
+    <item android:id="@+id/bottom_profile" android:icon="@drawable/ic_settings" android:title="@string/bottom_nav_profile" />
+</menu>

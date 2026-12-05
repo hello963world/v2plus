@@ -15,6 +15,7 @@ import android.view.animation.PathInterpolator
 import com.github.jorgecastilloprz.ConnectButtonState
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.hamkar.v2plus.R
+import com.hamkar.v2plus.core.AppState
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
@@ -35,6 +36,19 @@ object ConnectButtonVisual {
     private val loopAnimatorKey = R.id.motion_connect_loop_animator
     private val pressAnimatorKey = R.id.motion_connect_press_animator
 
+    private fun FloatingActionButton.iconColorFor(state: ConnectButtonState): Int = when (state) {
+        ConnectButtonState.DISCONNECTED -> context.getColor(
+            if (AppState.isDarkMode) R.color.disconnected_color_dark
+            else R.color.disconnected_color_light
+        )
+        ConnectButtonState.CONNECTING,
+        ConnectButtonState.CONNECTED -> context.getColor(
+            if (AppState.isDarkMode) R.color.connected_color_dark
+            else R.color.connected_color_light
+        )
+        ConnectButtonState.BLOCKED -> 0xFFD97706.toInt()
+    }
+
     private val emphasizedDecelerate = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
 
     /** Damped-spring curve: settles at 1 with one small, chic overshoot. */
@@ -53,7 +67,7 @@ object ConnectButtonVisual {
         removeConnectShadow()
         backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
         setRippleColor(ColorStateList.valueOf(0x33FFFFFF))
-        imageTintList = ColorStateList.valueOf(Color.WHITE)
+        imageTintList = ColorStateList.valueOf(iconColorFor(initialState))
 
         val current = drawable
         val icon = if (current is TransformingPowerIcon) {
@@ -72,6 +86,8 @@ object ConnectButtonVisual {
     ) {
         removeConnectShadow()
         backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
+        // White disc (ExpressVPN-style): glyph carries the state colour.
+        imageTintList = ColorStateList.valueOf(iconColorFor(state))
         val icon = connectIcon() ?: return
 
         cancelAnimator(stateAnimatorKey)

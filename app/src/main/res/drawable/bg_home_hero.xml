@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ExpressVPN-style concentric arcs: layered ovals rising from the
+     bottom centre, in palette colours (recoloured by palette tokens). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="?attr/colorPrimary" />
+        </shape>
+    </item>
+    <item android:left="-160dp" android:right="-160dp" android:top="30dp" android:bottom="-260dp">
+        <shape android:shape="oval">
+            <solid android:color="?attr/colorPrimaryContainer" />
+        </shape>
+    </item>
+    <item android:left="-90dp" android:right="-90dp" android:top="80dp" android:bottom="-220dp">
+        <shape android:shape="oval">
+            <solid android:color="?attr/colorSecondaryContainer" />
+        </shape>
+    </item>
+    <item android:left="-30dp" android:right="-30dp" android:top="130dp" android:bottom="-180dp">
+        <shape android:shape="oval">
+            <solid android:color="?attr/colorPrimary" />
+        </shape>
+    </item>
+</layer-list>

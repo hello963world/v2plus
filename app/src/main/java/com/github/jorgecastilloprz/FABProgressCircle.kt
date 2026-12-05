@@ -408,9 +408,13 @@ class FABProgressCircle @JvmOverloads constructor(
     ): Pair<Int, Int> = 0xFFFFFFFF.toInt() to 0xFFF4F1EA.toInt()
 
     private fun ringFor(state: ConnectButtonState, dark: Boolean): Int = when (state) {
-        ConnectButtonState.DISCONNECTED -> if (dark) 0xFF7F91A4.toInt() else 0xFF707579.toInt()
+        ConnectButtonState.DISCONNECTED -> token(
+            if (dark) R.color.disconnected_color_dark else R.color.disconnected_color_light
+        )
         ConnectButtonState.CONNECTING,
-        ConnectButtonState.CONNECTED -> if (dark) 0xFF64B5EF.toInt() else 0xFF2481CC.toInt()
+        ConnectButtonState.CONNECTED -> token(
+            if (dark) R.color.connected_color_dark else R.color.connected_color_light
+        )
         ConnectButtonState.BLOCKED -> 0xFFF59E0B.toInt()
     }
 }

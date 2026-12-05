@@ -154,4 +154,14 @@
     <dimen name="text_secondary">14sp</dimen>
     <dimen name="text_caption">12sp</dimen>
     <dimen name="text_button">14sp</dimen>
+    <!-- ExpressVPN-style home -->
+    <dimen name="space_6">6dp</dimen>
+    <dimen name="home_hero_height">220dp</dimen>
+    <dimen name="home_power_stage_size">140dp</dimen>
+    <dimen name="home_power_size">92dp</dimen>
+    <dimen name="home_power_icon_size">40dp</dimen>
+    <dimen name="home_power_overlap">-70dp</dimen>
+    <dimen name="home_flag_size">44dp</dimen>
+    <dimen name="home_card_min_height">72dp</dimen>
+    <dimen name="home_info_min_height">88dp</dimen>
 </resources>

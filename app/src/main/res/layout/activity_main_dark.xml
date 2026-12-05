@@ -35,23 +35,263 @@
             app:indicatorColor="?attr/colorPrimary"
             app:trackColor="?attr/colorPrimaryContainer"
             app:trackThickness="@dimen/progress_track" />
-        <RelativeLayout android:nextFocusRight="@+id/layout_test" android:layout_width="match_parent" android:layout_height="match_parent">
-            <androidx.coordinatorlayout.widget.CoordinatorLayout
-                android:id="@+id/main_content"
+        <androidx.coordinatorlayout.widget.CoordinatorLayout
+            android:id="@+id/main_content"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+            <!-- Home panel: ExpressVPN-style hero + power + cards. -->
+            <ScrollView
+                android:id="@+id/home_panel"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent">
-                <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent">
-                    <!-- Telegram chat-list surface; bottom padding clears
-                         the FAB so the last row is never covered. -->
-                    <androidx.recyclerview.widget.RecyclerView
-                        android:id="@+id/server_configs"
+                android:layout_height="match_parent"
+                android:fillViewport="true"
+                android:overScrollMode="ifContentScrolls">
+                <LinearLayout
+                    android:orientation="vertical"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingBottom="@dimen/space_24">
+                    <FrameLayout
+                        android:id="@+id/home_hero"
                         android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_weight="1"
-                        android:background="?attr/colorSurface"
-                        android:paddingBottom="@dimen/list_padding_bottom_fab"
-                        android:clipToPadding="false"
-                        android:overScrollMode="ifContentScrolls" />
+                        android:layout_height="@dimen/home_hero_height"
+                        android:background="@drawable/bg_home_hero">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center_horizontal|top"
+                            android:layout_marginTop="@dimen/space_24"
+                            android:text="@string/home_hero_tagline"
+                            android:textColor="@color/white"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+                    </FrameLayout>
+                    <!-- Big white power button overlapping the hero. -->
+                    <com.github.jorgecastilloprz.FABProgressCircle
+                        android:id="@+id/fabProgressCircle"
+                        android:layout_gravity="center_horizontal"
+                        android:layout_width="@dimen/home_power_stage_size"
+                        android:layout_height="@dimen/home_power_stage_size"
+                        android:layout_marginTop="@dimen/home_power_overlap"
+                        android:elevation="@dimen/elevation_flat"
+                        android:translationZ="@dimen/elevation_flat"
+                        android:outlineSpotShadowColor="@android:color/transparent"
+                        android:outlineAmbientShadowColor="@android:color/transparent"
+                        android:stateListAnimator="@null"
+                        app:reusable="true">
+                        <com.google.android.material.floatingactionbutton.FloatingActionButton
+                            style="@style/Widget.V2PLUS.Fab"
+                            android:id="@+id/fab"
+                            android:focusable="true"
+                            android:clickable="true"
+                            android:layout_gravity="center"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:elevation="@dimen/elevation_flat"
+                            android:translationZ="@dimen/elevation_flat"
+                            android:outlineSpotShadowColor="@android:color/transparent"
+                            android:outlineAmbientShadowColor="@android:color/transparent"
+                            android:stateListAnimator="@null"
+                            android:src="@drawable/ic_power"
+                            app:tint="?attr/colorPrimary"
+                            app:backgroundTint="@color/white"
+                            app:elevation="@dimen/elevation_flat"
+                            app:hoveredFocusedTranslationZ="@dimen/elevation_flat"
+                            app:pressedTranslationZ="@dimen/elevation_flat"
+                            app:fabCustomSize="@dimen/home_power_size"
+                            app:maxImageSize="@dimen/home_power_icon_size"
+                            android:contentDescription="Connect" />
+                    </com.github.jorgecastilloprz.FABProgressCircle>
+                    <LinearLayout
+                        android:orientation="horizontal"
+                        android:gravity="center"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_8">
+                        <TextView
+                            android:id="@+id/connection_status"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/home_not_protected"
+                            android:textSize="17sp"
+                            android:textStyle="bold"
+                            android:textColor="?attr/colorOnSurface"
+                            android:accessibilityLiveRegion="polite" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="  |  "
+                            android:textSize="17sp"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
+                        <TextView
+                            android:id="@+id/connection_timer"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="00:00:00"
+                            android:textSize="17sp"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
+                    </LinearLayout>
+                    <!-- Selected location card -->
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/selected_location_card"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/screen_padding_h"
+                        android:layout_marginEnd="@dimen/screen_padding_h"
+                        android:layout_marginTop="@dimen/space_20"
+                        app:cardBackgroundColor="?attr/colorSurface"
+                        app:cardCornerRadius="@dimen/corner_card"
+                        app:cardElevation="@dimen/elevation_flat"
+                        app:strokeColor="?attr/colorOutlineVariant"
+                        app:strokeWidth="@dimen/hairline">
+                        <LinearLayout
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:minHeight="@dimen/home_card_min_height"
+                            android:padding="@dimen/card_padding">
+                            <ImageView
+                                android:id="@+id/home_selected_flag"
+                                android:layout_width="@dimen/home_flag_size"
+                                android:layout_height="@dimen/home_flag_size"
+                                android:background="@drawable/bg_flag_frame"
+                                android:clipToOutline="true"
+                                android:scaleType="centerCrop"
+                                android:src="@drawable/unknown_country"
+                                android:importantForAccessibility="no" />
+                            <LinearLayout
+                                android:orientation="vertical"
+                                android:layout_width="0dp"
+                                android:layout_weight="1"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="@dimen/space_12">
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/home_selected_location"
+                                    android:textSize="12sp"
+                                    android:textColor="?attr/colorOnSurfaceVariant" />
+                                <TextView
+                                    android:id="@+id/home_selected_name"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:maxLines="1"
+                                    android:ellipsize="end"
+                                    android:text="@string/home_no_server"
+                                    android:textSize="16sp"
+                                    android:textStyle="bold"
+                                    android:textColor="?attr/colorOnSurface" />
+                            </LinearLayout>
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/home_change"
+                                android:textSize="14sp"
+                                android:textStyle="bold"
+                                android:textColor="?attr/colorPrimary" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+                    <!-- Info cards row -->
+                    <LinearLayout
+                        android:orientation="horizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/screen_padding_h"
+                        android:layout_marginEnd="@dimen/screen_padding_h"
+                        android:layout_marginTop="@dimen/card_gap">
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="@dimen/space_6"
+                            app:cardBackgroundColor="?attr/colorSurface"
+                            app:cardCornerRadius="@dimen/corner_card"
+                            app:cardElevation="@dimen/elevation_flat"
+                            app:strokeColor="?attr/colorOutlineVariant"
+                            app:strokeWidth="@dimen/hairline">
+                            <LinearLayout
+                                android:orientation="vertical"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:minHeight="@dimen/home_info_min_height"
+                                android:padding="@dimen/card_padding">
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/home_session"
+                                    android:textSize="12sp"
+                                    android:textColor="?attr/colorOnSurfaceVariant" />
+                                <TextView
+                                    android:id="@+id/home_session_value"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="@dimen/space_4"
+                                    android:maxLines="1"
+                                    android:ellipsize="end"
+                                    android:text="00:00:00"
+                                    android:textSize="16sp"
+                                    android:textStyle="bold"
+                                    android:textColor="?attr/colorOnSurface" />
+                                <TextView
+                                    android:id="@+id/home_session_sub"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:maxLines="1"
+                                    android:ellipsize="end"
+                                    android:text="@string/home_session_idle"
+                                    android:textSize="12sp"
+                                    android:textColor="?attr/colorOnSurfaceVariant" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+                        <com.google.android.material.card.MaterialCardView
+                            android:id="@+id/home_protocol_card"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="@dimen/space_6"
+                            app:cardBackgroundColor="?attr/colorSurface"
+                            app:cardCornerRadius="@dimen/corner_card"
+                            app:cardElevation="@dimen/elevation_flat"
+                            app:strokeColor="?attr/colorOutlineVariant"
+                            app:strokeWidth="@dimen/hairline">
+                            <LinearLayout
+                                android:orientation="vertical"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:minHeight="@dimen/home_info_min_height"
+                                android:padding="@dimen/card_padding">
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/home_protocol"
+                                    android:textSize="12sp"
+                                    android:textColor="?attr/colorOnSurfaceVariant" />
+                                <TextView
+                                    android:id="@+id/home_protocol_value"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="@dimen/space_4"
+                                    android:maxLines="1"
+                                    android:ellipsize="end"
+                                    android:text="@string/home_protocol_auto"
+                                    android:textSize="16sp"
+                                    android:textStyle="bold"
+                                    android:textColor="?attr/colorOnSurface" />
+                                <TextView
+                                    android:id="@+id/home_protocol_sub"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:maxLines="1"
+                                    android:ellipsize="end"
+                                    android:text="@string/home_protocol_sub"
+                                    android:textSize="12sp"
+                                    android:textColor="?attr/colorOnSurfaceVariant" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+                    </LinearLayout>
+                    <!-- Connection test bar (existing flow) -->
                     <LinearLayout
                         android:id="@+id/layout_test"
                         android:orientation="horizontal"
@@ -62,6 +302,9 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:minHeight="@dimen/connection_test_height"
+                        android:layout_marginStart="@dimen/screen_padding_h"
+                        android:layout_marginEnd="@dimen/screen_padding_h"
+                        android:layout_marginTop="@dimen/card_gap"
                         android:paddingStart="@dimen/screen_padding_h"
                         android:paddingEnd="@dimen/screen_padding_h"
                         android:paddingTop="@dimen/space_12"
@@ -86,43 +329,34 @@
                             android:textColor="?attr/colorOnSurfaceVariant" />
                     </LinearLayout>
                 </LinearLayout>
-                <com.github.jorgecastilloprz.FABProgressCircle
-                    android:id="@+id/fabProgressCircle"
-                    android:layout_gravity="end|bottom"
-                    android:layout_width="@dimen/fab_stage_size"
-                    android:layout_height="@dimen/fab_stage_size"
-                    android:layout_marginEnd="@dimen/fab_stage_margin_end"
-                    android:layout_marginBottom="@dimen/fab_stage_margin_bottom"
-                    android:elevation="@dimen/elevation_flat"
-                    android:translationZ="@dimen/elevation_flat"
-                    android:outlineSpotShadowColor="@android:color/transparent"
-                    android:outlineAmbientShadowColor="@android:color/transparent"
-                    android:stateListAnimator="@null"
-                    app:reusable="true">
-                    <com.google.android.material.floatingactionbutton.FloatingActionButton
-                        style="@style/Widget.V2PLUS.Fab"
-                        android:id="@+id/fab"
-                        android:focusable="true"
-                        android:clickable="true"
-                        android:layout_gravity="center"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:elevation="@dimen/elevation_flat"
-                        android:translationZ="@dimen/elevation_flat"
-                        android:outlineSpotShadowColor="@android:color/transparent"
-                        android:outlineAmbientShadowColor="@android:color/transparent"
-                        android:stateListAnimator="@null"
-                        android:src="@drawable/ic_power"
-                        app:tint="@color/white"
-                        app:elevation="@dimen/elevation_flat"
-                        app:hoveredFocusedTranslationZ="@dimen/elevation_flat"
-                        app:pressedTranslationZ="@dimen/elevation_flat"
-                        app:fabCustomSize="@dimen/fab_size"
-                        app:maxImageSize="@dimen/fab_icon_size"
-                        android:contentDescription="Connect" />
-                </com.github.jorgecastilloprz.FABProgressCircle>
-            </androidx.coordinatorlayout.widget.CoordinatorLayout>
-        </RelativeLayout>
+            </ScrollView>
+            <!-- Locations panel: server list (recycling preserved). -->
+            <LinearLayout
+                android:id="@+id/locations_panel"
+                android:orientation="vertical"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone">
+                <include layout="@layout/layout_locations_header" />
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/server_configs"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:background="?attr/colorSurface"
+                    android:overScrollMode="ifContentScrolls" />
+            </LinearLayout>
+        </androidx.coordinatorlayout.widget.CoordinatorLayout>
+        <View android:layout_width="match_parent" android:layout_height="@dimen/hairline" android:background="?attr/colorOutlineVariant" />
+        <com.google.android.material.bottomnavigation.BottomNavigationView
+            android:id="@+id/bottom_nav"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/colorSurface"
+            app:menu="@menu/bottom_nav"
+            app:labelVisibilityMode="labeled"
+            app:itemIconTint="@color/bottom_nav_tint"
+            app:itemTextColor="@color/bottom_nav_tint" />
     </LinearLayout>
     <com.google.android.material.navigation.NavigationView
         style="@style/Widget.V2PLUS.NavView"
