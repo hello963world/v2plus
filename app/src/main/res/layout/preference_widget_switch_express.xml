@@ -1,10 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Switch widget for SwitchPreferenceCompat rows.
+
+     The id MUST be @+id/switchWidget: that is the id
+     SwitchPreferenceCompat.onBindViewHolder looks up
+     (androidx.preference.R.id.switchWidget, the same id the
+     library's own preference_widget_switch_compat.xml uses).
+     With any other id (e.g. the framework @android:id/switch_widget)
+     the lookup returns null, the preference never syncs its checked
+     state into the switch and never attaches its change listener —
+     the toggle then neither reflects the stored value nor persists
+     taps, which is exactly the "settings switches do not save" bug.
+
+     focusable/clickable are false, mirroring the library layout, so
+     taps on the switch area fall through to the row and the
+     preference itself drives the checked state. -->
 <androidx.appcompat.widget.SwitchCompat
     xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@android:id/switch_widget"
+    android:id="@+id/switchWidget"
     style="@style/Widget.V2PLUS.SwitchCompat"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:minHeight="@dimen/touch_target"
+    android:focusable="false"
+    android:clickable="false"
+    android:background="@null"
     android:text=""
     android:contentDescription="@null" />

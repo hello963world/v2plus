@@ -150,6 +150,7 @@ def stage_unit():
         os.path.join(test, "data/BlobCodecTest.kt"),
         os.path.join(test, "data/ProtectedTimeTest.kt"),
         os.path.join(test, "data/DeveloperModeTest.kt"),
+        os.path.join(test, "data/SettingsStorePersistenceTest.kt"),
     ]
     sources += [
         os.path.join(REPO, "app/src/main/java/com/github/jorgecastilloprz/FABProgressCircle.kt"),
@@ -205,6 +206,7 @@ def stage_unit():
         "com.hamkar.v2plus.data.BlobCodecTest",
         "com.hamkar.v2plus.data.ProtectedTimeTest",
         "com.hamkar.v2plus.data.DeveloperModeTest",
+        "com.hamkar.v2plus.data.SettingsStorePersistenceTest",
     ]
     return run([JAVA, f"-Djava.io.tmpdir={TMP}", "-cp", run_cp,
                 "org.junit.runner.JUnitCore"] + classes)
@@ -234,7 +236,8 @@ def stage_robo():
               os.path.join(REPO, "qa/QaClickCrashRobolectricTest.java"),
               os.path.join(REPO, "qa/QaLocationsClickTest.java"),
               os.path.join(REPO, "qa/QaClickSecondaryRobolectricTest.java"),
-              os.path.join(REPO, "qa/QaDeveloperModeRobolectricTest.java")])
+              os.path.join(REPO, "qa/QaDeveloperModeRobolectricTest.java"),
+              os.path.join(REPO, "qa/QaSettingsPersistenceRobolectricTest.java")])
     if rc != 0:
         print("ROBO COMPILE FAILED")
         return rc
@@ -255,6 +258,7 @@ def stage_robo():
         "QaExpressRobolectricTest", "QaClickThroughRobolectricTest",
         "QaClickCrashRobolectricTest", "QaLocationsClickTest",
         "QaClickSecondaryRobolectricTest", "QaDeveloperModeRobolectricTest",
+        "QaSettingsPersistenceRobolectricTest",
     ]
     return run(cmd)
 
