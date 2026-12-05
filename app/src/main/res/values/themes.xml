@@ -73,6 +73,7 @@
         <item name="android:textColorSecondary">@color/text_color_secondary</item>
         <item name="android:textColorHint">#8A968E</item>
         <item name="materialButtonStyle">@style/Widget.V2PLUS.Button</item>
+        <item name="bottomNavigationStyle">@style/Widget.V2PLUS.BottomNav</item>
         <item name="materialCardViewStyle">@style/Widget.V2PLUS.Card</item>
         <item name="chipStyle">@style/Widget.V2PLUS.Chip</item>
         <item name="bottomSheetDialogTheme">@style/ThemeOverlay.V2PLUS.BottomSheet</item>
@@ -161,6 +162,7 @@
         <item name="android:textColorSecondary">@color/text_color_secondary</item>
         <item name="android:textColorHint">#6E8174</item>
         <item name="materialButtonStyle">@style/Widget.V2PLUS.Button</item>
+        <item name="bottomNavigationStyle">@style/Widget.V2PLUS.BottomNav</item>
         <item name="materialCardViewStyle">@style/Widget.V2PLUS.Card</item>
         <item name="chipStyle">@style/Widget.V2PLUS.Chip</item>
         <item name="bottomSheetDialogTheme">@style/ThemeOverlay.V2PLUS.BottomSheet</item>
@@ -194,9 +196,23 @@
     </style>
 
 
-    <!-- Express-style dialogs: 16dp radius, flat green text actions,
-         17sp medium title / 15sp body, generous side padding. -->
+    <!-- Express-style dialogs: white card on cream, 20dp radius,
+         flat green text actions, 17sp semibold title / 15sp body. -->
+    <style name="TextAppearance.V2PLUS.DialogTitle" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">@dimen/text_title</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textFontWeight">600</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="TextAppearance.V2PLUS.DialogBody" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
     <style name="ThemeOverlay.V2PLUS.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="materialAlertDialogTitleTextStyle">@style/TextAppearance.V2PLUS.DialogTitle</item>
+        <item name="materialAlertDialogBodyTextStyle">@style/TextAppearance.V2PLUS.DialogBody</item>
         <item name="shapeAppearanceMediumComponent">@style/Shape.V2PLUS.Dialog</item>
         <item name="buttonBarButtonStyle">@style/Widget.V2PLUS.Button.Dialog</item>
         <item name="buttonBarPositiveButtonStyle">@style/Widget.V2PLUS.Button.Dialog</item>
@@ -209,7 +225,7 @@
         <item name="cornerSize">@dimen/corner_dialog</item>
     </style>
 
-    <!-- Express bottom sheet: top corners only, surface background. -->
+    <!-- Telegram bottom sheet: top corners only, surface background. -->
     <style name="ThemeOverlay.V2PLUS.BottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
         <item name="bottomSheetStyle">@style/Widget.V2PLUS.BottomSheet</item>
     </style>
@@ -233,7 +249,7 @@
     <!-- Express buttons: filled primary, flat green text, quiet outline.
          Sentence case, medium weight, 10dp radius, no elevation. -->
     <style name="TextAppearance.V2PLUS.Button" parent="TextAppearance.Material3.LabelLarge">
-        <item name="android:textSize">@dimen/text_server_name</item>
+        <item name="android:textSize">@dimen/text_button</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:letterSpacing">0</item>
     </style>
@@ -279,7 +295,7 @@
         <item name="rippleColor">?attr/colorPrimaryContainer</item>
     </style>
 
-    <!-- Express text field: filled surface, green underline on focus,
+    <!-- Telegram text field: filled surface, green underline on focus,
          rounded top corners, square bottom (underline grammar). -->
     <style name="Widget.V2PLUS.TextField" parent="Widget.Material3.TextInputLayout.FilledBox">
         <item name="boxBackgroundColor">?attr/colorSurfaceContainerLow</item>
@@ -327,7 +343,7 @@
         <item name="android:textAppearance">@style/TextAppearance.V2PLUS.Body</item>
     </style>
 
-    <!-- Express progress: thin green indicator on a quiet track -->
+    <!-- Telegram progress: thin green indicator on a quiet track -->
     <style name="Widget.V2PLUS.CircularProgress" parent="Widget.Material3.CircularProgressIndicator">
         <item name="indicatorColor">?attr/colorPrimary</item>
         <item name="trackColor">?attr/colorSurfaceContainerHighest</item>
@@ -370,61 +386,151 @@
         <item name="subtitleTextColor">?attr/colorOnSurfaceVariant</item>
     </style>
 
+    <!-- ============================================================
+         Express type scale — the single typography system for the
+         whole app (docs/design-expressvpn.md §4 + v2.4). Font:
+         system sans = Roboto on Android (Apache-2.0, system
+         provided; ExpressVPN's app UI is likewise system sans, its
+         serif is marketing-only). Weight rules: semibold (600) =
+         sans-serif-medium + textFontWeight 600 (API 28+; resolves
+         to Roboto Medium below), medium (500) = sans-serif-medium,
+         regular (400) = sans-serif. Letter spacing is 0 everywhere;
+         timers and ping use tabular figures. Layouts must use
+         these appearances instead of literal textSize/textStyle.
+         ============================================================ -->
     <style name="TextAppearance.V2PLUS.ToolbarTitle" parent="TextAppearance.Material3.TitleLarge">
         <item name="android:textSize">@dimen/text_title</item>
         <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textFontWeight">600</item>
         <item name="android:letterSpacing">0</item>
     </style>
 
-    <!-- Chic type scale -->
+    <!-- Screen title: 17sp semibold. -->
     <style name="TextAppearance.V2PLUS.Title" parent="TextAppearance.Material3.TitleLarge">
         <item name="android:textSize">@dimen/text_title</item>
         <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textFontWeight">600</item>
         <item name="android:letterSpacing">0</item>
     </style>
-    <style name="TextAppearance.V2PLUS.ServerName" parent="TextAppearance.Material3.TitleMedium">
-        <item name="android:textSize">16sp</item>
+    <!-- Connection status ("Connected | …"): 16sp semibold. -->
+    <style name="TextAppearance.V2PLUS.Status" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">@dimen/text_status</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textFontWeight">600</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <!-- Session timer next to the status: 16sp semibold, tabular. -->
+    <style name="TextAppearance.V2PLUS.Timer" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">@dimen/text_status</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textFontWeight">600</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <!-- Card value (location name, protocol, totals): 15sp semibold. -->
+    <style name="TextAppearance.V2PLUS.CardValue" parent="TextAppearance.Material3.TitleSmall">
+        <item name="android:textSize">@dimen/text_card_value</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textFontWeight">600</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <!-- Card caption above a value ("Selected Location"): 12sp
+         regular, secondary colour. -->
+    <style name="TextAppearance.V2PLUS.CardLabel" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textSize">@dimen/text_caption</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <!-- Small label / chip text: 12sp medium. -->
+    <style name="TextAppearance.V2PLUS.Label" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:textSize">@dimen/text_caption</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:letterSpacing">0</item>
     </style>
-    <!-- Express list subtitle under the row title. -->
-    <style name="TextAppearance.V2PLUS.ServerSubtitle" parent="TextAppearance.Material3.BodyMedium">
-        <item name="android:textSize">14sp</item>
+    <!-- List row name: 15sp medium. -->
+    <style name="TextAppearance.V2PLUS.ServerName" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">@dimen/text_server_name</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:letterSpacing">0</item>
     </style>
+    <!-- Row subtitle under the name (brand / datacenter): 13sp
+         regular, secondary colour. -->
+    <style name="TextAppearance.V2PLUS.ServerSubtitle" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textSize">@dimen/text_secondary</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <!-- Body text: 15sp regular, 1.2 line height. -->
     <style name="TextAppearance.V2PLUS.Body" parent="TextAppearance.Material3.BodyLarge">
         <item name="android:textSize">@dimen/text_body</item>
-        <item name="android:lineSpacingMultiplier">1.15</item>
-        <item name="android:letterSpacing">0.01</item>
+        <item name="android:lineSpacingMultiplier">1.2</item>
+        <item name="android:letterSpacing">0</item>
     </style>
+    <!-- Caption / meta: 12sp regular. -->
     <style name="TextAppearance.V2PLUS.Caption" parent="TextAppearance.Material3.BodySmall">
         <item name="android:textSize">@dimen/text_caption</item>
-        <item name="android:letterSpacing">0.02</item>
+        <item name="android:letterSpacing">0</item>
     </style>
+    <!-- Ping / numeric meta: 12sp medium, tabular figures. -->
     <style name="TextAppearance.V2PLUS.Ping" parent="TextAppearance.Material3.LabelMedium">
         <item name="android:textSize">@dimen/text_caption</item>
         <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:letterSpacing">0.01</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <!-- Ping quality word ("Excellent"): 13sp medium. Colour is set
+         by the row (quality token) at bind time. -->
+    <style name="TextAppearance.V2PLUS.Quality" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:textSize">@dimen/text_quality</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <!-- Bottom-navigation labels: 11sp; medium inactive, semibold
+         active (ExpressVPN nav labels are ~10–11sp). -->
+    <style name="TextAppearance.V2PLUS.NavLabel" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:textSize">@dimen/text_nav_label</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="TextAppearance.V2PLUS.NavLabelActive" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:textSize">@dimen/text_nav_label</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textFontWeight">600</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="Widget.V2PLUS.BottomNav" parent="Widget.Material3.BottomNavigationView">
+        <item name="itemTextAppearanceInactive">@style/TextAppearance.V2PLUS.NavLabel</item>
+        <item name="itemTextAppearanceActive">@style/TextAppearance.V2PLUS.NavLabelActive</item>
+        <item name="itemTextColor">@color/bottom_nav_tint</item>
+        <item name="itemIconTint">@color/bottom_nav_tint</item>
+        <item name="elevation">@dimen/elevation_flat</item>
     </style>
 
     <style name="TextAppearance.V2PLUS.DrawerItem" parent="TextAppearance.Material3.BodyLarge">
         <item name="android:textSize">@dimen/text_server_name</item>
-        <item name="android:letterSpacing">0.01</item>
+        <item name="android:letterSpacing">0</item>
     </style>
 
-    <!-- Express-style settings/drawer text -->
+    <!-- Drawer header name: 17sp semibold (screen-title role). -->
     <style name="TextAppearance.V2PLUS.DrawerName" parent="TextAppearance.Material3.TitleMedium">
-        <item name="android:textSize">17sp</item>
+        <item name="android:textSize">@dimen/text_title</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textFontWeight">600</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <!-- Settings row title: 15sp medium (row-name role). -->
+    <style name="TextAppearance.V2PLUS.SettingsTitle" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:textSize">@dimen/text_server_name</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:letterSpacing">0</item>
     </style>
-    <style name="TextAppearance.V2PLUS.SettingsTitle" parent="TextAppearance.Material3.BodyLarge">
-        <item name="android:textSize">16sp</item>
-        <item name="android:letterSpacing">0</item>
-    </style>
+    <!-- Settings row summary: 13sp regular (row-subtitle role). -->
     <style name="TextAppearance.V2PLUS.SettingsSummary" parent="TextAppearance.Material3.BodyMedium">
-        <item name="android:textSize">13sp</item>
-        <item name="android:letterSpacing">0.01</item>
+        <item name="android:textSize">@dimen/text_secondary</item>
+        <item name="android:letterSpacing">0</item>
     </style>
 
     <style name="Widget.V2PLUS.Overflow" parent="Widget.AppCompat.ActionButton.Overflow">
@@ -455,7 +561,7 @@
         <item name="itemIconSize">@dimen/drawer_icon_size</item>
         <item name="elevation">@dimen/elevation_drawer</item>
     </style>
-    <!-- Express type roles: subtitle, secondary text, section
+    <!-- Telegram type roles: subtitle, secondary text, section
          header (accent, medium), button label (no all-caps). -->
     <style name="TextAppearance.V2PLUS.Subtitle" parent="TextAppearance.Material3.TitleMedium">
         <item name="android:textSize">@dimen/text_subtitle</item>
@@ -465,8 +571,8 @@
     <style name="TextAppearance.V2PLUS.Secondary" parent="TextAppearance.Material3.BodyMedium">
         <item name="android:textSize">@dimen/text_secondary</item>
         <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
-        <item name="android:lineSpacingMultiplier">1.15</item>
-        <item name="android:letterSpacing">0.01</item>
+        <item name="android:lineSpacingMultiplier">1.2</item>
+        <item name="android:letterSpacing">0</item>
     </style>
 
     <!-- Express-flat components: no elevation/shadow, hairline

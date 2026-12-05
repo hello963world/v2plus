@@ -72,8 +72,7 @@
                         android:layout_marginTop="@dimen/space_4"
                         android:gravity="center"
                         android:text="0%"
-                        android:textAppearance="?attr/textAppearanceTitleMedium"
-                        android:textStyle="bold" />
+                        android:textAppearance="@style/TextAppearance.V2PLUS.CardValue" />
                 </LinearLayout>
             </FrameLayout>
         </FrameLayout>
@@ -84,8 +83,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_16"
             android:gravity="center"
-            android:textAppearance="?attr/textAppearanceTitleLarge"
-            android:textStyle="bold" />
+            android:textAppearance="@style/TextAppearance.V2PLUS.Title" />
 
         <TextView
             android:id="@+id/update_subtitle"
@@ -137,9 +135,8 @@
                 android:paddingTop="@dimen/space_4"
                 android:paddingEnd="@dimen/space_12"
                 android:paddingBottom="@dimen/space_4"
-                android:textAppearance="?attr/textAppearanceLabelLarge"
-                android:textColor="?attr/colorOnPrimaryContainer"
-                android:textStyle="bold" />
+                android:textAppearance="@style/TextAppearance.V2PLUS.Label"
+                android:textColor="?attr/colorOnPrimaryContainer" />
         </LinearLayout>
 
         <!-- Release notes excerpt -->

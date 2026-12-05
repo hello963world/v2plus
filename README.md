@@ -65,7 +65,7 @@ Cloudflare WARP (WireGuard) support.
 - **Advanced logs** — built-in log viewer (level filter, search, live
   tail) and a one-tap diagnostic report with secrets redacted, ready
   to paste into a bug report.
-- **Modern UI** — Material 3 with an ExpressVPN-inspired palette, Lucide
+- **Modern UI** — Material 3 with a Telegram-inspired palette, Lucide
   icons, country flags and datacenter brand marks per server, smooth
   staggered list animations, and full RTL support.
 

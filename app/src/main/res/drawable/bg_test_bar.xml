@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Express-style bottom panel: flat full-bleed surface distinct
+<!-- Telegram-style bottom panel: flat full-bleed surface distinct
      from the list, hairline on top only, pressed ripple. -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="?attr/colorPrimaryContainer">

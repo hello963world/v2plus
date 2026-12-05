@@ -715,7 +715,7 @@ class MainActivity : AppCompatActivity(),
         }
     }
 
-    /** Placeholder rows mirroring an Express-style server row. */
+    /** Placeholder rows mirroring a Telegram-style server row. */
     private fun buildSkeleton(): View {
         val density = resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()

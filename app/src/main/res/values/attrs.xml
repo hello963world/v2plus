@@ -6,7 +6,7 @@
     </declare-styleable>
     <attr name="drawerBackground" format="color" />
     <attr name="bottomBarBackground" format="color" />
-    <!-- Soft Express-palette gradient endpoints (per-theme values). -->
+    <!-- Soft Telegram-palette gradient endpoints (per-theme values). -->
     <attr name="headerGradientStart" format="color" />
     <attr name="headerGradientEnd" format="color" />
     <attr name="drawerGradientStart" format="color" />

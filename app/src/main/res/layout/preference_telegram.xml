@@ -15,14 +15,14 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:minHeight="@dimen/settings_row_min_height"
-        android:background="@drawable/bg_ev_row"
+        android:background="@drawable/bg_telegram_row"
         android:elevation="1dp"
         android:paddingStart="@dimen/screen_padding_h"
         android:paddingEnd="@dimen/screen_padding_h"
         android:paddingTop="@dimen/space_8"
         android:paddingBottom="@dimen/space_8">
         <ImageView
-            android:id="@android:id/icon"
+            android:id="@+id/icon"
             android:layout_width="@dimen/drawer_icon_size"
             android:layout_height="@dimen/drawer_icon_size"
             android:layout_gravity="center_vertical"
@@ -52,7 +52,7 @@
                 android:textColor="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
         <LinearLayout
-            android:id="@android:id/widget_frame"
+            android:id="@+id/widget_frame"
             android:orientation="horizontal"
             android:gravity="center_vertical|end"
             android:layout_width="wrap_content"

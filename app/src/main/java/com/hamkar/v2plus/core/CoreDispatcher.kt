@@ -1216,7 +1216,7 @@ class CoreDispatcher(
         private const val NOTIFICATION_ID = 44
         private const val ERROR_NOTIFICATION_ID = 45
         private const val NOTIFICATION_CHANNEL_ID = "v2plus-service"
-        // Express Mint accent.
+        // Telegram blue accent.
         private const val NOTIFICATION_COLOR = 0xFF0F866C.toInt()
         private const val NOTIFICATION_UPDATE_MS = 1000L
         private const val CORE_STATUS_STALE_MS = 3000L
