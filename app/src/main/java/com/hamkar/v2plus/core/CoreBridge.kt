@@ -96,5 +96,19 @@ object CoreBridge {
                 .setPackage(context.packageName)
                 .putExtra(VPNService.EXTRA_STATE, state)
         )
+        // Keep the QS tile in sync even while the QS panel is open
+        // (e.g. kill switch engaging); onStartListening alone only
+        // refreshes it when the panel is (re)opened.
+        try {
+            android.service.quicksettings.TileService.requestListeningState(
+                context,
+                android.content.ComponentName(
+                    context,
+                    com.hamkar.v2plus.bg.QSTileService::class.java,
+                ),
+            )
+        } catch (e: Exception) {
+            // Tile not added / OEM quirk; the broadcast already went out.
+        }
     }
 }

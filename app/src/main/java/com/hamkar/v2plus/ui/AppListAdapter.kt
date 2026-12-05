@@ -101,21 +101,28 @@ class AppListAdapter : RecyclerView.Adapter<AppListAdapter.Holder>() {
         holder.icon.tag = app.packageName
         holder.icon.setImageResource(android.R.drawable.sym_def_app_icon)
         val context = holder.itemView.context.applicationContext
+        // One in-flight load per package: fast scrolling rebinds the
+        // same rows repeatedly and used to queue duplicate decodes.
+        if (!iconInFlight.add(app.packageName)) return
         iconExecutor.execute {
-            val drawable = try {
-                context.packageManager.getApplicationIcon(app.packageName)
-            } catch (t: Throwable) {
-                // NameNotFound, dead PackageManager, broken OEM icon
-                // resources: the fallback icon stays.
-                null
-            }
-            if (drawable != null) {
-                iconCache.put(app.packageName, drawable)
-                holder.icon.post {
-                    if (holder.icon.tag == app.packageName) {
-                        holder.icon.setImageDrawable(drawable)
+            try {
+                val drawable = try {
+                    context.packageManager.getApplicationIcon(app.packageName)
+                } catch (t: Throwable) {
+                    // NameNotFound, dead PackageManager, broken OEM icon
+                    // resources: the fallback icon stays.
+                    null
+                }
+                if (drawable != null) {
+                    iconCache.put(app.packageName, drawable)
+                    holder.icon.post {
+                        if (holder.icon.tag == app.packageName) {
+                            holder.icon.setImageDrawable(drawable)
+                        }
                     }
                 }
+            } finally {
+                iconInFlight.remove(app.packageName)
             }
         }
     }
@@ -123,5 +130,9 @@ class AppListAdapter : RecyclerView.Adapter<AppListAdapter.Holder>() {
     companion object {
         private val iconCache = LruCache<String, Drawable>(128)
         private val iconExecutor = Executors.newFixedThreadPool(4)
+        private val iconInFlight: MutableSet<String> =
+            java.util.Collections.newSetFromMap(
+                java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+            )
     }
 }

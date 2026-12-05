@@ -21,6 +21,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.hamkar.v2plus.R
 import com.hamkar.v2plus.core.AppState
 import com.hamkar.v2plus.core.CrashLog
+import com.hamkar.v2plus.core.PerAppPolicy
+import com.hamkar.v2plus.core.log.AppLog
 import com.hamkar.v2plus.data.SettingsStore
 import com.hamkar.v2plus.types.InstalledApp
 import com.hamkar.v2plus.types.InstalledAppSerialized
@@ -93,7 +95,7 @@ class PerAppTunnelingActivity : AppCompatActivity() {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
                 override fun afterTextChanged(s: Editable?) {
-                    query = s?.toString()?.trim()?.lowercase().orEmpty()
+                    query = s?.toString().orEmpty()
                     applyFilter()
                 }
             }
@@ -169,7 +171,9 @@ class PerAppTunnelingActivity : AppCompatActivity() {
                 } catch (t: Throwable) {
                     pkg
                 }.ifBlank { pkg }
-                val mode = storedByPackage[pkg]?.mode ?: 1
+                val mode = PerAppPolicy.normalizeMode(
+                    storedByPackage[pkg]?.mode ?: PerAppPolicy.MODE_PROXY
+                )
                 byPackage[pkg] = InstalledApp(label, pkg, mode, null)
             } catch (t: Throwable) {
                 // Skip entries whose package/label cannot be read.
@@ -187,22 +191,31 @@ class PerAppTunnelingActivity : AppCompatActivity() {
             }
         }
 
-        val apps = byPackage.values.sortedBy { it.appName.lowercase() }
+        val apps = byPackage.values.sortedBy {
+            it.appName.lowercase(java.util.Locale.ROOT)
+        }
         AppState.installedApps = ArrayList(apps)
+        // Mirror = enumerated apps + stored choices for apps not
+        // enumerated right now (uninstalled/disabled/no launcher
+        // entry). Rebuilding the mirror from enumerated apps only
+        // made persist() silently wipe those Direct choices.
+        val nameByPackage = apps.associate { it.packageName to it.appName } +
+            stored.associate { it.packageName to it.appName }
         AppState.blockedApps = ArrayList(
-            apps.map { InstalledAppSerialized(it.appName, it.packageName, it.mode) }
+            PerAppPolicy.mergeModes(
+                enumeratedPackages = apps.map { it.packageName },
+                stored = stored.map { it.packageName to it.mode },
+                ownPackage = packageName,
+            ).map { (pkg, mode) ->
+                InstalledAppSerialized(nameByPackage[pkg] ?: pkg, pkg, mode)
+            }
         )
         return apps
     }
 
     private fun applyFilter() {
-        val filtered = if (query.isEmpty()) {
-            allApps
-        } else {
-            allApps.filter {
-                it.appName.lowercase().contains(query) ||
-                    it.packageName.lowercase().contains(query)
-            }
+        val filtered = allApps.filter {
+            PerAppPolicy.matchesQuery(it.appName, it.packageName, query)
         }
         adapter.submitList(filtered)
         if (loaded && filtered.isEmpty()) {
@@ -269,6 +282,11 @@ class PerAppTunnelingActivity : AppCompatActivity() {
                 modeByPackage[serialized.packageName]?.let { serialized.mode = it }
             }
             SettingsStore.blockedApps = AppState.blockedApps
+            AppLog.d(
+                "PerApp",
+                "persisted modes: total=${AppState.blockedApps.size} " +
+                    "direct=${AppState.blockedApps.count { it.mode == PerAppPolicy.MODE_DIRECT }}",
+            )
         } catch (t: Throwable) {
             CrashLog.record("per-app tunneling: persist failed", t)
         }

@@ -203,8 +203,14 @@ class CoreDispatcher(
                     // Server switch: hold traffic with the blocking
                     // TUN while the old core comes down, so the
                     // switch itself cannot leak (kill switch on).
-                    if (AppState.killSwitchEnabled) {
-                        service.establishBlockingTun(excludedPackages())
+                    if (AppState.killSwitchEnabled &&
+                        !service.establishBlockingTun(excludedPackages())
+                    ) {
+                        AppLog.w(
+                            "KillSwitch",
+                            "server switch: blocking TUN refused; " +
+                                "switch proceeds unprotected",
+                        )
                     }
                     stopUpstreamPoints()
                     closeServiceGuarded()
@@ -214,6 +220,14 @@ class CoreDispatcher(
                 startService(reload = false)
                 if (gen == generation) {
                     AppState.isKillSwitchBlocking = false
+                } else if (!userIntentConnected) {
+                    // User disconnected while this start was in
+                    // flight (slow bootstrap/Warp): user intent wins,
+                    // do not leave a resurrected tunnel behind. A
+                    // stale gen with intent still set means a newer
+                    // connect owns the lifecycle — leave it alone.
+                    AppLog.i("KillSwitch", "start finished after user disconnect; tearing down")
+                    abandonStartedTunnel()
                 }
             } catch (e: Exception) {
                 if (gen == generation) onStartError(e)
@@ -228,11 +242,32 @@ class CoreDispatcher(
      * down cleanly, from any status including Blocked.
      */
     fun close() {
+        AppLog.i(
+            "KillSwitch",
+            "user disconnect (status=$status blocking=${AppState.isKillSwitchBlocking})",
+        )
         userIntentConnected = false
         generation++
         reconnectJob?.cancel()
         reconnectJob = null
         teardown()
+    }
+
+    /**
+     * A start/reload/reconnect finished after the user disconnected:
+     * close whatever it brought up. Caller must have checked that no
+     * newer connect owns the lifecycle (userIntentConnected false).
+     */
+    private fun abandonStartedTunnel() {
+        AppState.isConnected = false
+        AppState.isKillSwitchBlocking = false
+        stopUpstreamPoints()
+        closeServiceGuarded()
+        service.closeTunFd()
+        service.closeBlockingTun()
+        if (status != Status.Stopping) status = Status.Stopped
+        CoreBridge.broadcastConnectionState(service, VPNService.STATE_DISCONNECTED)
+        service.stopSelf()
     }
 
     /** VPN permission revoked; blocking is impossible, tear down. */
@@ -254,6 +289,11 @@ class CoreDispatcher(
         CoreBridge.broadcastConnectionState(service, VPNService.STATE_DISCONNECTED)
         if (status == Status.Stopped) {
             service.closeBlockingTun()
+            // A foreground notification may still be up (e.g. the
+            // core-unavailable reject path went foreground first);
+            // never leave it orphaned.
+            stopForegroundNotification()
+            service.stopSelf()
             return
         }
         status = Status.Stopping
@@ -274,6 +314,13 @@ class CoreDispatcher(
      */
     private fun onTunnelDropped(reason: String) {
         AppLog.w("Core", "tunnel dropped: $reason (status=$status killSwitch=${AppState.killSwitchEnabled})")
+        if (status == Status.Blocked) {
+            // Already blocking with the bounded reconnect loop in
+            // charge (or exhausted). Re-entering would reset the
+            // attempt counter and turn the bounded loop unbounded.
+            AppLog.w("KillSwitch", "drop while already blocked ignored: $reason")
+            return
+        }
         val phase = when (status) {
             Status.Started -> KillSwitchPolicy.Phase.Connected
             Status.Starting -> KillSwitchPolicy.Phase.Connecting
@@ -323,6 +370,11 @@ class CoreDispatcher(
             return
         }
         ensureForeground(blocked = true)
+        AppLog.w(
+            "KillSwitch",
+            "engaged: traffic blocked, bounded reconnect " +
+                "(max ${KillSwitchPolicy.MAX_RECONNECT_ATTEMPTS} attempts)",
+        )
         scheduleReconnect(generation)
     }
 
@@ -344,6 +396,11 @@ class CoreDispatcher(
                 val delayMs = KillSwitchPolicy.reconnectDelayMs(attempt)
                 if (delayMs == null) {
                     Log.w(TAG, "kill switch reconnect attempts exhausted; staying blocked")
+                    AppLog.w(
+                        "KillSwitch",
+                        "reconnect attempts exhausted; staying blocked " +
+                            "until user disconnects",
+                    )
                     writeLog("kill switch: reconnect failed, traffic blocked")
                     return@launch
                 }
@@ -355,15 +412,26 @@ class CoreDispatcher(
                 }
                 try {
                     Log.i(TAG, "kill switch reconnect attempt $attempt")
+                    AppLog.i(
+                        "KillSwitch",
+                        "reconnect attempt $attempt/${KillSwitchPolicy.MAX_RECONNECT_ATTEMPTS}",
+                    )
                     bootstrapIfNeeded()
                     startService(reload = false)
                     if (gen == generation) {
                         AppState.isKillSwitchBlocking = false
+                        AppLog.i("KillSwitch", "tunnel restored on attempt $attempt; block released")
                         writeLog("kill switch: tunnel restored")
+                    } else if (!userIntentConnected) {
+                        // Restored after the user disconnected:
+                        // user intent wins over the reconnect.
+                        AppLog.i("KillSwitch", "reconnect finished after user disconnect; tearing down")
+                        abandonStartedTunnel()
                     }
                     return@launch
                 } catch (e: Exception) {
                     Log.w(TAG, "kill switch reconnect attempt $attempt failed", e)
+                    AppLog.w("KillSwitch", "reconnect attempt $attempt failed: ${e.message}")
                     if (gen != generation || !userIntentConnected) return@launch
                     // The failed start may have replaced/closed the
                     // blocking TUN; put the block back before waiting.
@@ -409,13 +477,18 @@ class CoreDispatcher(
         AppLog.i("Core", "serviceReload callback (status=$status)")
         if (status != Status.Started) return
         status = Status.Starting
+        val gen = generation
         scope.launch {
             try {
                 // startOrReloadService replaces the running service;
                 // the core re-opens the TUN via PlatformInterface.
                 startService(reload = true)
+                if (gen != generation && !userIntentConnected) {
+                    AppLog.i("KillSwitch", "reload finished after user disconnect; tearing down")
+                    abandonStartedTunnel()
+                }
             } catch (e: Exception) {
-                onStartError(e)
+                if (gen == generation) onStartError(e)
             }
         }
     }
@@ -626,16 +699,13 @@ class CoreDispatcher(
     }
 
     /** Own package plus per-app tunneling exclusions (mode 0 = bypass). */
-    private fun excludedPackages(): List<String> {
-        val excluded = ArrayList<String>()
-        excluded.add(service.packageName)
-        for (app in AppState.blockedApps) {
-            if (app.mode == 0 && app.packageName !in excluded) {
-                excluded.add(app.packageName)
-            }
-        }
-        return excluded
-    }
+    private fun excludedPackages(): List<String> =
+        PerAppPolicy.excludedPackages(
+            service.packageName,
+            // Snapshot first: the per-app screen may replace the
+            // mirror list while a connect is reading it.
+            AppState.blockedApps.toList().map { it.packageName to it.mode },
+        )
 
     private fun onStartError(e: Exception) {
         AppLog.e("Core", "service start failed", e)
@@ -643,7 +713,16 @@ class CoreDispatcher(
         CrashLog.record("CoreDispatcher start failed", e)
         Log.e("V2PLUS-Connect", "connect failed: ${e.message}", e)
         writeLog(e.message ?: "start failed")
-        toastConnectError(e.message ?: "unknown core error")
+        // When the kill switch is about to block + bounded-reconnect,
+        // the blocked notification already tells the user; a failure
+        // toast on top (and one per reload failure) is spam, and the
+        // tunnel may restore seconds later. Toast only when this
+        // failure is final for the user (kill switch off / no intent).
+        val willBlockAndRetry = AppState.killSwitchEnabled &&
+            userIntentConnected && status != Status.Blocked
+        if (!willBlockAndRetry) {
+            toastConnectError(e.message ?: "unknown core error")
+        }
         // A failed start/reload while the user wants the tunnel is
         // a drop: block + bounded reconnect if the kill switch is
         // on, clean teardown if it is off.
