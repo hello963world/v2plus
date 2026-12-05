@@ -32,7 +32,7 @@ class QSTileService : TileService() {
         // was started by the tile without the main screen.
         val selected = SelectionRestore.restoreSelection()
         if (selected == null) {
-            SubscriptionFlows.toast("لطفا از داخل برنامه یک کانفیگ انتخاب کنید")
+            SubscriptionFlows.toast("Please select a config in the app")
             return
         }
         AppState.isConnecting = true

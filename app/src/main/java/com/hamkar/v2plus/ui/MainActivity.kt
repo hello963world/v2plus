@@ -208,33 +208,33 @@ class MainActivity : AppCompatActivity(),
             return
         }
         if (!AppState.coreAvailable) {
-            toastLong("هسته‌ی برنامه بارگذاری نشد")
+            toastLong("App core failed to load")
             return
         }
         // Validate against the same restored selection the list
         // highlights, not a possibly stale/null cached config.
         val selected = SelectionRestore.restoreSelection()
         if (selected == null) {
-            toastLong("سرور را انتخاب کنید")
+            toastLong("Select a server")
             return
         }
         if (AppState.isUpdating || AppState.isPinging || AppState.isAutoConnecting || AppState.isConnecting) {
-            toastLong("لطفا صبر کنید...")
+            toastLong("Please wait...")
             return
         }
         if (AppState.subToken.isEmpty()) {
-            toastLong("لطفا آپدیت کنید")
+            toastLong("Please update")
             return
         }
         if (!isOnline()) {
-            toastLong("لطفا اتصال اینترنت را چک کنید")
+            toastLong("Please check your internet connection")
             return
         }
         AppState.isConnecting = true
         lockOrientation()
         AppState.fab?.hide()
         AppState.tvTestState?.text = "Connecting..."
-        SubscriptionFlows.toast("درحال اتصال به سرور...", long = false)
+        SubscriptionFlows.toast("Connecting to server...", long = false)
         connProgress.visibility = View.VISIBLE
         SubscriptionFlows.connectSelected(fromTile = false)
     }
@@ -292,19 +292,19 @@ class MainActivity : AppCompatActivity(),
         when (item.itemId) {
             R.id.top_update -> {
                 when {
-                    AppState.isConnected -> toastLong("لطفا VPN را خاموش کنید")
-                    AppState.isUpdating || AppState.isPinging -> toastLong("لطفا صبر کنید...")
-                    AppState.subToken.isEmpty() -> toastLong("اشتراک یافت نشد")
-                    !isOnline() -> toastLong("لطفا اتصال اینترنت را چک کنید")
+                    AppState.isConnected -> toastLong("Please turn off the VPN")
+                    AppState.isUpdating || AppState.isPinging -> toastLong("Please wait...")
+                    AppState.subToken.isEmpty() -> toastLong("Subscription not found")
+                    !isOnline() -> toastLong("Please check your internet connection")
                     else -> SubscriptionFlows.updateSubscription()
                 }
                 return true
             }
             R.id.top_ping -> {
                 when {
-                    AppState.isConnected -> toastLong("لطفا VPN را خاموش کنید")
-                    AppState.isUpdating || AppState.isPinging -> toastLong("لطفا صبر کنید...")
-                    !isOnline() -> toastLong("لطفا اتصال اینترنت را چک کنید")
+                    AppState.isConnected -> toastLong("Please turn off the VPN")
+                    AppState.isUpdating || AppState.isPinging -> toastLong("Please wait...")
+                    !isOnline() -> toastLong("Please check your internet connection")
                     else -> SubscriptionFlows.pingAll()
                 }
                 return true
@@ -354,7 +354,7 @@ class MainActivity : AppCompatActivity(),
         switch.isChecked = dark
         switch.setOnClickListener {
             if (AppState.isPinging || AppState.isUpdating) {
-                toastLong("لطفا صبر کنید تا عملیات آپدیت یا پینگ به پایان رسد")
+                toastLong("Please wait for the update or ping to finish")
                 switch.isChecked = AppState.isDarkMode
                 return@setOnClickListener
             }
@@ -433,27 +433,27 @@ class MainActivity : AppCompatActivity(),
     override fun showExpiredDialog() {
         if (isFinishing) return
         AlertDialog.Builder(this)
-            .setTitle("❗️ اشتراک نامعتبر ❗️")
-            .setPositiveButton("ویرایش توکن") { _, _ ->
+            .setTitle("❗️ Invalid subscription ❗️")
+            .setPositiveButton("Edit token") { _, _ ->
                 @Suppress("DEPRECATION")
                 startActivityForResult(Intent(this, EditTokenActivity::class.java), REQUEST_EDIT_TOKEN)
             }
-            .setNegativeButton("حذف اشتراک فعلی") { _, _ -> removeSubscription() }
+            .setNegativeButton("Remove current subscription") { _, _ -> removeSubscription() }
             .show()
     }
 
     override fun showUpdateFailedDialog() {
         if (isFinishing) return
         AlertDialog.Builder(this)
-            .setTitle("❗️ آپدیت ناموفق ❗️")
-            .setPositiveButton("تلاش مجدد") { _, _ ->
+            .setTitle("❗️ Update failed ❗️")
+            .setPositiveButton("Retry") { _, _ ->
                 if (isOnline()) {
                     SubscriptionFlows.updateSubscription()
                 } else {
-                    toastLong("لطفا اتصال اینترنت را چک کنید")
+                    toastLong("Please check your internet connection")
                 }
             }
-            .setNegativeButton("بستن", null)
+            .setNegativeButton("Close", null)
             .show()
     }
 

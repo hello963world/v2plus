@@ -89,20 +89,20 @@ object SubscriptionFlows {
     fun importToken(rawText: String, fromClipboard: Boolean) {
         val token = TokenParser.extract(rawText)
         Thread {
-            toast("در حال بررسی اشتراک")
+            toast("Checking subscription...")
             when (CoreBridge.validateToken(token)) {
-                CoreBridge.INVALID -> toast("اشتراک نامعتبر است")
-                CoreBridge.SERVER_ERROR -> toast("خطای ارتباط با سرور")
+                CoreBridge.INVALID -> toast("Invalid subscription")
+                CoreBridge.SERVER_ERROR -> toast("Server connection error")
                 else -> {
                     if (token == AppState.subToken) {
-                        toast("این اشتراک قبلا ذخیره شده است")
+                        toast("This subscription is already saved")
                         if (!fromClipboard) runOnUi { host?.wipeSubscription() }
                         return@Thread
                     }
                     AppState.subToken = token
                     SettingsStore.subToken = token
                     if (fromClipboard) {
-                        toast("اشتراک ذخیره شد")
+                        toast("Subscription saved")
                         updateSubscription()
                     } else {
                         runOnUi { host?.wipeSubscription() }
@@ -398,7 +398,7 @@ object SubscriptionFlows {
                     AppState.isConnecting = false
                     AppState.isAutoConnecting = false
                 } else {
-                    toast("اتصال ناموفق دوباره تلاش کنید")
+                    toast("Connection failed, please try again")
                 }
                 CoreBridge.stopVpn(AppState.appCtx)
             }

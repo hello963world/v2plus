@@ -132,7 +132,7 @@ class QrCodeActivity : AppCompatActivity() {
                 val text = decodeBitmap(bitmap)
                 if (text != null) handleScannedText(text)
             } catch (e: Exception) {
-                toast("تصویر نامعتبر است")
+                toast("Invalid image")
             }
         }
     }
@@ -205,36 +205,36 @@ class QrCodeActivity : AppCompatActivity() {
         if (importInFlight) return
         val token = TokenParser.extract(text)
         if (token.isEmpty()) {
-            runOnUiThread { toast("توکن نامعتبر است") }
+            runOnUiThread { toast("Invalid token") }
             return
         }
         if (!isOnline()) {
-            runOnUiThread { toast("لطفا اتصال اینترنت را چک کنید") }
+            runOnUiThread { toast("Please check your internet connection") }
             return
         }
         importInFlight = true
         Thread {
-            runOnUiThread { toast("در حال بررسی اشتراک") }
+            runOnUiThread { toast("Checking subscription...") }
             when (CoreBridge.validateToken(token)) {
                 CoreBridge.INVALID -> runOnUiThread {
                     importInFlight = false
-                    toast("اشتراک نامعتبر است")
+                    toast("Invalid subscription")
                 }
                 CoreBridge.SERVER_ERROR -> runOnUiThread {
                     importInFlight = false
-                    toast("خطای ارتباط با سرور")
+                    toast("Server connection error")
                 }
                 else -> {
                     if (token == AppState.subToken) {
                         runOnUiThread {
-                            toast("این اشتراک قبلا ذخیره شده است")
+                            toast("This subscription is already saved")
                             finish()
                         }
                     } else {
                         AppState.subToken = token
                         SettingsStore.subToken = token
                         runOnUiThread {
-                            toast("اشتراک ذخیره شد، لطفا آپدیت کنید")
+                            toast("Subscription saved, please update")
                             setResult(Activity.RESULT_OK, Intent())
                             finish()
                         }

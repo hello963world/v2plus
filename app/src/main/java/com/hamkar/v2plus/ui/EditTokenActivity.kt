@@ -67,29 +67,29 @@ class EditTokenActivity : AppCompatActivity() {
     private fun saveToken() {
         val token = TokenParser.extract(tokenEdit.text?.toString())
         if (token.isEmpty()) {
-            toast("توکن نامعتبر است")
+            toast("Invalid token")
             return
         }
         if (!isOnline()) {
-            toast("لطفا اتصال اینترنت را چک کنید")
+            toast("Please check your internet connection")
             return
         }
-        toast("در حال بررسی اشتراک")
+        toast("Checking subscription...")
         Thread {
             when (CoreBridge.validateToken(token)) {
-                CoreBridge.INVALID -> runOnUiThread { toast("اشتراک نامعتبر است") }
-                CoreBridge.SERVER_ERROR -> runOnUiThread { toast("خطای ارتباط با سرور") }
+                CoreBridge.INVALID -> runOnUiThread { toast("Invalid subscription") }
+                CoreBridge.SERVER_ERROR -> runOnUiThread { toast("Server connection error") }
                 else -> {
                     if (token == AppState.subToken) {
                         runOnUiThread {
-                            toast("این اشتراک قبلا ذخیره شده است")
+                            toast("This subscription is already saved")
                             finish()
                         }
                     } else {
                         AppState.subToken = token
                         SettingsStore.subToken = token
                         runOnUiThread {
-                            toast("اشتراک ذخیره شد، لطفا آپدیت کنید")
+                            toast("Subscription saved, please update")
                             setResult(Activity.RESULT_OK, Intent())
                             finish()
                         }
