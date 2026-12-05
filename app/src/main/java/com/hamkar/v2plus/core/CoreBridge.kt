@@ -28,10 +28,15 @@ object CoreBridge {
         } catch (e: Exception) {
             return SERVER_ERROR
         } ?: return INVALID
-        val endDate = info.a
-        val traffic = info.b
-        if (endDate == "bad" || traffic == "bad") return SERVER_ERROR
-        if (endDate.isNullOrEmpty() || traffic.isNullOrEmpty()) return INVALID
+        val endDate = info.a?.trim()
+        val traffic = info.b?.trim()
+        if (endDate.equals("bad", true) || traffic.equals("bad", true)) {
+            return SERVER_ERROR
+        }
+        // One usable field is enough (e.g. an expiry date with an empty
+        // size on an unlimited plan); both empty means the server does
+        // not know this token.
+        if (endDate.isNullOrEmpty() && traffic.isNullOrEmpty()) return INVALID
         return VALID
     }
 
@@ -51,7 +56,9 @@ object CoreBridge {
 
     /** Update hash (gsh): "end" = subscription expired, "err" = fetch error. */
     fun updateHash(token: String): String? = try {
-        Libv2ray.gsh(token)
+        // Trim so a hash with stray whitespace never compares unequal to
+        // itself and re-triggers an update on every startup.
+        Libv2ray.gsh(token)?.trim()?.ifEmpty { null }
     } catch (e: Exception) {
         null
     }

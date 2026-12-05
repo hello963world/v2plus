@@ -3,19 +3,18 @@ package com.hamkar.v2plus.ui
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import com.hamkar.v2plus.MainApplication
 import com.hamkar.v2plus.core.AppState
 import com.hamkar.v2plus.core.CoreBridge
 import com.hamkar.v2plus.core.SelectionRestore
 import com.hamkar.v2plus.core.TokenParser
 import com.hamkar.v2plus.data.SettingsStore
-import com.hamkar.v2plus.types.CountryConf
 import com.hamkar.v2plus.types.ServerConfig
 import com.hamkar.v2plus.types.WarpConfig
 import io.nekohasekai.libv2ray.Libv2ray
-import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -58,13 +57,13 @@ object SubscriptionFlows {
     private val updateInFlight = AtomicBoolean(false)
     private val pingInFlight = AtomicBoolean(false)
 
-    /** Child probe threads of the current ping-all, interrupted on update. */
-    private val pingChildren = CopyOnWriteArrayList<Thread>()
+    /** Bounded probe pool of the current ping-all, shut down on update. */
+    @Volatile
+    private var pingExecutor: ExecutorService? = null
 
     private fun cancelPing() {
         AppState.testThread?.interrupt()
-        for (child in pingChildren) child.interrupt()
-        pingChildren.clear()
+        pingExecutor?.shutdownNow()
     }
 
     fun runOnUi(block: () -> Unit) {
@@ -156,25 +155,35 @@ object SubscriptionFlows {
             }
             return
         }
-        val warp = WarpConfig(gsi.warpEnabled, gsi.v4, gsi.v6, gsi.scan)
-        AppState.warpConfig = warp
         try {
-            SettingsStore.warpConfig = warp
-        } catch (e: Exception) {
-            // Non-fatal.
-        }
-        try {
-            Libv2ray.setWarpSettings(warp.ipv4, warp.ipv6, warp.ipScanEnabled)
-        } catch (e: Exception) {
-            // Core unavailable; the list update itself must still land.
-        }
-
-        // Persist the new update hash on its own thread, as the original did.
-        Thread { saveUpdateHash() }.start()
-
-        try {
-            val type = object : TypeToken<List<CountryConf>>() {}.type
-            val countries: List<CountryConf> = Gson().fromJson(gsi.servers, type) ?: emptyList()
+            // Tolerant parse (see SubscriptionParsing): entry shapes the
+            // old Gson models rejected — string ids, object-form
+            // outbounds, JSON nulls — no longer fail the whole update,
+            // and each country's outbounds pass to sco() verbatim.
+            val outcome = SubscriptionParsing.parseServers(gsi.servers)
+            if (outcome == null || outcome.servers.isEmpty()) {
+                // Malformed payload or no usable servers: keep the
+                // stored list instead of wiping it.
+                runOnUi {
+                    host.showProgressOverlay(false, autoConnectStyle = false)
+                    host.showUpdateFailedDialog()
+                }
+                return
+            }
+            // Apply Warp settings only once the payload is known good,
+            // so a failed update cannot clobber the stored Warp config.
+            val warp = WarpConfig(gsi.warpEnabled, gsi.v4, gsi.v6, gsi.scan)
+            AppState.warpConfig = warp
+            try {
+                SettingsStore.warpConfig = warp
+            } catch (e: Exception) {
+                // Non-fatal.
+            }
+            try {
+                Libv2ray.setWarpSettings(warp.ipv4, warp.ipv6, warp.ipScanEnabled)
+            } catch (e: Exception) {
+                // Core unavailable; the list update itself must still land.
+            }
             // Carry measured ping/proto over only for configs that are
             // byte-identical (same name AND same outbounds). A changed
             // server or a new protocol starts unmeasured (pingVal 0)
@@ -182,24 +191,23 @@ object SubscriptionFlows {
             val previousByIdentity = AppState.configs.associateBy { it.name to it.outbounds }
             val rebuilt = ArrayList<ServerConfig>()
             rebuilt.add(ServerConfig(MainApplication.AUTO_CONNECT_NAME, "[]"))
-            for (country in countries) {
-                val entriesJson = Gson().toJson(country.outbounds)
-                val config = ServerConfig(country.name, entriesJson)
-                previousByIdentity[country.name to entriesJson]?.let { old ->
+            for (server in outcome.servers) {
+                val config = ServerConfig(server.name, server.outboundsJson)
+                previousByIdentity[server.name to server.outboundsJson]?.let { old ->
                     config.pingVal = old.pingVal
                     config.proto = old.proto
                 }
                 rebuilt.add(config)
             }
-            // Keep the selection on the same server when it still exists;
-            // otherwise clamp the position into the new list's range so
-            // selectedPos/selectedConfig can never point past the end.
-            val previousSelectedName = AppState.selectedConfig?.name
-            val sameNamePos = rebuilt.indexOfFirst { it.name == previousSelectedName }
-            AppState.selectedPos = when {
-                sameNamePos >= 0 -> sameNamePos
-                else -> AppState.selectedPos.coerceIn(0, rebuilt.lastIndex)
-            }
+            // Keep the selection on the same server (identity, then
+            // name) when it still exists; otherwise clamp the position
+            // into the new list's range.
+            AppState.selectedPos = SubscriptionParsing.selectionIndex(
+                outcome.servers,
+                AppState.selectedConfig?.name,
+                AppState.selectedConfig?.outbounds,
+                AppState.selectedPos,
+            )
             AppState.configs = rebuilt
             AppState.configGeneration.incrementAndGet()
             try {
@@ -209,6 +217,11 @@ object SubscriptionFlows {
                 // Non-fatal.
             }
             AppState.selectedConfig = rebuilt.getOrNull(AppState.selectedPos)
+            // Persist the new update hash only after the new list has
+            // actually been applied. Saving it before parsing (as before)
+            // meant a parse failure still recorded the hash, so the
+            // startup hash check never retried the broken update.
+            Thread { saveUpdateHash() }.start()
             runOnUi {
                 host.showProgressOverlay(false, autoConnectStyle = false)
                 host.rebuildAdapter()
@@ -229,9 +242,16 @@ object SubscriptionFlows {
         Thread {
             try {
                 val info = CoreBridge.trafficInfo(AppState.subToken)
-                if (info != null) {
-                    AppState.endDate = info.a ?: "-"
-                    AppState.traffic = info.b ?: "-"
+                // bla() reports server errors as {"bad","bad"} and missing
+                // fields as empty strings; neither may overwrite (and
+                // persist over) the last good values or render as
+                // "Traffic: bad" in the drawer.
+                val update = info?.let {
+                    SubscriptionParsing.trafficUpdate(it.a, it.b)
+                }
+                if (update != null) {
+                    update.first?.let { AppState.endDate = it }
+                    update.second?.let { AppState.traffic = it }
                     SettingsStore.traffic = AppState.traffic
                     SettingsStore.endDate = AppState.endDate
                 }
@@ -292,12 +312,24 @@ object SubscriptionFlows {
         fun stillCurrent() = AppState.configGeneration.get() == generation &&
             AppState.configs === configs
         val testThread = Thread {
+            // Bounded pool: a thread per config exhausts resources on
+            // very long subscription lists (hundreds/thousands of rows).
+            val executor = Executors.newFixedThreadPool(MAX_PARALLEL_PROBES)
+            pingExecutor = executor
             try {
-                val threads = ArrayList<Thread>()
-                for ((index, config) in configs.withIndex()) {
-                    if (config.name == MainApplication.AUTO_CONNECT_NAME) continue
+                val targets = configs.withIndex()
+                    .filter { it.value.name != MainApplication.AUTO_CONNECT_NAME }
+                val done = CountDownLatch(targets.size)
+                // Keep the original stagger for typical lists, but cap the
+                // total submission spread so huge lists don't spend tens
+                // of seconds just starting probes.
+                val staggerMs = if (targets.isEmpty()) 0L else
+                    minOf(STAGGER_MS, MAX_STAGGER_TOTAL_MS / targets.size)
+                var submitted = 0
+                for ((index, config) in targets) {
                     if (!stillCurrent()) break
-                    val thread = Thread {
+                    try {
+                        executor.execute {
                         try {
                             val result = CoreBridge.analyze(config.outbounds)
                             if (stillCurrent()) {
@@ -315,23 +347,31 @@ object SubscriptionFlows {
                                 config.pingVal = -1L
                                 runOnUi { host.notifyConfigChanged(index) }
                             }
+                        } finally {
+                            done.countDown()
+                        }
+                        }
+                        submitted++
+                    } catch (e: Exception) {
+                        // Pool shut down by a concurrent update cancel.
+                        break
+                    }
+                    if (staggerMs > 0) {
+                        try {
+                            Thread.sleep(staggerMs)
+                        } catch (e: InterruptedException) {
+                            break
                         }
                     }
-                    thread.start()
-                    threads.add(thread)
-                    pingChildren.add(thread)
-                    try {
-                        Thread.sleep(STAGGER_MS)
-                    } catch (e: InterruptedException) {
-                        break
-                    }
                 }
-                for (thread in threads) {
-                    try {
-                        thread.join()
-                    } catch (e: InterruptedException) {
-                        break
-                    }
+                // Probes never submitted (cancelled/superseded list)
+                // count down here so the latch can never hang.
+                repeat(targets.size - submitted) { done.countDown() }
+                try {
+                    done.await()
+                } catch (e: InterruptedException) {
+                    // Update cancelled the ping; generation guard above
+                    // already discards any late results.
                 }
                 // Persist only the list we measured, and only if it is
                 // still the current one — never overwrite a newer
@@ -344,7 +384,8 @@ object SubscriptionFlows {
                     }
                 }
             } finally {
-                pingChildren.clear()
+                executor.shutdownNow()
+                if (pingExecutor === executor) pingExecutor = null
                 AppState.isPinging = false
                 pingInFlight.set(false)
                 runOnUi {
@@ -463,11 +504,11 @@ object SubscriptionFlows {
     private fun formatProto(
         result: io.nekohasekai.libv2ray.ConnectionOutbound,
         tileStyle: Boolean,
-    ): String = if (tileStyle) {
-        "${result.core}+${result.type}+${result.id}"
-    } else {
-        "${result.core}+${result.type} ${result.glass}-${result.id}"
-    }
+    ): String = SubscriptionParsing.formatProto(
+        result.core, result.type, result.glass, result.id, tileStyle
+    )
 
     private const val STAGGER_MS = 40L
+    private const val MAX_STAGGER_TOTAL_MS = 4_000L
+    private const val MAX_PARALLEL_PROBES = 24
 }
