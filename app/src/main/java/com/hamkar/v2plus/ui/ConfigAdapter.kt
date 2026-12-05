@@ -8,7 +8,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.RelativeLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
@@ -162,7 +161,7 @@ class ConfigAdapter(
                     "ping: ${config.pingVal}ms"
             config.pingVal < 0 ->
                 (when {
-                    dark && holder.bindingAdapterPosition == AppState.selectedPos -> Color.rgb(255, 190, 190)
+                    dark && holder.bindingAdapterPosition == AppState.selectedPos -> Color.rgb(255, 208, 208)
                     dark -> Color.rgb(255, 107, 107)
                     else -> Color.rgb(185, 32, 22)
                 }) to
@@ -177,7 +176,7 @@ class ConfigAdapter(
         }
         holder.pingView.setTextColor(color)
         holder.pingView.backgroundTintList = ColorStateList.valueOf(
-            Color.argb(if (dark) 36 else 28, Color.red(color), Color.green(color), Color.blue(color))
+            Color.argb(20, Color.red(color), Color.green(color), Color.blue(color))
         )
         if (animate) {
             with(Motion) { holder.pingView.setTextAnimated(text) }
@@ -189,9 +188,11 @@ class ConfigAdapter(
     }
 
     private fun bindSelection(holder: Holder, position: Int, dark: Boolean, animate: Boolean) {
-        val card = holder.bodyLayout.parent as? RelativeLayout
+        // Selection tint goes on the card itself so the 20dp corners and
+        // 1dp outline stay correct (the row is the card's only child).
+        val card = holder.bodyLayout.parent as? com.google.android.material.card.MaterialCardView
         if (position == AppState.selectedPos) {
-            card?.setBackgroundColor(
+            card?.setCardBackgroundColor(
                 ContextCompat.getColor(
                     context, if (dark) R.color.selectedConfBgDark else R.color.selectedConfBgLight
                 )
@@ -199,7 +200,7 @@ class ConfigAdapter(
             holder.radioStripe.setBackgroundResource(R.drawable.bg_radio_selected)
             holder.checkView.visibility = View.VISIBLE
         } else {
-            card?.setBackgroundColor(
+            card?.setCardBackgroundColor(
                 ContextCompat.getColor(context, if (dark) R.color.ConfBgDark else R.color.ConfBgLight)
             )
             holder.radioStripe.setBackgroundResource(R.drawable.bg_radio_unselected)

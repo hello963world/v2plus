@@ -1,28 +1,119 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.drawerlayout.widget.DrawerLayout android:id="@+id/drawer_layout" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="?attr/colorSurface"
-    xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+<androidx.drawerlayout.widget.DrawerLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/drawer_layout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/colorSurface">
     <include android:id="@+id/llProgressBar" android:visibility="gone" layout="@layout/layout_progress_bar_with_text_light" />
     <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent">
-        <com.google.android.material.appbar.AppBarLayout style="@style/Widget.V2PLUS.AppBar" android:layout_width="match_parent" android:layout_height="wrap_content">
-            <com.google.android.material.appbar.MaterialToolbar style="@style/Widget.V2PLUS.Toolbar" android:id="@+id/main_toolbar_white" android:layout_width="match_parent" android:layout_height="?attr/actionBarSize" app:title="@string/app_name_ver" />
-            <View android:layout_width="match_parent" android:layout_height="1dp" android:background="?attr/colorOutlineVariant" />
+        <com.google.android.material.appbar.AppBarLayout
+            style="@style/Widget.V2PLUS.AppBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <com.google.android.material.appbar.MaterialToolbar
+                style="@style/Widget.V2PLUS.Toolbar"
+                android:id="@+id/main_toolbar_white"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/toolbar_height"
+                app:title="@string/app_name_ver" />
+            <View android:layout_width="match_parent" android:layout_height="@dimen/hairline" android:background="?attr/colorOutlineVariant" />
         </com.google.android.material.appbar.AppBarLayout>
-        <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/conn_progress_indicator" android:layout_width="match_parent" android:layout_height="wrap_content" android:indeterminate="true" app:indicatorColor="?attr/colorPrimary" app:trackColor="?attr/colorPrimaryContainer" app:trackThickness="3dp" />
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/conn_progress_indicator"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:indeterminate="true"
+            app:indicatorColor="?attr/colorPrimary"
+            app:trackColor="?attr/colorPrimaryContainer"
+            app:trackThickness="@dimen/progress_track" />
         <RelativeLayout android:nextFocusRight="@+id/layout_test" android:layout_width="match_parent" android:layout_height="match_parent">
-            <androidx.coordinatorlayout.widget.CoordinatorLayout android:id="@+id/main_content" android:layout_width="match_parent" android:layout_height="match_parent">
+            <androidx.coordinatorlayout.widget.CoordinatorLayout
+                android:id="@+id/main_content"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
                 <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent">
-                    <androidx.recyclerview.widget.RecyclerView android:id="@+id/server_configs" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:paddingTop="12dp" android:paddingBottom="116dp" android:clipToPadding="false" android:overScrollMode="ifContentScrolls" />
-                    <LinearLayout android:gravity="center_vertical" android:id="@+id/layout_test" android:focusable="true" android:clickable="true" android:background="@drawable/bg_test_bar" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="@dimen/connection_test_height" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginBottom="16dp" android:paddingStart="20dp" android:paddingEnd="20dp">
-                        <View android:id="@+id/status_dot" android:layout_width="9dp" android:layout_height="9dp" android:background="@drawable/bg_status_dot" android:importantForAccessibility="no" />
-                        <TextView android:id="@+id/tv_test_state" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:text="@string/connection_test_pending" android:accessibilityLiveRegion="polite" android:maxLines="2" android:minLines="1" android:textAppearance="@style/TextAppearance.V2PLUS.Body" android:textColor="?attr/colorOnSurfaceVariant" />
+                    <!-- Card top margins provide the 12dp list-top inset
+                         and 12dp card-to-card gap; bottom padding clears
+                         the FAB so the last card is never covered. -->
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/server_configs"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:paddingBottom="@dimen/list_padding_bottom_fab"
+                        android:clipToPadding="false"
+                        android:overScrollMode="ifContentScrolls" />
+                    <LinearLayout
+                        android:id="@+id/layout_test"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:focusable="true"
+                        android:clickable="true"
+                        android:background="@drawable/bg_test_bar"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="@dimen/connection_test_height"
+                        android:layout_marginStart="@dimen/screen_padding_h"
+                        android:layout_marginEnd="@dimen/screen_padding_h"
+                        android:layout_marginBottom="@dimen/space_16"
+                        android:paddingStart="@dimen/card_padding"
+                        android:paddingEnd="@dimen/card_padding"
+                        android:paddingTop="@dimen/space_12"
+                        android:paddingBottom="@dimen/space_12">
+                        <View
+                            android:id="@+id/status_dot"
+                            android:layout_width="@dimen/status_dot_size"
+                            android:layout_height="@dimen/status_dot_size"
+                            android:background="@drawable/bg_status_dot"
+                            android:importantForAccessibility="no" />
+                        <TextView
+                            android:id="@+id/tv_test_state"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="@dimen/icon_text_gap"
+                            android:text="@string/connection_test_pending"
+                            android:accessibilityLiveRegion="polite"
+                            android:maxLines="2"
+                            android:minLines="1"
+                            android:textAppearance="@style/TextAppearance.V2PLUS.Body"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
                     </LinearLayout>
                 </LinearLayout>
-                <com.github.jorgecastilloprz.FABProgressCircle android:layout_gravity="end|bottom" android:id="@+id/fabProgressCircle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="20dp" android:layout_marginBottom="100dp" app:reusable="true">
-                    <com.google.android.material.floatingactionbutton.FloatingActionButton style="@style/Widget.V2PLUS.Fab" android:id="@+id/fab" android:focusable="true" android:clickable="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:src="@drawable/ic_power" app:tint="@color/white" app:fabCustomSize="68dp" app:maxImageSize="30dp" android:contentDescription="Connect" />
+                <com.github.jorgecastilloprz.FABProgressCircle
+                    android:id="@+id/fabProgressCircle"
+                    android:layout_gravity="end|bottom"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="@dimen/screen_padding_h"
+                    android:layout_marginBottom="@dimen/fab_bottom_offset"
+                    app:reusable="true">
+                    <com.google.android.material.floatingactionbutton.FloatingActionButton
+                        style="@style/Widget.V2PLUS.Fab"
+                        android:id="@+id/fab"
+                        android:focusable="true"
+                        android:clickable="true"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:src="@drawable/ic_power"
+                        app:tint="@color/white"
+                        app:fabCustomSize="@dimen/fab_size"
+                        app:maxImageSize="@dimen/fab_icon_size"
+                        android:contentDescription="Connect" />
                 </com.github.jorgecastilloprz.FABProgressCircle>
             </androidx.coordinatorlayout.widget.CoordinatorLayout>
         </RelativeLayout>
     </LinearLayout>
-    <com.google.android.material.navigation.NavigationView style="@style/Widget.V2PLUS.NavView" android:layout_gravity="start" android:id="@+id/nav_view" android:layout_width="320dp" android:layout_height="match_parent" app:headerLayout="@layout/nav_drawer_header" app:menu="@menu/nav_drawer" />
+    <com.google.android.material.navigation.NavigationView
+        style="@style/Widget.V2PLUS.NavView"
+        android:layout_gravity="start"
+        android:id="@+id/nav_view"
+        android:layout_width="@dimen/drawer_width"
+        android:layout_height="match_parent"
+        android:paddingStart="@dimen/drawer_padding_h"
+        android:paddingEnd="@dimen/drawer_padding_h"
+        app:headerLayout="@layout/nav_drawer_header"
+        app:menu="@menu/nav_drawer" />
 </androidx.drawerlayout.widget.DrawerLayout>

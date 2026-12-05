@@ -13,7 +13,7 @@
     <color name="connected_color_dark">#ff2b5278</color>
     <color name="connected_color_light">#ff2481cc</color>
     <color name="disconnected_color_dark">#ff3a4a5a</color>
-    <color name="disconnected_color_light">#ff8a9ba8</color>
+    <color name="disconnected_color_light">#ff5f7382</color>
     <color name="purple_200">#ff64b5ef</color>
     <color name="purple_500">#ff2481cc</color>
     <color name="purple_700">#ff2b5278</color>

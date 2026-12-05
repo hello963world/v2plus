@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ping quality pill; ConfigAdapter tints it by state. -->
+<!-- Ping quality pill; ConfigAdapter tints it by state. The hairline
+     stroke keeps the pill edge defined at low tint alpha (higher alpha
+     hurt text contrast on the selected dark row). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <corners android:radius="999dp" />
     <solid android:color="?attr/colorSurfaceContainer" />
+    <stroke android:width="@dimen/hairline" android:color="?attr/colorOutlineVariant" />
 </shape>

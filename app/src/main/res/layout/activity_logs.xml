@@ -4,90 +4,88 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical">
-
-    <com.google.android.material.appbar.MaterialToolbar
-        style="@style/Widget.V2PLUS.Toolbar"
-        android:id="@+id/logs_toolbar"
+    <com.google.android.material.appbar.AppBarLayout
+        style="@style/Widget.V2PLUS.AppBar"
         android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        app:title="Logs" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="?attr/colorOutlineVariant" />
-
+        android:layout_height="wrap_content">
+        <com.google.android.material.appbar.MaterialToolbar
+            style="@style/Widget.V2PLUS.Toolbar"
+            android:id="@+id/logs_toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/toolbar_height"
+            app:title="Logs" />
+        <View android:layout_width="match_parent" android:layout_height="@dimen/hairline" android:background="?attr/colorOutlineVariant" />
+    </com.google.android.material.appbar.AppBarLayout>
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:scrollbars="none">
-
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="6dp">
-
+            android:paddingStart="@dimen/screen_padding_h"
+            android:paddingEnd="@dimen/screen_padding_h"
+            android:paddingTop="@dimen/space_8"
+            android:paddingBottom="@dimen/space_8">
             <com.google.android.material.chip.ChipGroup
                 android:id="@+id/log_level_chips"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                app:chipSpacingHorizontal="@dimen/space_8"
                 app:singleSelection="true">
-
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_all"
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:minHeight="48dp"
-                    android:checked="true"
+                    android:minHeight="@dimen/touch_target"
+                    app:chipMinHeight="@dimen/chip_height" android:checked="true"
                     android:text="All" />
-
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_debug"
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:minHeight="48dp"
+                    android:minHeight="@dimen/touch_target"
+                    app:chipMinHeight="@dimen/chip_height"
                     android:text="Debug+" />
-
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_info"
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:minHeight="48dp"
+                    android:minHeight="@dimen/touch_target"
+                    app:chipMinHeight="@dimen/chip_height"
                     android:text="Info+" />
-
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_warn"
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:minHeight="48dp"
+                    android:minHeight="@dimen/touch_target"
+                    app:chipMinHeight="@dimen/chip_height"
                     android:text="Warn+" />
-
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_error"
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:minHeight="48dp"
+                    android:minHeight="@dimen/touch_target"
+                    app:chipMinHeight="@dimen/chip_height"
                     android:text="Error" />
             </com.google.android.material.chip.ChipGroup>
         </LinearLayout>
     </HorizontalScrollView>
-
     <com.google.android.material.textfield.TextInputLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="12dp"
+        android:layout_marginStart="@dimen/screen_padding_h"
+        android:layout_marginEnd="@dimen/screen_padding_h"
         android:hint="Search tag or message"
         app:startIconDrawable="@drawable/ic_search"
-        app:boxCornerRadiusTopStart="16dp" app:boxCornerRadiusTopEnd="16dp"
-        app:boxCornerRadiusBottomStart="16dp" app:boxCornerRadiusBottomEnd="16dp">
-
+        app:boxCornerRadiusTopStart="@dimen/corner_medium" app:boxCornerRadiusTopEnd="@dimen/corner_medium"
+        app:boxCornerRadiusBottomStart="@dimen/corner_medium" app:boxCornerRadiusBottomEnd="@dimen/corner_medium">
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/log_search"
             android:layout_width="match_parent"
@@ -95,62 +93,75 @@
             android:inputType="text"
             android:maxLines="1" />
     </com.google.android.material.textfield.TextInputLayout>
-
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/log_list"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:clipToPadding="false"
-        android:paddingHorizontal="12dp"
-        android:paddingVertical="8dp" />
-
+        android:paddingStart="@dimen/screen_padding_h"
+        android:paddingEnd="@dimen/screen_padding_h"
+        android:paddingTop="@dimen/list_padding_top"
+        android:paddingBottom="@dimen/list_padding_top" />
+    <View android:layout_width="match_parent" android:layout_height="@dimen/hairline" android:background="?attr/colorOutlineVariant" />
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
         android:orientation="horizontal"
-        android:padding="8dp">
-
+        android:paddingStart="@dimen/screen_padding_h"
+        android:paddingEnd="@dimen/screen_padding_h"
+        android:paddingTop="@dimen/space_12"
+        android:paddingBottom="@dimen/space_12">
         <com.google.android.material.button.MaterialButton
             android:id="@+id/log_pause"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:minHeight="48dp"
+            android:minHeight="@dimen/touch_target"
             android:maxLines="1"
             android:ellipsize="end"
             android:text="Pause"
             app:icon="@drawable/ic_pause"
-            app:iconSize="18dp" />
-
+            app:iconSize="@dimen/button_icon_size"
+            app:iconPadding="@dimen/button_icon_padding" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/log_copy_report"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:minHeight="@dimen/touch_target"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:layout_marginStart="@dimen/space_8"
             android:text="Copy report"
             app:icon="@drawable/ic_copy"
-            app:iconSize="18dp" />
-
+            app:iconSize="@dimen/button_icon_size"
+            app:iconPadding="@dimen/button_icon_padding" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/log_share"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:minHeight="@dimen/touch_target"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:layout_marginStart="@dimen/space_8"
             android:text="Share"
             app:icon="@drawable/ic_share"
-            app:iconSize="18dp" />
-
+            app:iconSize="@dimen/button_icon_size"
+            app:iconPadding="@dimen/button_icon_padding" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/log_clear"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
+            android:minHeight="@dimen/touch_target"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:layout_marginStart="@dimen/space_4"
             android:text="Clear"
             app:icon="@drawable/ic_trash"
-            app:iconSize="18dp" />
+            app:iconSize="@dimen/button_icon_size"
+            app:iconPadding="@dimen/button_icon_padding" />
     </LinearLayout>
 </LinearLayout>

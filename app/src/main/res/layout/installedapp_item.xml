@@ -1,19 +1,86 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content"
-    xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
-    <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginTop="4dp" android:layout_marginBottom="4dp" app:cardCornerRadius="20dp" app:cardElevation="0dp" app:strokeWidth="1dp" app:strokeColor="?attr/colorOutlineVariant" app:cardBackgroundColor="?attr/colorSurfaceContainerLowest">
-        <RelativeLayout android:id="@+id/appitem_body" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="72dp">
-            <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="match_parent" android:paddingEnd="148dp">
-                <ImageView android:layout_gravity="center_vertical" android:id="@+id/app_icon" android:layout_width="42dp" android:layout_height="42dp" android:layout_marginStart="14dp" android:layout_marginEnd="12dp" android:contentDescription="@null" android:importantForAccessibility="no" />
-                <LinearLayout android:layout_gravity="center_vertical" android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content">
-                    <TextView android:id="@+id/app_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.V2PLUS.ServerName" android:textColor="?attr/colorOnSurface" android:maxLines="1" android:ellipsize="end" />
-                    <TextView android:id="@+id/app_package" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.V2PLUS.Caption" android:textColor="?attr/colorOnSurfaceVariant" android:maxLines="1" android:ellipsize="end" />
-                </LinearLayout>
-            </LinearLayout>
-            <RadioGroup android:gravity="end|center_vertical" android:orientation="horizontal" android:id="@+id/app_mode" android:paddingEnd="10dp" android:layout_width="wrap_content" android:layout_height="match_parent" android:layout_alignParentEnd="true">
-                <RadioButton android:layout_gravity="center_vertical" android:id="@+id/app_direct_radio" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:text="Direct" android:textAppearance="@style/TextAppearance.Material3.LabelMedium" />
-                <RadioButton android:layout_gravity="center_vertical" android:id="@+id/app_proxy_radio" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:text="Proxy" android:textAppearance="@style/TextAppearance.Material3.LabelMedium" />
-            </RadioGroup>
-        </RelativeLayout>
-    </com.google.android.material.card.MaterialCardView>
-</LinearLayout>
+<!-- Per-app card: flat + 1dp outline, 20dp radius. RelativeLayout root
+     type kept (AppListAdapter casts to it); name column is constrained
+     between icon and radio group instead of a fixed end padding. -->
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/screen_padding_h"
+    android:layout_marginEnd="@dimen/screen_padding_h"
+    android:layout_marginTop="@dimen/card_gap"
+    app:cardCornerRadius="@dimen/corner_large"
+    app:cardElevation="@dimen/elevation_flat"
+    app:strokeWidth="@dimen/hairline"
+    app:strokeColor="?attr/colorOutlineVariant"
+    app:cardBackgroundColor="?attr/colorSurfaceContainerLowest">
+    <RelativeLayout
+        android:id="@+id/appitem_body"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/app_row_min_height"
+        android:paddingStart="@dimen/card_padding"
+        android:paddingEnd="@dimen/card_padding"
+        android:paddingTop="@dimen/space_12"
+        android:paddingBottom="@dimen/space_12">
+        <ImageView
+            android:id="@+id/app_icon"
+            android:layout_width="@dimen/app_icon_size"
+            android:layout_height="@dimen/app_icon_size"
+            android:layout_alignParentStart="true"
+            android:layout_centerVertical="true"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no" />
+        <RadioGroup
+            android:id="@+id/app_mode"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentEnd="true"
+            android:layout_centerVertical="true">
+            <RadioButton
+                android:id="@+id/app_direct_radio"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/touch_target"
+                android:text="Direct"
+                android:textAppearance="@style/TextAppearance.Material3.LabelMedium" />
+            <RadioButton
+                android:id="@+id/app_proxy_radio"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/touch_target"
+                android:text="Proxy"
+                android:textAppearance="@style/TextAppearance.Material3.LabelMedium" />
+        </RadioGroup>
+        <LinearLayout
+            android:orientation="vertical"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_centerVertical="true"
+            android:layout_toEndOf="@+id/app_icon"
+            android:layout_toStartOf="@+id/app_mode"
+            android:layout_marginStart="@dimen/icon_text_gap"
+            android:layout_marginEnd="@dimen/icon_text_gap">
+            <TextView
+                android:id="@+id/app_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.V2PLUS.ServerName"
+                android:textColor="?attr/colorOnSurface"
+                android:maxLines="1"
+                android:ellipsize="end" />
+            <TextView
+                android:id="@+id/app_package"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_4"
+                android:textAppearance="@style/TextAppearance.V2PLUS.Caption"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:maxLines="1"
+                android:ellipsize="end" />
+        </LinearLayout>
+    </RelativeLayout>
+</com.google.android.material.card.MaterialCardView>

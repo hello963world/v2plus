@@ -1,13 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  In-app update download effect.
-
-  Sizing is deliberately conservative so nothing can clip or overflow:
-  at a 320dp-wide screen the dialog content is about 232dp wide after
-  the window margins and this layout's 24dp side padding. The 136dp
-  ring stage fits with ample slack, while the 116dp indicator and 8dp
-  track stay inside that stage. The 76dp badge (79dp at its 1.04 pulse
-  peak) remains well inside the ring's inner opening.
+  In-app update download effect. Sizing is deliberately conservative so
+  nothing can clip or overflow: at a 320dp-wide screen the dialog content
+  is about 232dp wide after window margins and 24dp side padding. The
+  136dp ring stage fits with ample slack; the 76dp badge (79dp at its
+  1.04 pulse peak) stays inside the ring's inner opening.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -17,58 +14,52 @@
     android:clipToPadding="false"
     android:gravity="center_horizontal"
     android:orientation="vertical"
-    android:paddingStart="24dp"
-    android:paddingTop="20dp"
-    android:paddingEnd="24dp"
-    android:paddingBottom="8dp">
-
+    android:paddingStart="@dimen/dialog_padding"
+    android:paddingTop="@dimen/dialog_padding"
+    android:paddingEnd="@dimen/dialog_padding"
+    android:paddingBottom="@dimen/space_16">
     <FrameLayout
-        android:layout_width="136dp"
-        android:layout_height="136dp"
+        android:layout_width="@dimen/update_ring_stage"
+        android:layout_height="@dimen/update_ring_stage"
         android:layout_gravity="center_horizontal"
         android:clipChildren="false"
         android:clipToPadding="false">
-
         <com.google.android.material.progressindicator.CircularProgressIndicator
             android:id="@+id/update_circular_progress"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:layout_gravity="center"
             android:indeterminate="false"
-            app:indicatorInset="6dp"
-            app:indicatorSize="116dp"
-            app:trackCornerRadius="4dp"
-            app:trackThickness="8dp" />
-
+            app:indicatorInset="@dimen/update_ring_inset"
+            app:indicatorSize="@dimen/update_ring_size"
+            app:trackCornerRadius="@dimen/space_4"
+            app:trackThickness="@dimen/update_ring_track" />
         <FrameLayout
             android:id="@+id/update_badge"
-            android:layout_width="76dp"
-            android:layout_height="76dp"
+            android:layout_width="@dimen/update_badge_size"
+            android:layout_height="@dimen/update_badge_size"
             android:layout_gravity="center"
             android:background="@drawable/bg_app_update_badge"
             android:clipChildren="false"
             android:clipToPadding="false">
-
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:padding="8dp">
-
+                android:padding="@dimen/space_8">
                 <ImageView
                     android:id="@+id/update_badge_icon"
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
+                    android:layout_width="@dimen/update_badge_icon"
+                    android:layout_height="@dimen/update_badge_icon"
                     android:contentDescription="@null"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_app_update_download" />
-
                 <TextView
                     android:id="@+id/update_percent"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="@dimen/space_4"
                     android:gravity="center"
                     android:text="0%"
                     android:textAppearance="?attr/textAppearanceTitleMedium"
@@ -76,30 +67,27 @@
             </LinearLayout>
         </FrameLayout>
     </FrameLayout>
-
     <TextView
         android:id="@+id/update_status"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="18dp"
+        android:layout_marginTop="@dimen/space_16"
         android:gravity="center"
         android:text="@string/app_update_downloading"
         android:textAppearance="?attr/textAppearanceTitleMedium" />
-
     <com.google.android.material.progressindicator.LinearProgressIndicator
         android:id="@+id/update_linear_progress"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
+        android:layout_marginTop="@dimen/space_16"
         android:indeterminate="false"
-        app:trackCornerRadius="4dp"
-        app:trackThickness="8dp" />
-
+        app:trackCornerRadius="@dimen/space_4"
+        app:trackThickness="@dimen/update_ring_track" />
     <TextView
         android:id="@+id/update_size"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="@dimen/space_8"
         android:gravity="center"
         android:textAppearance="?attr/textAppearanceBodyMedium" />
 </LinearLayout>

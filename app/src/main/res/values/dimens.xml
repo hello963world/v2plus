@@ -1,4 +1,101 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  V2PLUS geometry tokens. Strict 4dp base grid: every padding, margin,
+  gap, size and corner radius in layouts/drawables/styles references a
+  token from this file instead of a magic number.
+
+  Grid:      4 / 8 / 12 / 16 / 20 / 24 / 32 / 48 ...
+  Radii:     only 12 / 16 / 20 / 28 (pills and ovals excepted)
+  Elevation: flat cards (0dp + 1dp outline), FAB 6dp, drawer 16dp,
+             toolbar hairline; no double shadows.
+-->
 <resources>
-    <dimen name="connection_test_height">60.0dip</dimen>
+    <!-- Base grid -->
+    <dimen name="space_2">2dp</dimen> <!-- dense log lines only -->
+    <dimen name="space_4">4dp</dimen>
+    <dimen name="space_8">8dp</dimen>
+    <dimen name="space_12">12dp</dimen>
+    <dimen name="space_16">16dp</dimen>
+    <dimen name="space_20">20dp</dimen>
+    <dimen name="space_24">24dp</dimen>
+    <dimen name="space_32">32dp</dimen>
+
+    <!-- Screen / component geometry -->
+    <dimen name="screen_padding_h">16dp</dimen>
+    <dimen name="card_padding">16dp</dimen>
+    <dimen name="card_gap">12dp</dimen>
+    <dimen name="section_gap">24dp</dimen>
+    <dimen name="icon_text_gap">12dp</dimen>
+    <dimen name="list_padding_top">12dp</dimen>
+    <dimen name="list_padding_bottom">24dp</dimen>
+    <!-- Server list bottom clearance so the last card can scroll fully
+         clear of the 68dp FAB (its top edge sits 92dp above the list's
+         bottom edge: 24dp gap over the test bar + 68dp FAB). -->
+    <dimen name="list_padding_bottom_fab">96dp</dimen>
+    <dimen name="toolbar_height">64dp</dimen>
+    <dimen name="hairline">1dp</dimen>
+    <dimen name="touch_target">48dp</dimen>
+
+    <!-- Corner radii scale (only these four) -->
+    <dimen name="corner_small">12dp</dimen>
+    <dimen name="corner_medium">16dp</dimen>
+    <dimen name="corner_large">20dp</dimen>
+    <dimen name="corner_xlarge">28dp</dimen>
+
+    <!-- Drawer -->
+    <dimen name="drawer_width">320dp</dimen>
+    <dimen name="drawer_padding_h">12dp</dimen>
+    <dimen name="drawer_item_padding_h">12dp</dimen>
+    <dimen name="drawer_item_padding_v">4dp</dimen>
+    <dimen name="drawer_header_padding_top">32dp</dimen>
+    <dimen name="drawer_header_padding_bottom">16dp</dimen>
+    <dimen name="drawer_avatar_size">56dp</dimen>
+
+    <!-- Dialogs / chips / buttons -->
+    <dimen name="dialog_padding">24dp</dimen>
+    <dimen name="chip_height">32dp</dimen>
+    <dimen name="button_icon_size">20dp</dimen>
+    <dimen name="button_icon_padding">8dp</dimen>
+
+    <!-- Server row -->
+    <dimen name="server_row_min_height">80dp</dimen>
+    <dimen name="server_radio_size">24dp</dimen>
+    <dimen name="server_check_size">14dp</dimen>
+    <dimen name="server_flag_size">44dp</dimen>
+    <dimen name="server_flag_inset">2dp</dimen>
+    <dimen name="ping_pill_min_height">28dp</dimen>
+    <dimen name="ping_pill_padding_h">12dp</dimen>
+    <dimen name="ping_pill_padding_v">4dp</dimen>
+
+    <!-- Per-app row -->
+    <dimen name="app_row_min_height">72dp</dimen>
+    <dimen name="app_icon_size">44dp</dimen>
+
+    <!-- Main screen -->
+    <dimen name="connection_test_height">60dp</dimen>
+    <dimen name="status_dot_size">8dp</dimen>
+    <dimen name="fab_size">68dp</dimen>
+    <dimen name="fab_icon_size">30dp</dimen>
+    <!-- FAB bottom offset = test bar (60 + 16 margin) + 24 gap. -->
+    <dimen name="fab_bottom_offset">100dp</dimen>
+    <dimen name="progress_track">4dp</dimen>
+
+    <!-- Update download dialog (sized to never clip at 320dp wide) -->
+    <dimen name="update_ring_stage">136dp</dimen>
+    <dimen name="update_ring_size">116dp</dimen>
+    <dimen name="update_ring_track">8dp</dimen>
+    <dimen name="update_ring_inset">6dp</dimen>
+    <dimen name="update_badge_size">76dp</dimen>
+    <dimen name="update_badge_icon">28dp</dimen>
+
+    <!-- Progress overlays -->
+    <dimen name="overlay_indicator_size">56dp</dimen>
+    <dimen name="overlay_indicator_track">4dp</dimen>
+
+    <!-- Elevation scale -->
+    <dimen name="elevation_flat">0dp</dimen>
+    <dimen name="elevation_fab">6dp</dimen>
+    <dimen name="elevation_fab_hover">8dp</dimen>
+    <dimen name="elevation_fab_pressed">12dp</dimen>
+    <dimen name="elevation_drawer">16dp</dimen>
 </resources>

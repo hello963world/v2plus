@@ -4,6 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:fontFamily="monospace"
-    android:paddingVertical="2dp"
+    android:paddingTop="@dimen/space_2"
+    android:paddingBottom="@dimen/space_2"
     android:textIsSelectable="true"
     android:textSize="11sp" />

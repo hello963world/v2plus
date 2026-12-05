@@ -40,6 +40,7 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
+        <item name="actionBarSize">@dimen/toolbar_height</item>
         <item name="shapeAppearanceSmallComponent">@style/Shape.V2PLUS.Small</item>
         <item name="shapeAppearanceMediumComponent">@style/Shape.V2PLUS.Medium</item>
         <item name="shapeAppearanceLargeComponent">@style/Shape.V2PLUS.Large</item>
@@ -82,6 +83,7 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
+        <item name="actionBarSize">@dimen/toolbar_height</item>
         <item name="shapeAppearanceSmallComponent">@style/Shape.V2PLUS.Small</item>
         <item name="shapeAppearanceMediumComponent">@style/Shape.V2PLUS.Medium</item>
         <item name="shapeAppearanceLargeComponent">@style/Shape.V2PLUS.Large</item>
@@ -92,15 +94,15 @@
 
     <style name="Shape.V2PLUS.Small" parent="ShapeAppearance.Material3.SmallComponent">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">8dp</item>
+        <item name="cornerSize">@dimen/corner_small</item>
     </style>
     <style name="Shape.V2PLUS.Medium" parent="ShapeAppearance.Material3.MediumComponent">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">16dp</item>
+        <item name="cornerSize">@dimen/corner_medium</item>
     </style>
     <style name="Shape.V2PLUS.Large" parent="ShapeAppearance.Material3.LargeComponent">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">28dp</item>
+        <item name="cornerSize">@dimen/corner_xlarge</item>
     </style>
 
     <style name="ThemeOverlay.V2PLUS.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
@@ -109,10 +111,13 @@
 
     <style name="Widget.V2PLUS.AppBar" parent="Widget.Material3.AppBarLayout">
         <item name="android:background">?attr/colorSurface</item>
-        <item name="elevation">0dp</item>
+        <item name="elevation">@dimen/elevation_flat</item>
     </style>
 
     <style name="Widget.V2PLUS.Toolbar" parent="Widget.Material3.Toolbar">
+        <item name="android:minHeight">@dimen/toolbar_height</item>
+        <item name="contentInsetStart">@dimen/screen_padding_h</item>
+        <item name="contentInsetEnd">@dimen/screen_padding_h</item>
         <item name="android:background">?attr/colorSurface</item>
         <item name="titleTextAppearance">@style/TextAppearance.V2PLUS.ToolbarTitle</item>
         <item name="titleTextColor">?attr/colorOnSurface</item>
@@ -156,13 +161,15 @@
 
     <style name="Widget.V2PLUS.Fab" parent="Widget.Material3.FloatingActionButton.Primary">
         <item name="shapeAppearanceOverlay">@style/Shape.V2PLUS.Fab</item>
-        <item name="elevation">6dp</item>
-        <item name="hoveredFocusedTranslationZ">8dp</item>
-        <item name="pressedTranslationZ">10dp</item>
+        <item name="elevation">@dimen/elevation_fab</item>
+        <item name="hoveredFocusedTranslationZ">@dimen/elevation_fab_hover</item>
+        <item name="pressedTranslationZ">@dimen/elevation_fab_pressed</item>
+        <item name="android:outlineSpotShadowColor">#2481CC</item>
+        <item name="android:outlineAmbientShadowColor">#2481CC</item>
     </style>
     <style name="Shape.V2PLUS.Fab" parent="">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">24dp</item>
+        <item name="cornerSize">@dimen/corner_large</item>
     </style>
 
     <style name="Widget.V2PLUS.NavView" parent="Widget.Material3.NavigationView">
@@ -170,9 +177,10 @@
         <item name="itemIconTint">?attr/colorOnSurfaceVariant</item>
         <item name="itemTextColor">?attr/colorOnSurface</item>
         <item name="itemBackground">@drawable/selector_nav_item</item>
-        <item name="itemHorizontalPadding">16dp</item>
-        <item name="itemIconPadding">12dp</item>
+        <item name="itemHorizontalPadding">@dimen/drawer_item_padding_h</item>
+        <item name="itemVerticalPadding">@dimen/drawer_item_padding_v</item>
+        <item name="itemIconPadding">@dimen/icon_text_gap</item>
         <item name="itemTextAppearance">@style/TextAppearance.Material3.BodyLarge</item>
-        <item name="elevation">0dp</item>
+        <item name="elevation">@dimen/elevation_drawer</item>
     </style>
 </resources>
