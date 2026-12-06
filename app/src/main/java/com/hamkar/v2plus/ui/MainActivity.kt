@@ -995,15 +995,17 @@ class MainActivity : AppCompatActivity(),
     /** Status, timer, selected location, session traffic, protocol. */
     private fun refreshHome() {
         val status = findViewById<TextView>(R.id.connection_status) ?: return
-        // D18: the whole hero desaturates to grey arcs while idle;
-        // connecting/connected/blocked keep the green bands.
+        // Hero gradient follows the state: green while connected or
+        // connecting, amber while the kill switch is blocking
+        // (spec §1.3), desaturated grey while idle.
         findViewById<View>(R.id.home_hero)?.setBackgroundResource(
-            if (AppState.isConnected || AppState.isConnecting ||
-                AppState.isAutoConnecting || AppState.isKillSwitchBlocking
-            ) {
-                R.drawable.bg_home_hero
-            } else {
-                R.drawable.bg_home_hero_off
+            when {
+                AppState.isKillSwitchBlocking ->
+                    R.drawable.bg_home_hero_blocked
+                AppState.isConnected || AppState.isConnecting ||
+                    AppState.isAutoConnecting ->
+                    R.drawable.bg_home_hero
+                else -> R.drawable.bg_home_hero_off
             }
         )
         val timer = findViewById<TextView>(R.id.connection_timer)

@@ -31,7 +31,7 @@
                 android:layout_width="@dimen/space_32"
                 android:layout_height="@dimen/space_32"
                 android:layout_gravity="center"
-                android:src="@drawable/ic_killswitch_white"
+                android:src="@drawable/ic_shield_check_white"
                 android:importantForAccessibility="no" />
         </FrameLayout>
         <LinearLayout

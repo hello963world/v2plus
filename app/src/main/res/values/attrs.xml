@@ -15,13 +15,17 @@
     <attr name="bottomGradientEnd" format="color" />
     <!-- Home hero smooth radial gradient stops, core to edge
          (per-theme values in themes.xml). Off* is the desaturated
-         disconnected variant. -->
+         disconnected variant; Blocked* is the amber kill-switch
+         variant (spec §1.3). -->
     <attr name="heroGradientStart" format="color" />
     <attr name="heroGradientCenter" format="color" />
     <attr name="heroGradientEnd" format="color" />
     <attr name="heroGradientOffStart" format="color" />
     <attr name="heroGradientOffCenter" format="color" />
     <attr name="heroGradientOffEnd" format="color" />
+    <attr name="heroGradientBlockedStart" format="color" />
+    <attr name="heroGradientBlockedCenter" format="color" />
+    <attr name="heroGradientBlockedEnd" format="color" />
     <!-- Log level colors, resolved per theme so the single logs
          layout matches LogActivity rows in light and dark. -->
     <attr name="logDebugColor" format="color" />

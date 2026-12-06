@@ -3,7 +3,7 @@
      power button, which sits on the hero's bottom edge (centreX 0.5,
      centreY 1.0). The lime core glows behind the disc and blends
      through mint out to the cream page colour at the corners, so the
-     hero melts into the page with no visible bands. Static drawable
+     hero melts into the page with no visible seams. Static drawable
      only — no per-frame redraw. Per-theme colours: heroGradient*
      attrs in themes.xml. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
