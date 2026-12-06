@@ -10,7 +10,6 @@ import android.os.Bundle
 import android.view.View
 import android.widget.EditText
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.button.MaterialButton
 import com.hamkar.v2plus.R
@@ -208,7 +207,7 @@ class LoginActivity : AppCompatActivity() {
                     AppLog.i("Login", "token accepted; entering Home with first fetch")
                     runOnUiThread {
                         card.successPop()
-                        toast("Subscription saved")
+                        toast("Subscription saved", kind = Notifier.Kind.SUCCESS)
                         enterHome(fetchSubscription = true)
                     }
                 }
@@ -223,8 +222,8 @@ class LoginActivity : AppCompatActivity() {
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
-    private fun toast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    private fun toast(message: String, kind: Notifier.Kind = Notifier.Kind.INFO) {
+        Notifier.show(this, kind, message, long = true)
     }
 
     companion object {

@@ -16,7 +16,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -118,7 +117,7 @@ class QrCodeActivity : AppCompatActivity() {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 startCamera()
             } else {
-                toast(getString(R.string.qr_camera_permission_denied))
+                toast(getString(R.string.qr_camera_permission_denied), kind = Notifier.Kind.ERROR)
             }
         }
     }
@@ -165,7 +164,7 @@ class QrCodeActivity : AppCompatActivity() {
                     val bitmap = loadBitmapSampled(uri)
                     if (bitmap == null) {
                         runOnUiThread {
-                            toast(getString(R.string.qr_read_image_failed))
+                            toast(getString(R.string.qr_read_image_failed), kind = Notifier.Kind.ERROR)
                         }
                         return@Thread
                     }
@@ -188,7 +187,7 @@ class QrCodeActivity : AppCompatActivity() {
                         "gallery decode failed: ${t.javaClass.simpleName}",
                     )
                     runOnUiThread {
-                        toast(getString(R.string.qr_read_image_failed))
+                        toast(getString(R.string.qr_read_image_failed), kind = Notifier.Kind.ERROR)
                     }
                 }
             }.start()
@@ -271,7 +270,7 @@ class QrCodeActivity : AppCompatActivity() {
                     this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis
                 )
             } catch (e: Exception) {
-                toast(getString(R.string.qr_camera_start_failed, e.message))
+                toast(getString(R.string.qr_camera_start_failed, e.message), kind = Notifier.Kind.ERROR)
             }
         }, ContextCompat.getMainExecutor(this))
     }
@@ -431,12 +430,12 @@ class QrCodeActivity : AppCompatActivity() {
                 CoreBridge.INVALID -> runOnUiThread {
                     importInFlight = false
                     lastRejectedText = text
-                    toast(getString(R.string.qr_invalid_token))
+                    toast(getString(R.string.qr_invalid_token), kind = Notifier.Kind.ERROR)
                 }
                 CoreBridge.SERVER_ERROR -> runOnUiThread {
                     importInFlight = false
                     lastRejectedText = text
-                    toast(getString(R.string.qr_server_unreachable))
+                    toast(getString(R.string.qr_server_unreachable), kind = Notifier.Kind.ERROR)
                 }
                 else -> {
                     if (token.equals(AppState.subToken, ignoreCase = true)) {
@@ -449,7 +448,7 @@ class QrCodeActivity : AppCompatActivity() {
                         SettingsStore.subToken = token
                         runOnUiThread {
                             // MainActivity wipes + auto-updates on RESULT_OK.
-                            toast(getString(R.string.qr_saved))
+                            toast(getString(R.string.qr_saved), kind = Notifier.Kind.SUCCESS)
                             setResult(Activity.RESULT_OK, Intent())
                             finish()
                         }
@@ -459,11 +458,11 @@ class QrCodeActivity : AppCompatActivity() {
         }.start()
     }
 
-    /** Toasts a rejection once per distinct scanned text (no per-frame spam). */
+    /** Reports a rejection once per distinct scanned text (no per-frame spam). */
     private fun rejectOnce(text: String, message: String) {
         if (lastRejectedText == text) return
         lastRejectedText = text
-        runOnUiThread { toast(message) }
+        runOnUiThread { toast(message, kind = Notifier.Kind.ERROR) }
     }
 
     private fun isOnline(): Boolean {
@@ -473,8 +472,8 @@ class QrCodeActivity : AppCompatActivity() {
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
-    private fun toast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    private fun toast(message: String, kind: Notifier.Kind = Notifier.Kind.INFO) {
+        Notifier.show(this, kind, message, long = true)
     }
 
     companion object {

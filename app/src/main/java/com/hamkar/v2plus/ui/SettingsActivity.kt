@@ -7,7 +7,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.preference.EditTextPreference
@@ -129,11 +128,11 @@ class SettingsActivity : AppCompatActivity() {
                     // Reject instead of persisting a value that
                     // would fail every later connect.
                     AppLog.w("Settings", "rejected invalid proxy address")
-                    Toast.makeText(
-                        requireContext(),
+                    Notifier.show(
+                        requireContext(), Notifier.Kind.ERROR,
                         "Invalid address. Use host:port, e.g. 127.0.0.1:20800",
-                        Toast.LENGTH_LONG,
-                    ).show()
+                        long = true,
+                    )
                     false
                 } else {
                     SettingsStore.proxyAddr = normalized
@@ -225,11 +224,10 @@ class SettingsActivity : AppCompatActivity() {
             findPreference<Preference>("removeSubscription")
                 ?.setOnPreferenceClickListener {
                     if (SettingsStore.subToken.isNullOrEmpty()) {
-                        Toast.makeText(
-                            requireContext(),
+                        Notifier.show(
+                            requireContext(), Notifier.Kind.INFO,
                             "No subscription added",
-                            Toast.LENGTH_SHORT,
-                        ).show()
+                        )
                     } else {
                         AlertDialog.Builder(
                             requireContext(),
@@ -243,11 +241,10 @@ class SettingsActivity : AppCompatActivity() {
                             .setPositiveButton("Remove") { _, _ ->
                                 performSubscriptionRemoval()
                                 refreshSubscriptionRows()
-                                Toast.makeText(
-                                    requireContext(),
+                                Notifier.show(
+                                    requireContext(), Notifier.Kind.INFO,
                                     "Subscription removed",
-                                    Toast.LENGTH_SHORT,
-                                ).show()
+                                )
                             }
                             .setNegativeButton("Cancel", null)
                             .show()
@@ -512,11 +509,11 @@ class SettingsActivity : AppCompatActivity() {
                                 Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
                             )
                         } catch (e2: Exception) {
-                            Toast.makeText(
-                                requireContext(),
+                            Notifier.show(
+                                requireContext(), Notifier.Kind.INFO,
                                 "Open system Settings > Apps > V2PLUS > Battery and choose Unrestricted",
-                                Toast.LENGTH_LONG,
-                            ).show()
+                                long = true,
+                            )
                         }
                     }
                     true
@@ -560,11 +557,10 @@ class SettingsActivity : AppCompatActivity() {
         private fun reloadIfConnected(what: String) {
             if (AppState.isConnected) {
                 AppLog.i("Settings", "$what changed while connected; reloading tunnel")
-                Toast.makeText(
-                    requireContext(),
+                Notifier.show(
+                    requireContext(), Notifier.Kind.INFO,
                     "Applying $what…",
-                    Toast.LENGTH_SHORT,
-                ).show()
+                )
                 CoreBridge.reloadVpnService(requireContext())
             }
         }

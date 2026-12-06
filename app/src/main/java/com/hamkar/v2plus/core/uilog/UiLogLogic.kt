@@ -222,6 +222,10 @@ object LayoutAuditor {
         // report 2026-12-06, session s-baxfrj: pin x chip overlap
         // 45-63% depending on the selected server's name length).
         "map_pin", "map_chip",
+        // The in-app notification banner (Notifier) is a designed
+        // transient overlay: it attaches to the decorView at the
+        // top of the screen, on top of the hero, by design.
+        "notifier",
     )
 
     /**

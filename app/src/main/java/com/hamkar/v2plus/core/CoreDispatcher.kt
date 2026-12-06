@@ -178,24 +178,21 @@ class CoreDispatcher(
 
     /** English user-facing connect error, shown once per failure. */
     private fun toastConnectError(message: String) {
-        toastUserMessage("Connection failed: $message")
+        toastUserMessage("Connection failed: $message", com.hamkar.v2plus.ui.Notifier.Kind.ERROR)
     }
 
     /** English user-facing message, shown as-is. */
-    private fun toastUserMessage(message: String) {
+    private fun toastUserMessage(
+        message: String,
+        kind: com.hamkar.v2plus.ui.Notifier.Kind = com.hamkar.v2plus.ui.Notifier.Kind.INFO,
+    ) {
+        // Through the central Notifier: a banner on the foreground
+        // activity when the app is in the foreground; its platform
+        // Toast fallback covers the background case, as before.
         try {
-            android.os.Handler(android.os.Looper.getMainLooper()).post {
-                try {
-                    android.widget.Toast.makeText(
-                        service, message,
-                        android.widget.Toast.LENGTH_LONG,
-                    ).show()
-                } catch (ignored: Exception) {
-                    // No UI to toast on; the log already has it.
-                }
-            }
+            com.hamkar.v2plus.ui.Notifier.show(service, kind, message, long = true)
         } catch (ignored: Exception) {
-            // Looper unavailable; ignore.
+            // No UI to notify on; the log already has it.
         }
     }
 
@@ -906,8 +903,8 @@ class CoreDispatcher(
         writeLog(e.message ?: "start failed")
         // When the kill switch is about to block + bounded-reconnect,
         // the blocked notification already tells the user; a failure
-        // toast on top (and one per reload failure) is spam, and the
-        // tunnel may restore seconds later. Toast only when this
+        // banner on top (and one per reload failure) is spam, and the
+        // tunnel may restore seconds later. Notify only when this
         // failure is final for the user (kill switch off / no intent).
         val willBlockAndRetry = AppState.killSwitchEnabled &&
             userIntentConnected && status != Status.Blocked

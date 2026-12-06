@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- In-app notification surface (owner spec, Dec 6, 2026): WHITE
+     in BOTH themes — the banner carries its own fixed style, black
+     text on white, corner_card radius like the app's cards, and a
+     hairline edge so it also reads on white content; the view's
+     elevation adds the subtle shadow. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="@dimen/corner_card" />
+    <solid android:color="#FFFFFF" />
+    <stroke android:width="@dimen/hairline" android:color="#E7E7DA" />
+</shape>

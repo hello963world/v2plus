@@ -2,7 +2,6 @@ package com.hamkar.v2plus.ui
 
 import android.os.Handler
 import android.os.Looper
-import android.widget.Toast
 import com.hamkar.v2plus.MainApplication
 import com.hamkar.v2plus.core.log.AppLog
 import com.hamkar.v2plus.core.AppState
@@ -100,12 +99,12 @@ object SubscriptionFlows {
         if (Looper.myLooper() == Looper.getMainLooper()) block() else mainHandler.post(block)
     }
 
-    fun toast(message: String, long: Boolean = true) {
-        runOnUi {
-            Toast.makeText(
-                AppState.appCtx, message, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT
-            ).show()
-        }
+    fun toast(
+        message: String,
+        long: Boolean = true,
+        kind: Notifier.Kind = Notifier.Kind.INFO,
+    ) {
+        runOnUi { Notifier.show(AppState.appCtx, kind, message, long) }
     }
 
     // -- token import (ui.d modes 0 and 1) ------------------------------------
@@ -136,12 +135,13 @@ object SubscriptionFlows {
             AppLog.w("Subscription", "import from $source: no token found")
             toast(
                 if (fromClipboard) "No subscription token found in the clipboard"
-                else "No subscription token found in the link"
+                else "No subscription token found in the link",
+                kind = Notifier.Kind.ERROR,
             )
             return
         }
         if (host?.isOnline() == false) {
-            toast(AppState.appCtx.getString(com.hamkar.v2plus.R.string.check_connection))
+            toast(AppState.appCtx.getString(com.hamkar.v2plus.R.string.check_connection), kind = Notifier.Kind.ERROR)
             return
         }
         if (!importInFlight.compareAndSet(false, true)) {
@@ -155,15 +155,15 @@ object SubscriptionFlows {
             // the dialog. Every other path releases it in finally.
             var gateHeldForConfirmation = false
             try {
-                toast("Checking subscription…")
+                toast("Checking subscription…", kind = Notifier.Kind.UPDATE)
                 when (CoreBridge.validateToken(token)) {
                     CoreBridge.INVALID -> {
                         AppLog.w("Subscription", "import from $source: invalid token")
-                        toast("Invalid subscription token")
+                        toast("Invalid subscription token", kind = Notifier.Kind.ERROR)
                     }
                     CoreBridge.SERVER_ERROR -> {
                         AppLog.w("Subscription", "import from $source: server error")
-                        toast("Couldn't reach the subscription server. Try again.")
+                        toast("Couldn't reach the subscription server. Try again.", kind = Notifier.Kind.ERROR)
                     }
                     else -> {
                         if (token.equals(AppState.subToken, ignoreCase = true)) {
@@ -233,7 +233,7 @@ object SubscriptionFlows {
             AppState.subToken = token
             SettingsStore.subToken = token
             AppLog.i("Subscription", "import from $source: saved, updating")
-            toast("Subscription saved")
+            toast("Subscription saved", kind = Notifier.Kind.SUCCESS)
             runOnUi {
                 host?.wipeSubscription()
                 updateSubscription(explicit = true)
@@ -599,6 +599,7 @@ object SubscriptionFlows {
                     toast(
                         "Ping finished: ${measured.get()}/${measured.get() + failed.get()} reachable",
                         long = false,
+                        kind = Notifier.Kind.SUCCESS,
                     )
                 }
                 runOnUi {
@@ -741,7 +742,7 @@ object SubscriptionFlows {
                     AppState.isConnecting = false
                     AppState.isAutoConnecting = false
                 } else {
-                    toast("Connection failed: ${e.message ?: "unknown error"}")
+                    toast("Connection failed: ${e.message ?: "unknown error"}", kind = Notifier.Kind.ERROR)
                 }
                 AppState.isConnecting = false
                 // Terminal failure of this attempt (tile attempts are
@@ -766,7 +767,7 @@ object SubscriptionFlows {
     private fun autoConnectRound(fromTile: Boolean, attempt: Int) {
         val selected = AppState.selectedConfig ?: run {
             AppState.isConnecting = false
-            toast("Connection failed: no server selected")
+            toast("Connection failed: no server selected", kind = Notifier.Kind.ERROR)
             ConnectSounds.onConnectFailed(AppState.appCtx)
             ConnectHaptics.onConnectFailed(AppState.appCtx)
             return
@@ -783,7 +784,7 @@ object SubscriptionFlows {
         if (candidates.isEmpty()) {
             AppState.isAutoConnecting = false
             AppState.isConnecting = false
-            toast("Connection failed: no servers available")
+            toast("Connection failed: no servers available", kind = Notifier.Kind.ERROR)
             ConnectSounds.onConnectFailed(AppState.appCtx)
             ConnectHaptics.onConnectFailed(AppState.appCtx)
             return
@@ -841,7 +842,7 @@ object SubscriptionFlows {
                         // claim so the all-failed path below can fire.
                         winnerClaimed.set(false)
                         AppState.isAutoConnecting = false
-                        toast("Connection failed: ${e.message ?: "unknown error"}")
+                        toast("Connection failed: ${e.message ?: "unknown error"}", kind = Notifier.Kind.ERROR)
                     }
                     // Another candidate may still win the race.
                 } finally {
@@ -886,7 +887,7 @@ object SubscriptionFlows {
         }
         AppState.isAutoConnecting = false
         AppState.isConnecting = false
-        toast("Connection failed: no reachable server")
+        toast("Connection failed: no reachable server", kind = Notifier.Kind.ERROR)
         ConnectSounds.onConnectFailed(AppState.appCtx)
         ConnectHaptics.onConnectFailed(AppState.appCtx)
         stopVpnUnlessKillSwitchBlocking()

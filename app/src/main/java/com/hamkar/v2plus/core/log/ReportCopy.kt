@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import android.widget.Toast
 import com.hamkar.v2plus.core.uilog.capForClipboard
 
 /**
@@ -23,7 +22,7 @@ import com.hamkar.v2plus.core.uilog.capForClipboard
  * payload is capped by [capForClipboard] (the full report stays
  * available via Share/export, a file channel), the clipboard
  * service is null-guarded, every attempt logs its payload size,
- * and any failure degrades to a Toast — never a crash.
+ * and any failure degrades to a notification — never a crash.
  */
 object ReportCopy {
 
@@ -51,11 +50,12 @@ object ReportCopy {
             } catch (e: Exception) {
                 AppLog.e("Copy", "copy report build failed", e)
                 mainHandler.post {
-                    Toast.makeText(
-                        appContext, appContext.getString(
+                    com.hamkar.v2plus.ui.Notifier.show(
+                        appContext, com.hamkar.v2plus.ui.Notifier.Kind.ERROR,
+                        appContext.getString(
                             com.hamkar.v2plus.R.string.logs_copy_failed, e.message,
-                        ), Toast.LENGTH_LONG,
-                    ).show()
+                        ), long = true,
+                    )
                 }
             }
         }, "v2plus-report-copy").start()
@@ -67,20 +67,22 @@ object ReportCopy {
                 as? ClipboardManager
             if (cm == null) {
                 AppLog.w("Copy", "clipboard service unavailable")
-                Toast.makeText(context, com.hamkar.v2plus.R.string.logs_clipboard_unavailable, Toast.LENGTH_SHORT).show()
+                com.hamkar.v2plus.ui.Notifier.show(context, com.hamkar.v2plus.ui.Notifier.Kind.ERROR, context.getString(com.hamkar.v2plus.R.string.logs_clipboard_unavailable))
                 return
             }
             cm.setPrimaryClip(ClipData.newPlainText(context.getString(com.hamkar.v2plus.R.string.logs_diagnostic_report), payload))
             AppLog.i("Copy", "copy report success clipChars=${payload.length}")
-            Toast.makeText(context, com.hamkar.v2plus.R.string.logs_report_copied, Toast.LENGTH_SHORT).show()
+            com.hamkar.v2plus.ui.Notifier.show(context, com.hamkar.v2plus.ui.Notifier.Kind.SUCCESS, context.getString(com.hamkar.v2plus.R.string.logs_report_copied))
         } catch (e: Exception) {
             // TransactionTooLargeException and friends land here:
             // logged with the payload size, so a recurrence is
             // self-diagnosing from the next report.
             AppLog.e("Copy", "copy report failed clipChars=${payload.length}", e)
-            Toast.makeText(
-                context, com.hamkar.v2plus.R.string.logs_copy_failed_use_share, Toast.LENGTH_LONG,
-            ).show()
+            com.hamkar.v2plus.ui.Notifier.show(
+                context, com.hamkar.v2plus.ui.Notifier.Kind.ERROR,
+                context.getString(com.hamkar.v2plus.R.string.logs_copy_failed_use_share),
+                long = true,
+            )
         }
     }
 }

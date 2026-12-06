@@ -21,7 +21,6 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.widget.EditText
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -450,7 +449,7 @@ class MainActivity : AppCompatActivity(),
             if (isOnline()) {
                 SubscriptionFlows.updateSubscription(explicit = true)
             } else {
-                toastLong(getString(R.string.check_connection))
+                toastLong(getString(R.string.check_connection), kind = Notifier.Kind.ERROR)
             }
         } else if (AppState.subToken.isNotEmpty() && isOnline() && !AppState.didStartupHashCheck) {
             AppState.didStartupHashCheck = true
@@ -514,7 +513,7 @@ class MainActivity : AppCompatActivity(),
             if (isOnline()) {
                 SubscriptionFlows.updateSubscription(explicit = true)
             } else {
-                toastLong(getString(R.string.check_connection))
+                toastLong(getString(R.string.check_connection), kind = Notifier.Kind.ERROR)
             }
         }
         refreshHome()
@@ -603,7 +602,7 @@ class MainActivity : AppCompatActivity(),
             return
         }
         if (!AppState.coreAvailable) {
-            toastLong("VPN core failed to load. Restart the app.")
+            toastLong("VPN core failed to load. Restart the app.", kind = Notifier.Kind.ERROR)
             return
         }
         // Validate against the same restored selection the list
@@ -622,7 +621,7 @@ class MainActivity : AppCompatActivity(),
             return
         }
         if (!isOnline()) {
-            toastLong(getString(R.string.check_connection))
+            toastLong(getString(R.string.check_connection), kind = Notifier.Kind.ERROR)
             return
         }
         AppState.isConnecting = true
@@ -762,7 +761,7 @@ class MainActivity : AppCompatActivity(),
             AppState.isConnected -> toastLong("Disconnect the VPN first, then update")
             AppState.isUpdating || AppState.isPinging -> toastLong("Please wait…")
             AppState.subToken.isEmpty() -> toastLong("Add your subscription token first")
-            !isOnline() -> toastLong(getString(R.string.check_connection))
+            !isOnline() -> toastLong(getString(R.string.check_connection), kind = Notifier.Kind.ERROR)
             else -> SubscriptionFlows.updateSubscription(explicit = true)
         }
     }
@@ -797,7 +796,7 @@ class MainActivity : AppCompatActivity(),
             if (isOnline()) {
                 SubscriptionFlows.updateSubscription(explicit = true)
             } else {
-                toastLong(getString(R.string.check_connection))
+                toastLong(getString(R.string.check_connection), kind = Notifier.Kind.ERROR)
             }
         }
     }
@@ -1082,7 +1081,7 @@ class MainActivity : AppCompatActivity(),
                     showPanel(locations = true)
                     when {
                         AppState.isUpdating || AppState.isPinging -> toastLong("Please wait…")
-                        !isOnline() -> toastLong(getString(R.string.check_connection))
+                        !isOnline() -> toastLong(getString(R.string.check_connection), kind = Notifier.Kind.ERROR)
                         else -> SubscriptionFlows.pingAll(explicit = true)
                     }
                     true
@@ -1597,7 +1596,7 @@ class MainActivity : AppCompatActivity(),
                 if (isOnline()) {
                     SubscriptionFlows.updateSubscription(explicit = true)
                 } else {
-                    toastLong(getString(R.string.check_connection))
+                    toastLong(getString(R.string.check_connection), kind = Notifier.Kind.ERROR)
                 }
             }
             .setNegativeButton("Close", null)
@@ -1648,8 +1647,8 @@ class MainActivity : AppCompatActivity(),
         finish()
     }
 
-    private fun toastLong(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    private fun toastLong(message: String, kind: Notifier.Kind = Notifier.Kind.INFO) {
+        Notifier.show(this, kind, message, long = true)
     }
 
     companion object {

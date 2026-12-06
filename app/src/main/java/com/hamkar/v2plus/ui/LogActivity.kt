@@ -10,7 +10,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -131,7 +130,7 @@ class LogActivity : AppCompatActivity() {
 
         findViewById<MaterialButton>(R.id.log_copy_report).setOnClickListener {
             // Shared guarded copy path: async build, capped
-            // clipboard payload, size logged, failure = Toast.
+            // clipboard payload, size logged, failure = notification.
             // (The old inline path could throw
             // TransactionTooLargeException on large reports.)
             com.hamkar.v2plus.core.log.ReportCopy.copyAsync(this)
@@ -200,7 +199,7 @@ class LogActivity : AppCompatActivity() {
         } catch (e: Exception) {
             AppLog.e("Logs", "share report failed", e)
             runOnUiThread {
-                Toast.makeText(this, getString(R.string.logs_share_failed, e.message), Toast.LENGTH_LONG).show()
+                Notifier.show(this, Notifier.Kind.ERROR, getString(R.string.logs_share_failed, e.message), long = true)
             }
         }
         }.start()
