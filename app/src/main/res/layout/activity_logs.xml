@@ -182,75 +182,94 @@
             android:textColor="?attr/colorOnSurfaceVariant" />
     </LinearLayout>
     </FrameLayout>
-    <!-- Floating pill action bar, matching the bottom navigation. -->
+    <!-- Floating pill action bar, matching the bottom navigation.
+         Two rows of two weighted buttons: as a single row of four
+         wrap_content buttons, the combined intrinsic widths overflow
+         phone-width bars and LinearLayout squeezes the LAST button
+         (Clear) to 0px wide — invisible and untappable (device
+         report 2026-12-06: log_clear 0x135 while VISIBLE). Weighted
+         halves guarantee every action a real, tappable width. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center"
         android:layout_marginStart="@dimen/screen_padding_h"
         android:layout_marginEnd="@dimen/screen_padding_h"
         android:layout_marginTop="@dimen/space_12"
         android:layout_marginBottom="@dimen/space_16"
         android:elevation="@dimen/elevation_flat"
         android:background="@drawable/bg_express_card"
-        android:orientation="horizontal"
+        android:orientation="vertical"
         android:paddingStart="@dimen/screen_padding_h"
         android:paddingEnd="@dimen/screen_padding_h"
         android:paddingTop="@dimen/space_12"
         android:paddingBottom="@dimen/space_12">
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/log_pause"
-            style="@style/Widget.V2PLUS.Button.Outlined"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="@dimen/touch_target"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:text="@string/logs_pause"
-            app:icon="@drawable/ic_pause"
-            app:iconSize="@dimen/button_icon_size"
-            app:iconPadding="@dimen/button_icon_padding"
-            app:cornerRadius="@dimen/corner_xlarge" />
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/log_copy_report"
-            android:layout_width="wrap_content"
+            android:orientation="horizontal">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/log_pause"
+                style="@style/Widget.V2PLUS.Button.Outlined"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/touch_target"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="@string/logs_pause"
+                app:icon="@drawable/ic_pause"
+                app:iconSize="@dimen/button_icon_size"
+                app:iconPadding="@dimen/button_icon_padding"
+                app:cornerRadius="@dimen/corner_xlarge" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/log_copy_report"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/touch_target"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:layout_marginStart="@dimen/space_8"
+                android:text="@string/logs_copy_report"
+                app:icon="@drawable/ic_copy"
+                app:iconSize="@dimen/button_icon_size"
+                app:iconPadding="@dimen/button_icon_padding"
+                app:cornerRadius="@dimen/corner_xlarge" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="@dimen/touch_target"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:layout_marginStart="@dimen/space_8"
-            android:text="@string/logs_copy_report"
-            app:icon="@drawable/ic_copy"
-            app:iconSize="@dimen/button_icon_size"
-            app:iconPadding="@dimen/button_icon_padding"
-            app:cornerRadius="@dimen/corner_xlarge" />
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/log_share"
-            style="@style/Widget.V2PLUS.Button.Outlined"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minHeight="@dimen/touch_target"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:layout_marginStart="@dimen/space_8"
-            android:text="@string/logs_share"
-            app:icon="@drawable/ic_share"
-            app:iconSize="@dimen/button_icon_size"
-            app:iconPadding="@dimen/button_icon_padding"
-            app:cornerRadius="@dimen/corner_xlarge" />
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/log_clear"
-            style="@style/Widget.V2PLUS.Button.Text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minHeight="@dimen/touch_target"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:layout_marginStart="@dimen/space_4"
-            android:text="@string/logs_clear"
-            app:icon="@drawable/ic_trash"
-            app:iconSize="@dimen/button_icon_size"
-            app:iconPadding="@dimen/button_icon_padding"
-            app:cornerRadius="@dimen/corner_xlarge" />
+            android:layout_marginTop="@dimen/space_8"
+            android:orientation="horizontal">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/log_share"
+                style="@style/Widget.V2PLUS.Button.Outlined"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/touch_target"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="@string/logs_share"
+                app:icon="@drawable/ic_share"
+                app:iconSize="@dimen/button_icon_size"
+                app:iconPadding="@dimen/button_icon_padding"
+                app:cornerRadius="@dimen/corner_xlarge" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/log_clear"
+                style="@style/Widget.V2PLUS.Button.Text"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/touch_target"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:layout_marginStart="@dimen/space_8"
+                android:text="@string/logs_clear"
+                app:icon="@drawable/ic_trash"
+                app:iconSize="@dimen/button_icon_size"
+                app:iconPadding="@dimen/button_icon_padding"
+                app:cornerRadius="@dimen/corner_xlarge" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

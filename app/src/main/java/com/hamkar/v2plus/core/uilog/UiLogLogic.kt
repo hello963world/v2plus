@@ -213,7 +213,27 @@ object LayoutAuditor {
     private val OVERLAY_ID_HINTS = listOf(
         "background", "bg_", "_bg", "overlay", "badge", "scrim", "hero",
         "fab", "foreground", "gradient",
+        // Home map card (design D6): one FrameLayout stacks the world
+        // map, the centred pin (home_map_pin) and the bottom-start
+        // server label chip (home_map_chip) by design. The chip is
+        // supposed to lie on top of the map, and with a long server
+        // name it also covers part of the decorative pin — that is
+        // the designed composition, not a layout collision (device
+        // report 2026-12-06, session s-baxfrj: pin x chip overlap
+        // 45-63% depending on the selected server's name length).
+        "map_pin", "map_chip",
     )
+
+    /**
+     * Framework-internal views that are legitimately zero-size while
+     * VISIBLE. The appcompat toolbar's ActionMenuView measures 0 px
+     * wide whenever the menu contributes no action items (the
+     * Settings and Logs toolbars have none) — that is its normal
+     * empty state, not a collapsed control (device report
+     * 2026-12-06: ActionMenuView 0x158 on SettingsActivity and
+     * LogActivity on every show).
+     */
+    private val FRAMEWORK_ZERO_SIZE_CLASSES = listOf("ActionMenuView")
 
     /** Tolerance so sub-pixel rounding never reports a clip. */
     private const val CLIP_TOLERANCE_PX = 4
@@ -372,6 +392,7 @@ object LayoutAuditor {
             if (node.width > 0 && node.height > 0) continue
             val cls = node.className
             if (cls.contains("Space") || cls.contains("Guideline")) continue
+            if (FRAMEWORK_ZERO_SIZE_CLASSES.any { cls.contains(it) }) continue
             if (node.idName.contains("spacer")) continue
             out += UiAnomaly(
                 "visible_zero_size", screen,

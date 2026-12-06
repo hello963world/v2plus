@@ -181,6 +181,53 @@ class UiLogLogicTest {
     }
 
     @Test
+    fun auditorExemptsDesignedMapPinChipOverlap() {
+        // Home map card (design D6): the centred pin and the
+        // bottom-start server label chip are stacked in one
+        // FrameLayout by design; a long server name makes the chip
+        // cover most of the decorative pin (device: 45-63%).
+        val nodes = listOf(
+            node(path = "root/0/1", id = "home_map_pin", cls = "ImageView",
+                left = 455, top = 126, w = 79, h = 79, pw = 990, ph = 332),
+            node(path = "root/0/2", id = "home_map_chip",
+                left = 34, top = 150, w = 650, h = 84, pw = 990, ph = 332),
+        )
+        assertEquals(emptyList<String>(), kinds(nodes))
+    }
+
+    @Test
+    fun auditorStillFlagsGenericSiblingOverlap() {
+        // Same geometry as the map pin/chip pair, unrelated ids:
+        // the exemption is id-scoped, not a blanket overlap pass.
+        val nodes = listOf(
+            node(path = "root/0/1", id = "photo", cls = "ImageView",
+                left = 455, top = 126, w = 79, h = 79),
+            node(path = "root/0/2", id = "caption",
+                left = 34, top = 150, w = 650, h = 84),
+        )
+        assertTrue(kinds(nodes).contains("sibling_overlap"))
+    }
+
+    @Test
+    fun auditorExemptsEmptyActionMenuViewZeroSize() {
+        // Appcompat toolbar menu container: 0 wide while VISIBLE is
+        // its normal state when the menu has no action items.
+        val nodes = listOf(
+            node(path = "root/0/0", cls = "ActionMenuView", w = 0, h = 158),
+        )
+        assertEquals(emptyList<String>(), kinds(nodes))
+    }
+
+    @Test
+    fun auditorStillFlagsRealButtonZeroSize() {
+        val nodes = listOf(
+            node(path = "root/0/3", cls = "MaterialButton", id = "log_clear",
+                w = 0, h = 135),
+        )
+        assertTrue(kinds(nodes).contains("visible_zero_size"))
+    }
+
+    @Test
     fun auditorPassesACleanTree() {
         val nodes = listOf(
             node(path = "root/0", id = "main_toolbar", header = true, text = "V2PLUS"),

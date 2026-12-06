@@ -368,6 +368,7 @@
                                 android:scaleType="centerCrop"
                                 android:importantForAccessibility="no" />
                             <ImageView
+                                android:id="@+id/home_map_pin"
                                 android:layout_width="@dimen/home_map_pin_size"
                                 android:layout_height="@dimen/home_map_pin_size"
                                 android:layout_gravity="center"
@@ -375,6 +376,7 @@
                                 android:tint="?attr/colorPrimary"
                                 android:importantForAccessibility="no" />
                             <LinearLayout
+                                android:id="@+id/home_map_chip"
                                 android:orientation="horizontal"
                                 android:gravity="center_vertical"
                                 android:layout_gravity="bottom|start"
