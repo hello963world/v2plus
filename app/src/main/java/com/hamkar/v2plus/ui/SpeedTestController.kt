@@ -7,14 +7,15 @@ import com.hamkar.v2plus.core.SpeedTestResult
 import com.hamkar.v2plus.core.SpeedTestRunner
 
 /**
- * Drives the home connection-test bar (layout_test / tv_test_state)
- * as a Cloudflare speed test. Behaviour, matching the bar's existing
- * UX: the bar is inert while disconnected (it already reads
- * "Not connected"), and while connected a tap runs the test THROUGH
- * the tunnel via the local SOCKS upstream — so it measures the VPN
- * path. A second tap while running cancels.
+ * Drives the home connection test (the round layout_test disc
+ * button + the tv_test_state text beside it) as a Cloudflare speed
+ * test. Behaviour, matching the control's existing UX: it is inert
+ * while disconnected (the text already reads "Not connected"), and
+ * while connected a tap runs the test THROUGH the tunnel via the
+ * local SOCKS upstream — so it measures the VPN path. A second
+ * tap while running cancels.
  *
- * Bar states:
+ * Text states:
  *  - idle:     "Test speed"
  *  - running:  "Measuring latency…" then "Download · 24.6 Mbps ·
  *              tap to stop" / "Upload · …"
@@ -112,7 +113,7 @@ object SpeedTestController {
             if (!AppState.isConnected && !running) return@runOnUi
             val text = build(view.context)
             view.text = text
-            // The bar itself is the clickable element: give TalkBack
+            // The disc itself is the clickable element: give TalkBack
             // the same single label as the visible text instead of a
             // blob of child texts (audit F11).
             AppState.layoutTest?.contentDescription = text

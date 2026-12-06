@@ -124,6 +124,7 @@
     <string name="home_selected_location">Selected Location</string>
     <string name="home_no_server">No server selected</string>
     <string name="home_change">Change</string>
+    <string name="home_server_ip">Server IP · %1$s</string>
     <string name="home_session">Session</string>
     <string name="home_session_idle">Not connected</string>
     <string name="home_protocol">Protocol</string>

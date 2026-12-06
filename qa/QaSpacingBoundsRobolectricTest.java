@@ -89,12 +89,15 @@ public class QaSpacingBoundsRobolectricTest {
 
         // Full-width cards must all share the same width and the same
         // left/right grid lines (16dp screen inset on both sides).
+        // The connection test is a round disc button since beta.5
+        // (owner order), so its full-width grid slot is the row that
+        // contains the disc — that row is what must stay on the grid.
         View selected = byId(a, "selected_location_card");
         View map = byId(a, "home_map_card");
         View security = byId(a, "home_security_card");
-        View testBar = byId(a, "layout_test");
+        View testBar = (View) byId(a, "layout_test").getParent();
         View[] full = {selected, map, security, testBar};
-        String[] names = {"selected", "map", "security", "test bar"};
+        String[] names = {"selected", "map", "security", "test row"};
         for (int i = 0; i < full.length; i++) {
             System.out.println("SPACING full-width " + names[i] + ": " + bounds(full[i]));
             assertEquals(names[i] + " left grid line", selected.getLeft(), full[i].getLeft());

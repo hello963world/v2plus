@@ -168,6 +168,11 @@ class MainActivity : AppCompatActivity(),
         val timeBars: android.widget.LinearLayout?,
         val selectedName: TextView?,
         val selectedFlag: ImageView?,
+        val selectedBrandRow: View?,
+        val selectedBrandIcon: ImageView?,
+        val selectedBrand: TextView?,
+        val selectedIpRow: View?,
+        val selectedIp: TextView?,
         val protocolValue: TextView?,
         val mapName: TextView?,
         val mapFlag: ImageView?,
@@ -193,6 +198,11 @@ class MainActivity : AppCompatActivity(),
             timeBars = findViewById(R.id.home_time_bars),
             selectedName = findViewById(R.id.home_selected_name),
             selectedFlag = findViewById(R.id.home_selected_flag),
+            selectedBrandRow = findViewById(R.id.home_selected_brand_row),
+            selectedBrandIcon = findViewById(R.id.home_selected_brand_icon),
+            selectedBrand = findViewById(R.id.home_selected_brand),
+            selectedIpRow = findViewById(R.id.home_selected_ip_row),
+            selectedIp = findViewById(R.id.home_selected_ip),
             protocolValue = findViewById(R.id.home_protocol_value),
             mapName = findViewById(R.id.home_map_name),
             mapFlag = findViewById(R.id.home_map_flag),
@@ -224,6 +234,37 @@ class MainActivity : AppCompatActivity(),
 
     /** ISO alpha-2 code of the country the map pin currently marks. */
     private var mapAnchorIso: String? = null
+
+    /** Endpoint host a server-IP resolution is in flight for, if any. */
+    private var ipResolveHost: String? = null
+
+    /**
+     * Resolves the connected server's endpoint host once per
+     * connection (off the main thread — DNS can block) and stores
+     * the outcome in AppState for refreshHome. A failed resolution
+     * is recorded too (host set, IP null), so a dead resolver does
+     * not make every refreshHome retry for the whole session.
+     */
+    private fun ensureConnectedServerIp(host: String) {
+        if (ipResolveHost == host) return
+        ipResolveHost = host
+        Thread {
+            val ip = ServerEndpointInfo.destinationIpForHost(host)
+            SubscriptionFlows.runOnUi {
+                if (ipResolveHost == host) ipResolveHost = null
+                // The connection may have moved on while resolving:
+                // publish only when the same endpoint is still the
+                // connected one.
+                val currentHost = AppState.selectedConfig
+                    ?.let { BrandResolver.endpointHost(it.outbounds) }
+                if (AppState.isConnected && currentHost == host) {
+                    AppState.connectedServerIp = ip
+                    AppState.connectedServerIpHost = host
+                }
+                refreshHome()
+            }
+        }.start()
+    }
 
     /**
      * Places the map pin on the selected server's country anchor
@@ -634,6 +675,12 @@ class MainActivity : AppCompatActivity(),
         AppState.isConnected = false
         AppState.isConnecting = false
         AppState.isAutoConnecting = false
+        // The displayed server IP belongs to the dead connection;
+        // drop it (and any in-flight resolution) so the next
+        // connection resolves its own endpoint afresh.
+        AppState.connectedServerIp = null
+        AppState.connectedServerIpHost = null
+        ipResolveHost = null
         // A running speed test measures this tunnel; cancel it so
         // it cannot overwrite the "Not connected" bar text.
         SpeedTestController.onDisconnected()
@@ -1398,6 +1445,46 @@ class MainActivity : AppCompatActivity(),
         views.selectedFlag?.setImageResource(
             resolved?.country?.resource ?: R.drawable.unknown_country
         )
+        // Brand/datacenter line on the Selected card: the same
+        // identity the locations rows show (brand logo + label,
+        // endpoint host as fallback, hidden only when neither
+        // exists), in every connection state.
+        val endpointHost = selected?.let { BrandResolver.endpointHost(it.outbounds) }
+        val brand = selected?.let { ServerEndpointInfo.brandOf(it) }
+        when {
+            brand != null -> {
+                views.selectedBrandRow?.visibility = View.VISIBLE
+                views.selectedBrand?.text = brand.label
+                views.selectedBrandIcon?.setImageResource(brandIconRes(brand))
+            }
+            endpointHost != null -> {
+                views.selectedBrandRow?.visibility = View.VISIBLE
+                views.selectedBrand?.text = endpointHost
+                views.selectedBrandIcon?.setImageResource(R.drawable.ic_servers)
+            }
+            else -> {
+                views.selectedBrandRow?.visibility = View.GONE
+                views.selectedBrand?.text = ""
+            }
+        }
+        // Connected server IP: the endpoint's resolved address (see
+        // ServerEndpointInfo — the core does not report the address
+        // it dialed). Resolution runs once per connection and host;
+        // the row is always laid out, so showing the address never
+        // changes the card's height — only the row's visibility
+        // flips from INVISIBLE to VISIBLE.
+        if (AppState.isConnected && selected != null && endpointHost != null &&
+            AppState.connectedServerIpHost != endpointHost
+        ) {
+            ensureConnectedServerIp(endpointHost)
+        }
+        val connectedIp = if (AppState.isConnected && endpointHost != null &&
+            AppState.connectedServerIpHost == endpointHost
+        ) AppState.connectedServerIp else null
+        views.selectedIp?.text =
+            connectedIp?.let { getString(R.string.home_server_ip, it) } ?: ""
+        views.selectedIpRow?.visibility =
+            if (connectedIp != null) View.VISIBLE else View.INVISIBLE
         val proto = selected?.proto?.trim().orEmpty()
         views.protocolValue?.text =
             proto.ifEmpty { getString(R.string.home_protocol_auto) }

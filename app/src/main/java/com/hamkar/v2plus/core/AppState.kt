@@ -35,6 +35,21 @@ object AppState {
     @Volatile var coreAvailable: Boolean = false
 
     @Volatile var isConnected: Boolean = false
+
+    /**
+     * Destination address shown on the home Selected card while
+     * connected: the connected server endpoint's resolved address
+     * (see ServerEndpointInfo — the core does not report the address
+     * it dialed, so the endpoint host is resolved at connect time).
+     * [connectedServerIpHost] is the endpoint host the value belongs
+     * to; the pair is only displayed when that host still matches
+     * the selected server, and a null IP with a non-null host means
+     * "resolution already attempted for this connection and failed".
+     * Both are cleared on disconnect.
+     */
+    @Volatile var connectedServerIp: String? = null
+    @Volatile var connectedServerIpHost: String? = null
+
     @Volatile var isConnecting: Boolean = false
     @Volatile var isAutoConnecting: Boolean = false
     @Volatile var isUpdating: Boolean = false
