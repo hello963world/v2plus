@@ -32,8 +32,8 @@ import com.hamkar.v2plus.ui.MainActivity;
  * Click-crash hunt (home): exercises EVERY clickable on the home
  * screen in the states a user actually hits them — power disc,
  * Change card, protocol/session cards, connection-test bar, bottom
- * navigation (all five items), toolbar actions, drawer items and
- * theme switch, locations tabs/search, and server/country rows —
+ * navigation (all five items), the Home header buttons (update /
+ * traffic / theme / exit), locations tabs/search, and server/country rows —
  * including null states (no token, no selection, core unavailable,
  * offline, connected, kill-switch blocking). Any exception escaping
  * a click handler fails the test with the click named.
@@ -182,70 +182,35 @@ public class QaClickCrashRobolectricTest {
     }
 
     @Test
-    public void toolbarActions_all() {
+    public void headerActions_all() {
         seedConfigs(false);
         launch();
-        Menu menu = new MenuBuilder(activity);
-        assertTrue(activity.onCreateOptionsMenu(menu));
-        String[] items = {"top_update", "top_ping", "top_clipboard", "top_qrcode", "top_editsub"};
-        for (String name : items) {
-            int itemId = id(name);
-            assertTrue("toolbar item exists: " + name, itemId != 0);
+        // Update (seeded token, offline -> guard path), then traffic
+        // (opens Settings). Theme toggle last: it recreates the
+        // activity, so nothing may touch the stale instance after.
+        String[] buttons = {"home_update_button", "home_traffic_button",
+                "home_theme_button"};
+        for (String name : buttons) {
             try {
-                activity.onOptionsItemSelected(menu.findItem(itemId));
+                click(name);
                 ShadowLooper.idleMainLooper();
             } catch (Throwable t) {
-                fail("TOOLBAR CRASH on " + name + ": " + t);
+                fail("HEADER CRASH on " + name + ": " + t);
             }
         }
     }
 
     @Test
-    public void drawerItems_all() {
+    public void headerExit_noCrash() {
         seedConfigs(true);
-        // Drawer Logs item is gated behind Developer Mode (1.2.9);
-        // see bottomNavigation_allFiveItems.
-        SettingsStore.INSTANCE.setDeveloperMode(true);
         launch();
-        NavigationView nav = (NavigationView) view("nav_view");
-        assertNotNull(nav);
-        Menu menu = nav.getMenu();
-        String[] items = {"nav_settings", "nav_split", "nav_logs", "nav_app_update", "nav_darkmode",
-                "nav_traffic", "nav_date", "nav_token"};
-        for (String name : items) {
-            int itemId = id(name);
-            assertTrue("drawer item exists: " + name, itemId != 0);
-            try {
-                activity.onNavigationItemSelected(menu.findItem(itemId));
-                ShadowLooper.idleMainLooper();
-            } catch (Throwable t) {
-                fail("DRAWER CRASH on " + name + ": " + t);
-            }
-        }
-        // Theme switch inside the dark-mode drawer item: toggles and
-        // recreates the activity; must not crash.
         try {
-            android.view.MenuItem darkItem = menu.findItem(id("nav_darkmode"));
-            View action = darkItem == null ? null : darkItem.getActionView();
-            View sw = action == null ? null : action.findViewById(id("nav_theme_switch"));
-            if (sw != null) {
-                sw.performClick();
-                ShadowLooper.idleMainLooper();
-            } else {
-                System.out.println("QA NOTE: theme switch action view not inflated in harness");
-            }
-        } catch (Throwable t) {
-            fail("DRAWER CRASH on theme switch: " + t);
-        }
-        // Remove subscription (wipes state) — then exit last.
-        try {
-            activity.onNavigationItemSelected(menu.findItem(id("nav_rmsub")));
-            ShadowLooper.idleMainLooper();
-            activity.onNavigationItemSelected(menu.findItem(id("nav_exit")));
+            click("home_exit_button");
             ShadowLooper.idleMainLooper();
         } catch (Throwable t) {
-            fail("DRAWER CRASH on rmsub/exit: " + t);
+            fail("HEADER CRASH on home_exit_button: " + t);
         }
+        assertTrue("exit finishes the activity", activity.isFinishing());
     }
 
     @Test

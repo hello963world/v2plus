@@ -133,28 +133,6 @@ public class QaRound3RobolectricTest {
     }
 
     @Test
-    public void drawerWidthToken_isNarrowerThan320dp() {
-        Context ctx = app();
-        Resources res = ctx.getResources();
-        int token = resId(ctx, "dimen", "drawer_width");
-        assertTrue("drawer_width token exists", token != 0);
-        float widthDp = res.getDimension(token) / res.getDisplayMetrics().density;
-        System.out.println("QA round3 drawer_width=" + widthDp + "dp");
-        assertTrue("drawer width <= 288dp, was " + widthDp, widthDp <= 288.5f);
-        assertTrue("drawer width remains usable >= 256dp, was " + widthDp,
-                widthDp >= 255.5f);
-
-        for (int i = 0; i < 2; i++) {
-            View root = inflate(ctx, i == 0 ? "activity_main_white" : "activity_main_dark",
-                    theme(ctx, i == 1));
-            View nav = findByName(root, "nav_view");
-            assertNotNull("nav_view", nav);
-            assertEquals("nav width uses drawer token",
-                    res.getDimensionPixelSize(token), nav.getLayoutParams().width);
-        }
-    }
-
-    @Test
     public void serverList_staggeredEntranceStartsRowsOffsetAndTransparent()
             throws Exception {
         Context ctx = new ContextThemeWrapper(app(), theme(app(), false));

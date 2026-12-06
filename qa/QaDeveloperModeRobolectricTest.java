@@ -8,7 +8,6 @@ import android.content.Intent;
 import android.view.MenuItem;
 import android.view.View;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
-import com.google.android.material.navigation.NavigationView;
 import com.hamkar.v2plus.R;
 import com.hamkar.v2plus.core.AppState;
 import com.hamkar.v2plus.data.SettingsStore;
@@ -30,14 +29,13 @@ import org.robolectric.shadows.ShadowLooper;
  * navigation; it appears only when Developer Mode is enabled).
  *
  * Asserts, against the real MainActivity:
- *  - flag OFF: bottom-nav Logs item, drawer Logs item and the
- *    Locations "Help and logs" shortcut are all hidden, the other
- *    bottom-nav items stay visible, and a (stale) drawer Logs tap
- *    does not open LogActivity;
- *  - flag ON: all three entry points are visible and the drawer
- *    Logs tap opens LogActivity;
+ *  - flag OFF: the bottom-nav Logs item is hidden, the other
+ *    bottom-nav items stay visible (the drawer and the Locations
+ *    "Help and logs" shortcut that used to share this gate are
+ *    deleted with the beta.5 header rework);
+ *  - flag ON: the bottom-nav Logs item is visible;
  *  - flag turned OFF while MainActivity is paused (the Settings
- *    flow): on resume the Logs items hide again and the activity is
+ *    flow): on resume the Logs item hides again and the activity is
  *    left on a valid panel (Home visible, Logs not checked).
  */
 @RunWith(RobolectricTestRunner.class)
@@ -75,12 +73,6 @@ public class QaDeveloperModeRobolectricTest {
         return nav;
     }
 
-    private NavigationView drawer(MainActivity a) {
-        NavigationView nv = a.findViewById(R.id.nav_view);
-        assertNotNull("nav_view present", nv);
-        return nv;
-    }
-
     @Test
     public void developerModeOff_hidesLogsEverywhere() {
         SettingsStore.INSTANCE.setDeveloperMode(false);
@@ -99,14 +91,6 @@ public class QaDeveloperModeRobolectricTest {
         assertTrue("bottom_profile still visible",
                 nav.getMenu().findItem(R.id.bottom_profile).isVisible());
 
-        MenuItem drawerLogs = drawer(a).getMenu().findItem(R.id.nav_logs);
-        assertNotNull("nav_logs item exists", drawerLogs);
-        assertFalse("nav_logs hidden when Developer Mode is off", drawerLogs.isVisible());
-
-        View help = a.findViewById(R.id.locations_help);
-        assertNotNull("locations_help present", help);
-        assertEquals("locations_help gone when Developer Mode is off",
-                View.GONE, help.getVisibility());
     }
 
     @Test
@@ -116,31 +100,6 @@ public class QaDeveloperModeRobolectricTest {
 
         assertTrue("bottom_logs visible when Developer Mode is on",
                 bottomNav(a).getMenu().findItem(R.id.bottom_logs).isVisible());
-        assertTrue("nav_logs visible when Developer Mode is on",
-                drawer(a).getMenu().findItem(R.id.nav_logs).isVisible());
-        assertEquals("locations_help visible when Developer Mode is on",
-                View.VISIBLE, a.findViewById(R.id.locations_help).getVisibility());
-    }
-
-    @Test
-    public void drawerLogsTap_isGuardedByDeveloperMode() {
-        SettingsStore.INSTANCE.setDeveloperMode(false);
-        MainActivity a = launchMain().get();
-        MenuItem drawerLogs = drawer(a).getMenu().findItem(R.id.nav_logs);
-        assertNotNull(drawerLogs);
-
-        a.onNavigationItemSelected(drawerLogs);
-        ShadowLooper.idleMainLooper();
-        assertNull("drawer Logs tap must not open LogActivity when off",
-                Shadows.shadowOf(a).getNextStartedActivity());
-
-        SettingsStore.INSTANCE.setDeveloperMode(true);
-        a.onNavigationItemSelected(drawerLogs);
-        ShadowLooper.idleMainLooper();
-        Intent started = Shadows.shadowOf(a).getNextStartedActivity();
-        assertNotNull("drawer Logs tap opens an activity when on", started);
-        assertTrue("drawer Logs tap opens LogActivity when on",
-                String.valueOf(started.getComponent()).contains("LogActivity"));
     }
 
     @Test
@@ -160,8 +119,6 @@ public class QaDeveloperModeRobolectricTest {
 
         assertFalse("bottom_logs hidden after Developer Mode turned off",
                 bottomNav(a).getMenu().findItem(R.id.bottom_logs).isVisible());
-        assertFalse("nav_logs hidden after Developer Mode turned off",
-                drawer(a).getMenu().findItem(R.id.nav_logs).isVisible());
         assertTrue("checked bottom item is not the hidden Logs item",
                 bottomNav(a).getSelectedItemId() != R.id.bottom_logs);
         assertEquals("home panel is the visible fallback",

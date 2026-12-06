@@ -3,7 +3,6 @@ package com.hamkar.v2plus.ui
 import android.Manifest
 import android.app.Activity
 import android.content.BroadcastReceiver
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -14,24 +13,19 @@ import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.view.Surface
 import android.view.View
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.text.Editable
 import android.text.TextWatcher
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.ActionBarDrawerToggle
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.SwitchCompat
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.core.view.GravityCompat
-import androidx.drawerlayout.widget.DrawerLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.github.jorgecastilloprz.ConnectButtonState
@@ -39,7 +33,6 @@ import com.github.jorgecastilloprz.FABProgressCircle
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.button.MaterialButtonToggleGroup
-import com.google.android.material.navigation.NavigationView
 import com.hamkar.v2plus.MainApplication
 import com.hamkar.v2plus.R
 import com.hamkar.v2plus.bg.VPNService
@@ -58,15 +51,15 @@ import com.hamkar.v2plus.ui.ConnectButtonVisual.installConnectVisual
 import com.hamkar.v2plus.ui.ConnectButtonVisual.setConnectVisualState
 
 /**
- * Main screen: server list, connect FAB, drawer and toolbar actions.
+ * Main screen: server list, connect FAB and the Home header actions
+ * (exit / update / traffic / theme). The navigation drawer and the
+ * toolbar overflow menu are gone (owner order, Dec 5, 2026); their
+ * destinations live in the header row and in Settings.
  * Implements [SubscriptionFlows.Host] so the workflow object can drive the UI.
  */
 class MainActivity : AppCompatActivity(),
-    NavigationView.OnNavigationItemSelectedListener,
     SubscriptionFlows.Host {
 
-    private lateinit var drawerLayout: DrawerLayout
-    private lateinit var navigationView: NavigationView
     private lateinit var recyclerView: RecyclerView
     private lateinit var progressOverlay: View
     private lateinit var overlayText: TextView
@@ -127,6 +120,9 @@ class MainActivity : AppCompatActivity(),
      * until some unrelated recreation.
      */
     private var createdWithDark: Boolean = false
+
+    /** Token this instance last synced its list against; see onResume. */
+    private var knownToken: String = ""
     private var sessionStartedAtMs: Long = 0L
     private var lastBarsKey: String = ""
     private var sessionRxBaseline: Long = -1L
@@ -343,47 +339,40 @@ class MainActivity : AppCompatActivity(),
         setSupportActionBar(toolbar)
         with(Motion) { toolbar.animateIn() }
 
-        drawerLayout = findViewById(R.id.drawer_layout)
-        // A real scrim (faded in by DrawerLayout in proportion to the
-        // slide) — with a transparent scrim the drawer edge cut hard
-        // across the fully bright content and the motion felt dry.
-        drawerLayout.setScrimColor(ContextCompat.getColor(this, R.color.drawer_scrim))
-        val toggle = ActionBarDrawerToggle(
-            this, drawerLayout, toolbar,
-            R.string.navigation_drawer_open, R.string.navigation_drawer_close,
-        )
-        drawerLayout.addDrawerListener(toggle)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        // Must run after setDisplayHomeAsUpEnabled(true): syncState()
-        // installs the DrawerArrowDrawable (hamburger) as the toolbar
-        // navigation icon. The reverse order lets AppCompat replace it
-        // with the home-as-up arrow.
-        toggle.syncState()
-
-        // The app bar is hidden on both panels (showPanel), so the
-        // Home hero carries a floating hamburger disc as the drawer
-        // affordance there; on Locations the header row's back
-        // chevron returns to Home. The toggle above only binds the
-        // drawer to the (gone) toolbar so edge-swipe and the
-        // drawer-arrow state stay consistent.
-        findViewById<View>(R.id.home_menu_button)?.setOnClickListener {
-            Breadcrumbs.record("homeMenu")
-            drawerLayout.openDrawer(GravityCompat.START)
+        // Home header row (the drawer and the toolbar overflow are
+        // deleted): Exit disc top-left; update / traffic / theme
+        // discs top-right, all the same style and size. The app bar
+        // is hidden on both panels (showPanel), so these hero discs
+        // are the header affordances; on Locations the header row's
+        // back disc returns to Home.
+        findViewById<View>(R.id.home_exit_button)?.setOnClickListener {
+            Breadcrumbs.record("homeExit")
+            // Same semantics as the old drawer Exit entry: a UI exit
+            // only (finishAffinity). A running VPN session/service is
+            // NOT stopped.
+            finishAffinity()
         }
-
-        navigationView = findViewById(R.id.nav_view)
-        navigationView.setNavigationItemSelectedListener(this)
-        setupThemeSwitch(dark)
-        // The only version label in the app: drawer header, set
-        // dynamically from packageInfo so it can never go stale
-        // (it was previously hardcoded in the layout, and a
-        // duplicate footer label was removed).
-        navigationView.getHeaderView(0)
-            ?.findViewById<TextView>(R.id.app_version)?.text = try {
-            "Version: ${packageManager.getPackageInfo(packageName, 0).versionName}"
-        } catch (e: Exception) {
-            ""
+        findViewById<View>(R.id.home_update_button)?.setOnClickListener {
+            Breadcrumbs.record("homeUpdate")
+            onUpdateAction()
         }
+        findViewById<View>(R.id.home_traffic_button)?.setOnClickListener {
+            Breadcrumbs.record("homeTraffic")
+            // The drawer's Traffic row was an info display; the
+            // subscription detail (traffic + expiry) lives in
+            // Settings' Subscription section.
+            with(Motion) { startActivitySmooth(Intent(this@MainActivity, SettingsActivity::class.java)) }
+        }
+        findViewById<ImageButton>(R.id.home_theme_button)?.apply {
+            // The glyph names the mode a tap switches TO: moon in
+            // light mode, sun in dark mode.
+            setImageResource(if (dark) R.drawable.ic_light_mode else R.drawable.ic_dark_mode)
+            setOnClickListener {
+                Breadcrumbs.record("homeTheme")
+                onThemeToggle()
+            }
+        }
+        knownToken = AppState.subToken
 
         progressOverlay = findViewById(R.id.llProgressBar)
         overlayText = progressOverlay.findViewById(R.id.pbText)
@@ -451,7 +440,19 @@ class MainActivity : AppCompatActivity(),
 
         handleDeepLink(intent)
 
-        if (AppState.subToken.isNotEmpty() && isOnline() && !AppState.didStartupHashCheck) {
+        if (AppState.subToken.isNotEmpty() &&
+            intent?.getBooleanExtra(EXTRA_FETCH_SUBSCRIPTION, false) == true
+        ) {
+            // Arriving from the Login page (typed token or QR scan):
+            // the token was just saved, so run the first subscription
+            // fetch now instead of the change-detection hash check.
+            AppState.didStartupHashCheck = true
+            if (isOnline()) {
+                SubscriptionFlows.updateSubscription(explicit = true)
+            } else {
+                toastLong(getString(R.string.check_connection))
+            }
+        } else if (AppState.subToken.isNotEmpty() && isOnline() && !AppState.didStartupHashCheck) {
             AppState.didStartupHashCheck = true
             SubscriptionFlows.startupHashCheck()
         }
@@ -499,6 +500,23 @@ class MainActivity : AppCompatActivity(),
         // Developer mode may have been flipped in Settings while this
         // activity was paused underneath it: re-apply the Logs gating.
         applyDeveloperMode()
+        // The token may have been replaced in Settings (Edit Token /
+        // QR import are plain startActivity flows now, no result
+        // callback): if it changed while we were paused, mirror the
+        // onActivityResult RESULT_OK path — wipe + fetch the new
+        // subscription. knownToken is synced by onCreate,
+        // onActivityResult and removeSubscription.
+        if (AppState.subToken.isNotEmpty() && AppState.subToken != knownToken &&
+            !AppState.isUpdating
+        ) {
+            knownToken = AppState.subToken
+            wipeSubscription()
+            if (isOnline()) {
+                SubscriptionFlows.updateSubscription(explicit = true)
+            } else {
+                toastLong(getString(R.string.check_connection))
+            }
+        }
         refreshHome()
         if (AppState.isConnected) {
             homeTickHandler.removeCallbacks(homeTick)
@@ -518,10 +536,7 @@ class MainActivity : AppCompatActivity(),
         if (::recyclerView.isInitialized) recyclerView.itemAnimator?.endAnimations()
         AppState.fab?.cancelConnectVisual()
         AppState.fabProgressCircle?.cancelConnectVisual()
-        toolbarActionView("Update subscription")?.let { with(Motion) { it.cancelButtonMotion() } }
-        toolbarActionView("Ping all")?.let { with(Motion) { it.cancelButtonMotion() } }
-        findViewById<View>(R.id.locations_update)?.let { with(Motion) { it.cancelButtonMotion() } }
-        findViewById<View>(R.id.locations_ping)?.let { with(Motion) { it.cancelButtonMotion() } }
+        findViewById<View>(R.id.home_update_button)?.let { with(Motion) { it.cancelButtonMotion() } }
         if (::progressOverlay.isInitialized) progressOverlay.animate().cancel()
         hideSkeleton()
         if (SubscriptionFlows.host === this) SubscriptionFlows.host = null
@@ -703,53 +718,21 @@ class MainActivity : AppCompatActivity(),
 
     // -- button animations ------------------------------------------------------
 
-    /** Find a toolbar action view by its menu title (content description). */
-    private fun toolbarActionView(title: String): View? {
-        val toolbar = toolbarRef ?: return null
-        fun search(view: View): View? {
-            if (view.contentDescription?.toString() == title) return view
-            if (view is android.view.ViewGroup) {
-                for (i in 0 until view.childCount) {
-                    search(view.getChildAt(i))?.let { return it }
-                }
-            }
-            return null
-        }
-        return search(toolbar)
-    }
-
     override fun onUpdateRunningChanged(running: Boolean, success: Boolean?) {
-        // Post: action views exist after menu inflation/layout.
-        // The app bar is hidden on both panels, so animate the
-        // Locations header button alongside the toolbar action view.
-        toolbarRef?.post {
-            val views = listOfNotNull(
-                toolbarActionView("Update subscription"),
-                findViewById<View>(R.id.locations_update),
-            )
-            views.forEach { view ->
-                with(Motion) {
-                    if (running) view.startIconSpin() else view.stopIconSpin(success)
-                }
-                view.isEnabled = !running
-                view.alpha = if (running) view.alpha else 1f
+        // Post: the header view must be laid out before animating.
+        val view = findViewById<View>(R.id.home_update_button) ?: return
+        view.post {
+            with(Motion) {
+                if (running) view.startIconSpin() else view.stopIconSpin(success)
             }
+            view.isEnabled = !running
+            if (!running) view.alpha = 1f
         }
     }
 
     override fun onPingRunningChanged(running: Boolean, success: Boolean?) {
-        toolbarRef?.post {
-            val views = listOfNotNull(
-                toolbarActionView("Ping all"),
-                findViewById<View>(R.id.locations_ping),
-            )
-            views.forEach { view ->
-                with(Motion) {
-                    if (running) view.startPulseLoop() else view.stopPulseLoop(success)
-                }
-                view.isEnabled = !running
-            }
-        }
+        // No ping button remains in any header (owner order); the
+        // bottom-nav Ping item drives ping-all now.
         // P1: fresh ping values change the Smart card; that recompute
         // is event-driven now (the 1 Hz tick no longer does it), and a
         // finished ping run is exactly that event.
@@ -767,26 +750,12 @@ class MainActivity : AppCompatActivity(),
         fab.setConnectVisualState(ConnectButtonState.BLOCKED)
     }
 
-    // -- toolbar ------------------------------------------------------------------
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        // The options menu must be inflated here, not via app:menu in
-        // the layout: setSupportActionBar() hands the toolbar to
-        // AppCompat's menu panel, which replaces any layout-inflated
-        // menu with the activity options menu. Without this override
-        // that menu is empty, so Ping, Update and the overflow button
-        // all disappear.
-        menuInflater.inflate(
-            if (AppState.isDarkMode) R.menu.toolbar_items_dark else R.menu.toolbar_items_white,
-            menu,
-        )
-        return true
-    }
+    // -- header actions -----------------------------------------------------------
 
     /**
-     * Subscription-update action, shared by the toolbar menu item
-     * and the Locations header button (the app bar is hidden on both
-     * panels, so the header row carries the visible affordance).
+     * Subscription-update action for the Home header update button
+     * (the overflow menu and the Locations header button that used
+     * to share it are removed).
      */
     private fun onUpdateAction() {
         when {
@@ -798,123 +767,21 @@ class MainActivity : AppCompatActivity(),
         }
     }
 
-    /** Ping-all action, shared by the toolbar menu item and the Locations header button. */
-    private fun onPingAction() {
-        when {
-            // Ping works while connected: the app's own package
-            // is excluded from the TUN, so probe sockets bypass
-            // the tunnel and measure the direct path.
-            AppState.isUpdating || AppState.isPinging -> toastLong("Please wait…")
-            !isOnline() -> toastLong(getString(R.string.check_connection))
-            else -> SubscriptionFlows.pingAll(explicit = true)
-        }
-    }
-
     /**
-     * Overflow (⋮) for the Locations header row: the toolbar's
-     * never-shown menu items (clipboard / QR / edit token) keep
-     * their entry point here now that the app bar is hidden on
-     * Locations too. Update/Ping are hidden in this popup because
-     * the header row has dedicated buttons for them.
+     * Theme toggle for the Home header moon/sun button. Same flow
+     * the drawer theme switch used: refuse mid update/ping, persist
+     * to SettingsStore + AppState, then recreate.
      */
-    private fun showLocationsOverflow(anchor: View) {
-        val popup = androidx.appcompat.widget.PopupMenu(this, anchor)
-        menuInflater.inflate(
-            if (AppState.isDarkMode) R.menu.toolbar_items_dark else R.menu.toolbar_items_white,
-            popup.menu,
-        )
-        popup.menu.findItem(R.id.top_update)?.isVisible = false
-        popup.menu.findItem(R.id.top_ping)?.isVisible = false
-        // The three import entries carry Lucide icons like every
-        // other option row in the app; AppCompat hides popup icons
-        // unless forced. The popup surface itself comes from the
-        // unified Widget.V2PLUS.PopupMenu theme style.
-        popup.setForceShowIcon(true)
-        popup.setOnMenuItemClickListener { item -> onOptionsItemSelected(item) }
-        popup.show()
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.top_update -> {
-                onUpdateAction()
-                return true
-            }
-            R.id.top_ping -> {
-                onPingAction()
-                return true
-            }
-            R.id.top_editsub -> {
-                @Suppress("DEPRECATION")
-                with(Motion) { startActivityForResultSmooth(Intent(this@MainActivity, EditTokenActivity::class.java), REQUEST_EDIT_TOKEN) }
-                return true
-            }
-            R.id.top_clipboard -> {
-                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                val text = clipboard.primaryClip
-                    ?.takeIf { it.itemCount > 0 }
-                    ?.getItemAt(0)
-                    ?.coerceToText(this)
-                    ?.toString() ?: ""
-                ClipboardImportSheet.show(this, text)
-                return true
-            }
-            R.id.top_qrcode -> {
-                @Suppress("DEPRECATION")
-                with(Motion) { startActivityForResultSmooth(Intent(this@MainActivity, QrCodeActivity::class.java), REQUEST_EDIT_TOKEN) }
-                return true
-            }
+    private fun onThemeToggle() {
+        if (AppState.isPinging || AppState.isUpdating) {
+            toastLong("Please wait for the update or ping to finish")
+            return
         }
-        return super.onOptionsItemSelected(item)
-    }
-
-    // -- drawer ---------------------------------------------------------------------
-
-    override fun onNavigationItemSelected(item: MenuItem): Boolean {
-        com.hamkar.v2plus.core.uilog.UiLog.action(
-            "drawer",
-            "select " + when (item.itemId) {
-                R.id.nav_settings -> "settings"
-                R.id.nav_split -> "perAppTunneling"
-                R.id.nav_rmsub -> "removeSubscription"
-                R.id.nav_logs -> "logs"
-                R.id.nav_app_update -> "softwareUpdate"
-                R.id.nav_exit -> "exit"
-                R.id.nav_darkmode -> "darkMode"
-                else -> "item${item.itemId}"
-            },
-        )
-        when (item.itemId) {
-            R.id.nav_settings -> with(Motion) { startActivitySmooth(Intent(this@MainActivity, SettingsActivity::class.java)) }
-            R.id.nav_split -> with(Motion) { startActivitySmooth(Intent(this@MainActivity, PerAppTunnelingActivity::class.java)) }
-            R.id.nav_rmsub -> removeSubscription()
-            R.id.nav_logs -> if (SettingsStore.developerMode) {
-                with(Motion) { startActivitySmooth(Intent(this@MainActivity, LogActivity::class.java)) }
-            }
-            R.id.nav_app_update -> AppUpdater.check(this)
-            R.id.nav_exit -> finishAffinity()
-            R.id.nav_darkmode -> return false
-        }
-        drawerLayout.closeDrawer(GravityCompat.START)
-        return true
-    }
-
-    private fun setupThemeSwitch(dark: Boolean) {
-        val item = navigationView.menu.findItem(R.id.nav_darkmode) ?: return
-        val switch = item.actionView?.findViewById<SwitchCompat>(R.id.nav_theme_switch) ?: return
-        switch.isChecked = dark
-        switch.setOnClickListener {
-            if (AppState.isPinging || AppState.isUpdating) {
-                toastLong("Please wait for the update or ping to finish")
-                switch.isChecked = AppState.isDarkMode
-                return@setOnClickListener
-            }
-            val newValue = switch.isChecked
-            SettingsStore.darkModeState = newValue
-            AppState.isDarkMode = newValue
-            AppLog.i("Settings", "darkMode=$newValue")
-            recreate()
-        }
+        val newValue = !AppState.isDarkMode
+        SettingsStore.darkModeState = newValue
+        AppState.isDarkMode = newValue
+        AppLog.i("Settings", "darkMode=$newValue")
+        recreate()
     }
 
     // -- activity result --------------------------------------------------------------
@@ -925,6 +792,7 @@ class MainActivity : AppCompatActivity(),
         if (requestCode == REQUEST_EDIT_TOKEN && resultCode == Activity.RESULT_OK) {
             // Token was saved by EditToken/QR import: clear the old
             // list and fetch the new subscription automatically.
+            knownToken = AppState.subToken
             wipeSubscription()
             if (isOnline()) {
                 SubscriptionFlows.updateSubscription(explicit = true)
@@ -1246,21 +1114,15 @@ class MainActivity : AppCompatActivity(),
     }
 
     /**
-     * Developer-mode gating: Logs is a developer surface, so every
-     * entry point to it — the bottom-nav Logs item, the drawer Logs
-     * item and the Locations "Help and logs" shortcut — stays hidden
-     * unless [SettingsStore.developerMode] is on. Called from
-     * [setupHome] and again from onResume, because the flag is
-     * flipped in Settings while this activity is paused underneath.
+     * Developer-mode gating: Logs is a developer surface, so its
+     * entry point — the bottom-nav Logs item — stays hidden unless
+     * [SettingsStore.developerMode] is on. Called from [setupHome]
+     * and again from onResume, because the flag is flipped in
+     * Settings while this activity is paused underneath.
      */
     private fun applyDeveloperMode() {
         val dev = SettingsStore.developerMode
         bottomNav?.menu?.findItem(R.id.bottom_logs)?.isVisible = dev
-        if (::navigationView.isInitialized) {
-            navigationView.menu.findItem(R.id.nav_logs)?.isVisible = dev
-        }
-        findViewById<View>(R.id.locations_help)?.visibility =
-            if (dev) View.VISIBLE else View.GONE
         if (!dev && bottomNav?.selectedItemId == R.id.bottom_logs) {
             // Logs was the checked bottom-nav item when Developer
             // Mode went away: fall back to Home instead of leaving a
@@ -1331,14 +1193,11 @@ class MainActivity : AppCompatActivity(),
         // ExpressVPN chrome has no app bar on either panel (spec
         // D20): the Home hero and the Locations panel's own header
         // row (layout_locations_header) sit directly under the status
-        // bar. The toolbar's actions live in that header row on
-        // Locations (update / ping / overflow, wired in
-        // setupLocationsHeader) and the drawer stays reachable from
-        // Home via the hero hamburger disc and by edge swipe. The
-        // toolbar view itself stays in the hierarchy (gone) because
-        // the support action bar and its options menu are bound to
-        // it; the menu items remain reachable from the Locations
-        // header's overflow button.
+        // bar. The header actions live in the Home hero's button row
+        // (exit / update / traffic / theme, wired in onCreate); the
+        // Locations header carries only its back disc. The toolbar
+        // view itself stays in the hierarchy (gone) because the
+        // support action bar is bound to it.
         findViewById<View>(R.id.main_appbar)?.visibility = View.GONE
         val target = if (locations) R.id.bottom_locations else R.id.bottom_vpn
         // Single source of truth for the selection sync: a call that
@@ -1607,24 +1466,13 @@ class MainActivity : AppCompatActivity(),
      */
     private fun setupLocationsHeader() {
         // The Locations header row is the panel's only header (the
-        // app bar is hidden on both panels): its back chevron
-        // returns to Home, and the update / ping / overflow actions
-        // that used to live in the toolbar live here now.
+        // app bar is hidden on both panels): its back disc returns
+        // to Home. The update / ping / overflow / help buttons that
+        // used to sit in this row are removed (owner order); update
+        // lives on the Home header, ping-all on the bottom nav.
         findViewById<View>(R.id.locations_back)?.setOnClickListener {
             Breadcrumbs.record("locationsBack")
             showPanel(locations = false)
-        }
-        findViewById<View>(R.id.locations_update)?.setOnClickListener {
-            Breadcrumbs.record("locationsUpdate")
-            onUpdateAction()
-        }
-        findViewById<View>(R.id.locations_ping)?.setOnClickListener {
-            Breadcrumbs.record("locationsPing")
-            onPingAction()
-        }
-        findViewById<View>(R.id.locations_more)?.setOnClickListener { anchor ->
-            Breadcrumbs.record("locationsMore")
-            showLocationsOverflow(anchor)
         }
         findViewById<MaterialButtonToggleGroup>(R.id.locations_tabs)
             ?.addOnButtonCheckedListener { _, checkedId, isChecked ->
@@ -1690,10 +1538,13 @@ class MainActivity : AppCompatActivity(),
     }
 
     override fun refreshDrawerInfo() {
-        val menu = navigationView.menu
-        menu.findItem(R.id.nav_traffic)?.title = "Traffic: ${AppState.traffic}"
-        menu.findItem(R.id.nav_date)?.title = "Expires: ${AppState.endDate}"
-        menu.findItem(R.id.nav_token)?.title = AppState.subToken.ifEmpty { "-" }
+        // SubscriptionFlows.Host callback (name kept from the drawer
+        // era): the drawer is deleted, so the subscription figures
+        // now surface on the Home header traffic button's label —
+        // the same AppState.traffic value ("113.93 GB" format) the
+        // drawer row showed. Expiry/token live in Settings'
+        // Subscription section.
+        findViewById<TextView>(R.id.home_traffic_label)?.text = AppState.traffic
     }
 
     override fun showExpiredDialog() {
@@ -1789,7 +1640,12 @@ class MainActivity : AppCompatActivity(),
         SettingsStore.remove(SettingsStore.KEY_SUB_TOKEN)
         AppState.updateSubHash = ""
         SettingsStore.updateSubHash = ""
+        knownToken = ""
         refreshDrawerInfo()
+        // No token saved anymore: the entry screen is the Login
+        // page again (same state as a first run).
+        startActivity(Intent(this, LoginActivity::class.java))
+        finish()
     }
 
     private fun toastLong(message: String) {
@@ -1797,6 +1653,9 @@ class MainActivity : AppCompatActivity(),
     }
 
     companion object {
+        /** Set by LoginActivity after a login: fetch the subscription on entry. */
+        const val EXTRA_FETCH_SUBSCRIPTION = "com.hamkar.v2plus.extra.FETCH_SUBSCRIPTION"
+
         private const val REQUEST_EDIT_TOKEN = 45
         private const val REQUEST_NOTIFICATIONS = 85
         private const val REQUEST_VPN_PERMISSION = 0

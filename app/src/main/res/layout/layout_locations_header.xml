@@ -2,9 +2,14 @@
 <!-- VPN Locations header (ExpressVPN reference): centered title,
      white search pill, Recommended / All Locations segmented pill
      on a pale track. This row is the panel's only header (the app
-     bar is hidden on both panels): back chevron at start, and the
-     subscription-update, ping and overflow actions that used to
-     live in the toolbar at end. -->
+     bar is hidden on both panels) and it is styled as one family
+     with the Home header: same top offset (space_16 under the
+     status-bar inset), the back control is the same surface disc
+     as the Home header buttons, and the title uses the same
+     treatment. The update / ping / overflow / help buttons that
+     used to sit here are removed (owner order, Dec 5, 2026):
+     update lives on the Home header, ping-all on the bottom nav,
+     Logs under Developer Mode. -->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -14,22 +19,23 @@
     android:background="?android:attr/colorBackground"
     android:paddingStart="@dimen/screen_padding_h"
     android:paddingEnd="@dimen/screen_padding_h">
-    <!-- Header row (spec D13): back chevron at start, centred title,
-         update / ping / overflow / help actions at end, all on the
-         cream page background. -->
+    <!-- Header row: back disc at start, centred title, and an
+         equal-size spacer at end so the title is centred on the
+         row exactly like the Home header's symmetry. -->
     <LinearLayout
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingTop="@dimen/space_12"
-        android:paddingBottom="@dimen/space_8">
+        android:paddingTop="@dimen/space_16"
+        android:paddingBottom="@dimen/space_12">
         <ImageButton
             android:id="@+id/locations_back"
             android:layout_width="@dimen/touch_target"
             android:layout_height="@dimen/touch_target"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_home_menu_button"
             android:src="@drawable/ic_chevron_left"
+            android:elevation="@dimen/elevation_flat"
             android:contentDescription="@string/locations_back" />
         <TextView
             android:id="@+id/locations_title"
@@ -44,34 +50,10 @@
             android:textAppearance="@style/TextAppearance.V2PLUS.Title"
             android:textSize="17sp"
             android:textColor="?attr/colorOnSurface" />
-        <ImageButton
-            android:id="@+id/locations_update"
+        <View
             android:layout_width="@dimen/touch_target"
             android:layout_height="@dimen/touch_target"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_update"
-            android:contentDescription="@string/locations_update_subscription" />
-        <ImageButton
-            android:id="@+id/locations_ping"
-            android:layout_width="@dimen/touch_target"
-            android:layout_height="@dimen/touch_target"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_ping"
-            android:contentDescription="@string/locations_ping_all" />
-        <ImageButton
-            android:id="@+id/locations_more"
-            android:layout_width="@dimen/touch_target"
-            android:layout_height="@dimen/touch_target"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_more_vertical"
-            android:contentDescription="@string/locations_more_actions" />
-        <ImageButton
-            android:id="@+id/locations_help"
-            android:layout_width="@dimen/touch_target"
-            android:layout_height="@dimen/touch_target"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_help_circle"
-            android:contentDescription="@string/locations_help" />
+            android:importantForAccessibility="no" />
     </LinearLayout>
     <com.google.android.material.textfield.TextInputLayout
         android:layout_width="match_parent"
