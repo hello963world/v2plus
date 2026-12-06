@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.drawerlayout.widget.DrawerLayout
+<FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/drawer_layout"
+    android:id="@+id/main_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
     <include android:id="@+id/llProgressBar" android:visibility="gone" layout="@layout/layout_progress_bar_with_text" />
@@ -58,21 +58,80 @@
                         android:layout_width="match_parent"
                         android:layout_height="@dimen/home_hero_height"
                         android:background="@drawable/bg_home_hero">
-                        <!-- Hamburger: the app bar is hidden on Home, so
-                             the drawer opens from this floating disc on
-                             the hero (wired in MainActivity). On other
-                             panels the toolbar toggle takes this role. -->
+                        <!-- Header row: the drawer is gone. Top-left is
+                             the Exit disc (the old drawer Exit entry's
+                             semantics: finishAffinity, a UI exit only).
+                             Top-right is a row of three same-style discs:
+                             subscription update, traffic (icon + the
+                             subscription traffic value), theme toggle.
+                             All wired in MainActivity. -->
                         <ImageButton
-                            android:id="@+id/home_menu_button"
+                            android:id="@+id/home_exit_button"
                             android:layout_width="@dimen/touch_target"
                             android:layout_height="@dimen/touch_target"
                             android:layout_gravity="top|start"
                             android:layout_marginStart="@dimen/screen_padding_h"
                             android:layout_marginTop="@dimen/space_16"
                             android:background="@drawable/bg_home_menu_button"
-                            android:src="@drawable/ic_menu"
+                            android:src="@drawable/ic_logout"
                             android:elevation="@dimen/elevation_flat"
-                            android:contentDescription="@string/navigation_drawer_open" />
+                            android:contentDescription="@string/header_exit" />
+                        <LinearLayout
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="top|end"
+                            android:layout_marginEnd="@dimen/screen_padding_h"
+                            android:layout_marginTop="@dimen/space_16">
+                            <ImageButton
+                                android:id="@+id/home_update_button"
+                                android:layout_width="@dimen/touch_target"
+                                android:layout_height="@dimen/touch_target"
+                                android:background="@drawable/bg_home_menu_button"
+                                android:src="@drawable/ic_update"
+                                android:elevation="@dimen/elevation_flat"
+                                android:contentDescription="@string/locations_update_subscription" />
+                            <LinearLayout
+                                android:id="@+id/home_traffic_button"
+                                android:orientation="horizontal"
+                                android:gravity="center_vertical"
+                                android:focusable="true"
+                                android:clickable="true"
+                                android:layout_width="wrap_content"
+                                android:layout_height="@dimen/touch_target"
+                                android:layout_marginStart="@dimen/space_8"
+                                android:background="@drawable/bg_home_menu_button"
+                                android:paddingStart="@dimen/space_12"
+                                android:paddingEnd="@dimen/space_12"
+                                android:elevation="@dimen/elevation_flat"
+                                android:contentDescription="@string/header_traffic">
+                                <ImageView
+                                    android:layout_width="@dimen/icon_size"
+                                    android:layout_height="@dimen/icon_size"
+                                    android:src="@drawable/ic_traffic"
+                                    android:importantForAccessibility="no" />
+                                <TextView
+                                    android:id="@+id/home_traffic_label"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="@dimen/space_6"
+                                    android:maxLines="1"
+                                    android:text="-"
+                                    android:textSize="14sp"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:textColor="?attr/colorOnSurface" />
+                            </LinearLayout>
+                            <ImageButton
+                                android:id="@+id/home_theme_button"
+                                android:layout_width="@dimen/touch_target"
+                                android:layout_height="@dimen/touch_target"
+                                android:layout_marginStart="@dimen/space_8"
+                                android:background="@drawable/bg_home_menu_button"
+                                android:src="@drawable/ic_dark_mode"
+                                android:elevation="@dimen/elevation_flat"
+                                android:contentDescription="@string/header_theme_toggle" />
+                        </LinearLayout>
                     </FrameLayout>
                     <!-- Big white power button overlapping the hero. -->
                     <com.github.jorgecastilloprz.FABProgressCircle
@@ -675,15 +734,4 @@
             app:itemIconTint="@color/bottom_nav_tint"
             app:itemTextColor="@color/bottom_nav_tint" />
     </LinearLayout>
-    <com.google.android.material.navigation.NavigationView
-        style="@style/Widget.V2PLUS.NavView"
-        android:layout_gravity="start"
-        android:id="@+id/nav_view"
-        android:layout_width="@dimen/drawer_width"
-        android:layout_height="match_parent"
-        android:paddingStart="@dimen/drawer_padding_h"
-        android:paddingEnd="@dimen/drawer_padding_h"
-        android:paddingBottom="@dimen/space_12"
-        app:headerLayout="@layout/nav_drawer_header"
-        app:menu="@menu/nav_drawer" />
-</androidx.drawerlayout.widget.DrawerLayout>
+</FrameLayout>

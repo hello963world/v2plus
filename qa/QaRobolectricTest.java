@@ -1,5 +1,6 @@
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -12,7 +13,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 import androidx.appcompat.view.menu.MenuBuilder;
-import com.google.android.material.navigation.NavigationView;
 import com.hamkar.v2plus.R;
 import com.hamkar.v2plus.core.AppState;
 import com.hamkar.v2plus.types.ServerConfig;
@@ -30,12 +30,12 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.shadows.ShadowLooper;
 
 /**
- * QA Robolectric tests: options menu, drawer order, layout inflation
+ * QA Robolectric tests: options menu (removed with the three-dot
+ * overflow — asserted empty), drawer absence, layout inflation
  * (light+dark), ConfigAdapter ping/flag row rendering.
  *
- * Runs against the manual-build harness classes/resources
- * (~/workspace/.manual-build/modern/work). Ids added after that build
- * (e.g. nav_logs) are looked up by name and reported, not assumed.
+ * Runs against the manual-build harness classes/resources.
+ * Ids are looked up by name where a resource was deleted.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 36)
@@ -53,58 +53,33 @@ public class QaRobolectricTest {
     }
 
     @Test
-    public void optionsMenu_hasPingUpdateAndOverflowItems() {
+    public void optionsMenu_isEmpty_overflowRemoved() {
         MainActivity a = launchMain();
         Menu menu = new MenuBuilder(a);
-        assertTrue("onCreateOptionsMenu should return true", a.onCreateOptionsMenu(menu));
-        String[] expected = {"top_ping", "top_update", "top_clipboard", "top_qrcode", "top_editsub"};
-        for (String name : expected) {
-            int id = idByName(a, name);
-            assertTrue("id exists: " + name, id != 0);
-            MenuItem item = menu.findItem(id);
-            assertNotNull("menu item present: " + name, item);
-            assertTrue("menu item visible: " + name, item.isVisible());
+        a.onCreateOptionsMenu(menu);
+        assertEquals("no options menu items remain (three-dot overflow removed)",
+                0, menu.size());
+        for (String name : new String[]{"top_ping", "top_update", "top_clipboard",
+                "top_qrcode", "top_editsub"}) {
+            assertEquals("toolbar id gone: " + name, 0, idByName(a, name));
         }
-        // Overflow: the showAsAction=never items (clipboard/QR/edit,
-        // asserted present above) are what make the three-dot button
-        // appear; MenuItemCompat.getShowAsAction no longer exists in
-        // core 1.19, so count them by id.
-        int neverCount = 0;
-        for (String name : new String[]{"top_clipboard", "top_qrcode", "top_editsub"}) {
-            if (menu.findItem(idByName(a, name)) != null) neverCount++;
-        }
-        assertTrue("overflow items present (three-dot)", neverCount >= 3);
-        System.out.println("QA options menu size=" + menu.size() + " overflowItems=" + neverCount);
+        System.out.println("QA options menu empty; overflow removed");
     }
 
     @Test
-    public void drawerItems_softwareUpdateImmediatelyBeforeExit() {
+    public void drawer_isGone() {
         MainActivity a = launchMain();
-        NavigationView nav = a.findViewById(R.id.nav_view);
-        assertNotNull("nav_view", nav);
-        Menu menu = nav.getMenu();
-        List<String> titles = new ArrayList<>();
-        int updateIdx = -1;
-        int exitIdx = -1;
-        int logsIdx = -1;
-        for (int i = 0; i < menu.size(); i++) {
-            MenuItem item = menu.getItem(i);
-            titles.add(String.valueOf(item.getTitle()));
-            if (item.getItemId() == idByName(a, "nav_app_update")) updateIdx = i;
-            if (item.getItemId() == idByName(a, "nav_exit")) exitIdx = i;
-            if (item.getItemId() == idByName(a, "nav_logs")) logsIdx = i;
+        for (String name : new String[]{"nav_view", "nav_exit",
+                "nav_traffic", "nav_rmsub", "nav_darkmode"}) {
+            assertEquals("drawer resource gone: " + name, 0, idByName(a, name));
         }
-        System.out.println("QA drawer items=" + titles);
-        assertTrue("nav_app_update present", updateIdx >= 0);
-        assertTrue("nav_exit present", exitIdx >= 0);
-        assertEquals("Software update immediately before Exit", exitIdx - 1, updateIdx);
-        String updateTitle = String.valueOf(menu.getItem(updateIdx).getTitle());
-        assertEquals("update item label is English", "Software update", updateTitle);
-        if (logsIdx >= 0) {
-            assertTrue("Logs before Software update", logsIdx < updateIdx);
-        } else {
-            System.out.println("QA NOTE: nav_logs not in built resources yet (logging agent in flight)");
-        }
+        assertNull("no drawer root in MainActivity",
+                a.findViewById(idByName(a, "drawer_layout")));
+        // The destinations moved: exit + theme live in the Home
+        // header, the rest in Settings (see QaLoginHeaderRobolectricTest).
+        assertNotNull("header exit button", a.findViewById(R.id.home_exit_button));
+        assertNotNull("header theme button", a.findViewById(R.id.home_theme_button));
+        System.out.println("QA drawer absence OK");
     }
 
     @Test
@@ -117,11 +92,10 @@ public class QaRobolectricTest {
             "activity_qrcode_light", "activity_qrcode_dark",
             "activity_split_light", "activity_split_dark",
             "dialog_app_update",
-            "installedapp_item", "nav_drawer_header",
+            "installedapp_item", "activity_login_light", "activity_login_dark",
             "server_item_light", "server_item_dark",
             "layout_progress_bar_with_text",
             "layout_progress_bar_autoconn",
-            "switch_layout_theme",
         };
         int[] themes = {
             com.hamkar.v2plus.R.style.Theme_V2PLUS,

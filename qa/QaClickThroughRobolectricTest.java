@@ -6,16 +6,10 @@ import static org.junit.Assert.fail;
 
 import android.content.Intent;
 import android.os.Looper;
-import android.view.Menu;
-import android.view.MenuItem;
 import android.view.View;
 import android.widget.EditText;
-import androidx.appcompat.view.menu.MenuBuilder;
-import androidx.core.view.GravityCompat;
-import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
-import com.google.android.material.navigation.NavigationView;
 import com.hamkar.v2plus.R;
 import com.hamkar.v2plus.core.AppState;
 import com.hamkar.v2plus.data.SettingsStore;
@@ -41,15 +35,14 @@ import org.robolectric.shadows.ShadowToast;
 /**
  * Click-through QA: launches the real MainActivity and clicks every
  * user-facing entry point — home cards/FAB/test bar, bottom
- * navigation, toolbar actions, drawer items, Locations tabs, search,
+ * navigation, the Home header buttons, Locations tabs, search,
  * country expand/collapse and server rows — asserting no exception
  * and the expected panel/state change. This is the suite that would
  * have caught "crashes wherever you tap" before release: Robolectric
  * inflation tests alone never fire the listeners.
  *
- * Deliberately NOT clicked: drawer Exit (finishAffinity ends the
- * host) and Remove subscription (destructive confirm flow); both are
- * covered by menu-presence assertions in QaRobolectricTest.
+ * Deliberately NOT clicked: header Exit (finishAffinity ends the
+ * host) — covered in QaLoginHeaderRobolectricTest.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 36)
@@ -266,127 +259,23 @@ public class QaClickThroughRobolectricTest {
         System.out.println("QA click-through auto-connect gate OK");
     }
 
-    // ---- Toolbar --------------------------------------------------------
+    // ---- Header ---------------------------------------------------------
 
     @Test
-    public void toolbarActions_noCrashAndStartActivities() {
+    public void headerActions_noCrashAndStartActivities() {
         MainActivity a = launchMain();
-        Menu menu = new MenuBuilder(a);
-        assertTrue(a.onCreateOptionsMenu(menu));
 
-        selectMenuItem(a, menu, R.id.top_update, "top_update (no token)");
-        selectMenuItem(a, menu, R.id.top_ping, "top_ping (offline)");
+        // Update with no token: the shared update path answers with
+        // its guard toast, no crash, no activity.
+        click(a.findViewById(R.id.home_update_button), "home_update_button (no token)");
 
-        // Clipboard import with an empty clipboard -> import sheet.
-        selectMenuItem(a, menu, R.id.top_clipboard, "top_clipboard (empty clipboard)");
-        idle();
-
-        selectMenuItem(a, menu, R.id.top_editsub, "top_editsub");
-        Intent edit = Shadows.shadowOf(a).getNextStartedActivity();
-        assertNotNull("top_editsub starts an activity", edit);
-        assertTrue("top_editsub opens EditTokenActivity",
-                String.valueOf(edit.getComponent()).contains("EditTokenActivity"));
-
-        selectMenuItem(a, menu, R.id.top_qrcode, "top_qrcode");
-        Intent qr = Shadows.shadowOf(a).getNextStartedActivity();
-        assertNotNull("top_qrcode starts an activity", qr);
-        assertTrue("top_qrcode opens QrCodeActivity",
-                String.valueOf(qr.getComponent()).contains("QrCodeActivity"));
-        System.out.println("QA click-through toolbar OK");
-    }
-
-    private void selectMenuItem(MainActivity a, Menu menu, int id, String label) {
-        MenuItem item = menu.findItem(id);
-        assertNotNull("menu item: " + label, item);
-        try {
-            assertTrue("handled: " + label, a.onOptionsItemSelected(item));
-        } catch (Throwable t) {
-            throw new AssertionError("CLICK CRASH at " + label + ": " + t, t);
-        }
-        idle();
-    }
-
-    // ---- Drawer ---------------------------------------------------------
-
-    @Test
-    public void drawerItems_startActivities() {
-        // Drawer Logs item is gated behind Developer Mode (1.2.9);
-        // see homeClickables_switchPanelsAndStartActivities.
-        SettingsStore.INSTANCE.setDeveloperMode(true);
-        MainActivity a = launchMain();
-        DrawerLayout drawer = a.findViewById(R.id.drawer_layout);
-        NavigationView navView = a.findViewById(R.id.nav_view);
-        assertNotNull(drawer);
-        assertNotNull(navView);
-        drawer.openDrawer(GravityCompat.START);
-        idleFor(500);
-        // Note: DrawerLayout's open state does not settle under
-        // Robolectric (no real layout pass/animation clock), so the
-        // open state itself is not asserted; the item invocations
-        // below are the click-through under test.
-
-        assertDrawerOpens(a, navView, R.id.nav_settings, "SettingsActivity", "nav_settings");
-        assertDrawerOpens(a, navView, R.id.nav_split, "PerAppTunnelingActivity", "nav_split");
-        assertDrawerOpens(a, navView, R.id.nav_logs, "LogActivity", "nav_logs");
-
-        // Dark-mode item itself is inert (its switch is the control).
-        MenuItem dark = navView.getMenu().findItem(R.id.nav_darkmode);
-        assertNotNull(dark);
-        assertFalse("nav_darkmode item click is inert",
-                a.onNavigationItemSelected(dark));
-
-        // Software update check: network in Robolectric is fake/offline;
-        // the call must return without crashing the main thread.
-        MenuItem update = navView.getMenu().findItem(R.id.nav_app_update);
-        assertNotNull(update);
-        try {
-            a.onNavigationItemSelected(update);
-        } catch (Throwable t) {
-            throw new AssertionError("CLICK CRASH at nav_app_update: " + t, t);
-        }
-        idle();
-        assertFalse(a.isFinishing());
-        System.out.println("QA click-through drawer OK");
-    }
-
-    private void assertDrawerOpens(MainActivity a, NavigationView navView, int id,
-                                   String activityName, String label) {
-        MenuItem item = navView.getMenu().findItem(id);
-        assertNotNull("drawer item: " + label, item);
-        try {
-            assertTrue("handled: " + label, a.onNavigationItemSelected(item));
-        } catch (Throwable t) {
-            throw new AssertionError("CLICK CRASH at " + label + ": " + t, t);
-        }
-        idle();
-        Intent intent = Shadows.shadowOf(a).getNextStartedActivity();
-        assertNotNull(label + " starts an activity", intent);
-        assertTrue(label + " opens " + activityName,
-                String.valueOf(intent.getComponent()).contains(activityName));
-    }
-
-    @Test
-    public void drawerThemeSwitch_togglesStoredMode() {
-        MainActivity a = launchMain();
-        NavigationView navView = a.findViewById(R.id.nav_view);
-        MenuItem dark = navView.getMenu().findItem(R.id.nav_darkmode);
-        assertNotNull(dark);
-        assertNotNull("dark-mode switch action view", dark.getActionView());
-        View switchView = dark.getActionView().findViewById(R.id.nav_theme_switch);
-        boolean before = SettingsStore.INSTANCE.getDarkModeState();
-        try {
-            click(switchView, "nav_theme_switch");
-        } catch (AssertionError e) {
-            // performClick may return false for a Switch toggled via its
-            // own listener path; state assertion below is the real check.
-            if (SettingsStore.INSTANCE.getDarkModeState() == before) throw e;
-        }
-        idle();
-        assertEquals("theme switch flips stored dark mode",
-                !before, SettingsStore.INSTANCE.getDarkModeState());
-        // Restore for other tests (same JVM): flip back via the store.
-        SettingsStore.INSTANCE.setDarkModeState(before);
-        AppState.INSTANCE.setDarkMode(before);
+        // Traffic: opens Settings (subscription info lives there).
+        click(a.findViewById(R.id.home_traffic_button), "home_traffic_button");
+        Intent settings = Shadows.shadowOf(a).getNextStartedActivity();
+        assertNotNull("traffic starts an activity", settings);
+        assertTrue("traffic opens SettingsActivity",
+                String.valueOf(settings.getComponent()).contains("SettingsActivity"));
+        System.out.println("QA click-through header OK");
     }
 
     // ---- Locations --------------------------------------------------------

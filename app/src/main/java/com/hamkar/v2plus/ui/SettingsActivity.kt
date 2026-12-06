@@ -1,5 +1,6 @@
 package com.hamkar.v2plus.ui
 
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -218,6 +219,37 @@ class SettingsActivity : AppCompatActivity() {
                     "Traffic: ${SettingsStore.traffic} · Expires: ${SettingsStore.endDate}"
                 }
 
+            // Token flows for existing users live here now (the
+            // three-dot overflow that used to carry them is gone):
+            // Edit Token, clipboard import and QR import. MainActivity
+            // re-syncs on resume when the token changed underneath it.
+            findPreference<Preference>("editToken")
+                ?.setOnPreferenceClickListener {
+                    startActivity(
+                        Intent(requireContext(), EditTokenActivity::class.java),
+                    )
+                    true
+                }
+            findPreference<Preference>("importClipboard")
+                ?.setOnPreferenceClickListener {
+                    val clipboard = requireContext()
+                        .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    val text = clipboard.primaryClip
+                        ?.takeIf { it.itemCount > 0 }
+                        ?.getItemAt(0)
+                        ?.coerceToText(requireContext())
+                        ?.toString() ?: ""
+                    ClipboardImportSheet.show(requireActivity(), text)
+                    true
+                }
+            findPreference<Preference>("importQr")
+                ?.setOnPreferenceClickListener {
+                    startActivity(
+                        Intent(requireContext(), QrCodeActivity::class.java),
+                    )
+                    true
+                }
+
             // Developer mode gates the Logs row here (and the
             // bottom-nav Logs tab in MainActivity reads the same
             // SettingsStore.developerMode flag).
@@ -387,6 +419,14 @@ class SettingsActivity : AppCompatActivity() {
 
         override fun onResume() {
             super.onResume()
+            // The token may have changed in Edit Token / QR import
+            // launched from this screen: refresh the info summary.
+            findPreference<Preference>("subscriptionInfo")?.summary =
+                if (SettingsStore.subToken.isNullOrEmpty()) {
+                    "No subscription added"
+                } else {
+                    "Traffic: ${SettingsStore.traffic} · Expires: ${SettingsStore.endDate}"
+                }
             // Refresh after returning from the system dialog.
             findPreference<Preference>("batteryOptimization")?.let { pref ->
                 val pm = try {

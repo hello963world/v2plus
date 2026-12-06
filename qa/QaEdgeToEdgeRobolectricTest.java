@@ -71,7 +71,7 @@ public class QaEdgeToEdgeRobolectricTest {
     @Test
     public void insets_topGoesToHeroHeaderAndProgress_notToContainer() {
         MainActivity a = launch().get();
-        View root = a.findViewById(R.id.drawer_layout);
+        View root = a.findViewById(R.id.main_root);
         assertNotNull(root);
         WindowInsetsCompat insets = new WindowInsetsCompat.Builder()
             .setInsets(

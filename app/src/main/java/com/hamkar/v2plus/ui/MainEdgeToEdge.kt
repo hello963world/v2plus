@@ -5,7 +5,6 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.drawerlayout.widget.DrawerLayout
 import com.hamkar.v2plus.R
 
 /**
@@ -32,14 +31,14 @@ import com.hamkar.v2plus.R
  *   by the page colour (set in the layouts), so the connecting
  *   state shows no transparent gap above the hero.
  *
- * The full-screen progress overlay and the drawer keep the shared
- * helper's treatment (full top inset), and the system-bar insets
- * are consumed exactly like the helper does, so descendants never
+ * The full-screen progress overlay keeps the shared helper's
+ * treatment (full top inset), and the system-bar insets are
+ * consumed exactly like the helper does, so descendants never
  * apply them twice. Call after setContentView().
  */
 fun MainActivity.applyMainEdgeToEdge() {
     WindowCompat.setDecorFitsSystemWindows(window, false)
-    val root = findViewById<DrawerLayout>(R.id.drawer_layout) ?: return
+    val root = findViewById<View>(R.id.main_root) ?: return
     val container = findViewById<View>(R.id.main_content)?.parent as? View ?: return
     val tops = listOfNotNull(
         findViewById<View>(R.id.home_hero),
@@ -48,7 +47,6 @@ fun MainActivity.applyMainEdgeToEdge() {
     ).map { TopInsetPadding(it) }
     val containerBase = PaddingSnapshot(container)
     val overlayBase = findViewById<View>(R.id.llProgressBar)?.let { PaddingSnapshot(it) }
-    val drawerBase = findViewById<View>(R.id.nav_view)?.let { PaddingSnapshot(it) }
     ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
         val bars = insets.getInsets(SYSTEM_BAR_TYPES)
         // Container: sides + bottom only. The top inset moves to the
@@ -62,9 +60,6 @@ fun MainActivity.applyMainEdgeToEdge() {
         )
         overlayBase?.apply(
             left = bars.left, top = bars.top, right = bars.right, bottom = 0,
-        )
-        drawerBase?.apply(
-            left = 0, top = bars.top, right = 0, bottom = bars.bottom,
         )
         tops.forEach { it.applyTop(bars.top) }
         WindowInsetsCompat.Builder(insets)

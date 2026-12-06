@@ -98,6 +98,15 @@
     <string name="app_update_beta_not_newer_message">The newest beta (%1$s) is not newer than your installed version (%2$s), so it cannot be installed over it.</string>
     <string name="app_update_check_stable">Check stable instead</string>
 
+    <!-- Login page (first run / after the token is removed) -->
+    <string name="login_title">Log in</string>
+    <string name="login_subtitle">Enter your subscription token to continue.</string>
+    <string name="login_action">Log in</string>
+    <string name="login_scan_qr">Scan QR code</string>
+    <string name="header_traffic">Subscription traffic</string>
+    <string name="header_theme_toggle">Toggle dark mode</string>
+    <string name="header_exit">Exit app</string>
+
     <!-- Token import (edit page + clipboard sheet) -->
     <string name="token_title">Subscription token</string>
     <string name="token_subtitle">Paste your token, check it and save</string>

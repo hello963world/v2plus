@@ -27,6 +27,9 @@
 
     <PreferenceCategory android:key="cat_subscription" android:title="Subscription" android:layout="@layout/preference_category_express">
         <Preference android:layout="@layout/preference_express" android:icon="@drawable/ic_traffic" android:title="Subscription info" android:summary="No subscription added" android:key="subscriptionInfo" android:selectable="false" />
+        <Preference android:layout="@layout/preference_express" android:icon="@drawable/ic_pencil" android:title="Edit token" android:summary="Change the subscription token" android:key="editToken" />
+        <Preference android:layout="@layout/preference_express" android:icon="@drawable/ic_clipboard" android:title="Import from clipboard" android:summary="Import a token copied to the clipboard" android:key="importClipboard" />
+        <Preference android:layout="@layout/preference_express" android:icon="@drawable/ic_qr_code" android:title="Scan QR code" android:summary="Import a token from a QR code" android:key="importQr" />
     </PreferenceCategory>
 
     <PreferenceCategory android:key="cat_advanced" android:title="Advanced" android:layout="@layout/preference_category_express">

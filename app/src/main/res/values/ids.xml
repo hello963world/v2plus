@@ -32,17 +32,6 @@
     <item type="id" name="main_content"/>
     <item type="id" name="main_toolbar_dark"/>
     <item type="id" name="main_toolbar_white"/>
-    <item type="id" name="nav_darkmode"/>
-    <item type="id" name="nav_date"/>
-    <item type="id" name="nav_exit"/>
-    <item type="id" name="nav_rmsub"/>
-    <item type="id" name="nav_settings"/>
-    <item type="id" name="nav_split"/>
-    <item type="id" name="nav_sub_title"/>
-    <item type="id" name="nav_theme_switch"/>
-    <item type="id" name="nav_token"/>
-    <item type="id" name="nav_traffic"/>
-    <item type="id" name="nav_view"/>
     <item type="id" name="pbText"/>
     <item type="id" name="progressBar"/>
     <item type="id" name="qrcode_toolbar_dark"/>
@@ -53,12 +42,7 @@
     <item type="id" name="textView3"/>
     <item type="id" name="top_bypass_reset"/>
     <item type="id" name="top_bypass_save"/>
-    <item type="id" name="top_clipboard"/>
-    <item type="id" name="top_editsub"/>
     <item type="id" name="top_galley"/>
-    <item type="id" name="top_ping"/>
-    <item type="id" name="top_qrcode"/>
     <item type="id" name="top_savesub"/>
-    <item type="id" name="top_update"/>
     <item type="id" name="tv_test_state"/>
 </resources>

@@ -270,14 +270,14 @@ def stage_robo():
               os.path.join(REPO, "qa/QaFlagAssetsRobolectricTest.java"),
               os.path.join(REPO, "qa/QaSpacingBoundsRobolectricTest.java"),
               os.path.join(REPO, "qa/QaWorldMapRobolectricTest.java"),
-              os.path.join(REPO, "qa/QaDrawerRedesignRobolectricTest.java"),
               os.path.join(REPO, "qa/QaShapeAlignmentRobolectricTest.java"),
               os.path.join(REPO, "qa/QaSettingsIconTintRobolectricTest.java"),
               os.path.join(REPO, "qa/QaEdgeToEdgeRobolectricTest.java"),
               os.path.join(REPO, "qa/QaMotionRobolectricTest.java"),
               os.path.join(REPO, "qa/QaConnectButtonRobolectricTest.java"),
               os.path.join(REPO, "qa/QaDiagnosticsGateRobolectricTest.java"),
-              os.path.join(REPO, "qa/QaNetSecRobolectricTest.java")])
+              os.path.join(REPO, "qa/QaNetSecRobolectricTest.java"),
+              os.path.join(REPO, "qa/QaLoginHeaderRobolectricTest.java")])
     if rc != 0:
         print("ROBO COMPILE FAILED")
         return rc
@@ -303,10 +303,11 @@ def stage_robo():
         "QaPanelReentryRobolectricTest", "QaPerAppHeaderRobolectricTest",
         "QaLayoutDumpRobolectricTest", "QaFlagAssetsRobolectricTest",
         "QaSpacingBoundsRobolectricTest", "QaWorldMapRobolectricTest",
-        "QaDrawerRedesignRobolectricTest", "QaShapeAlignmentRobolectricTest",
+        "QaShapeAlignmentRobolectricTest",
         "QaSettingsIconTintRobolectricTest", "QaEdgeToEdgeRobolectricTest",
         "QaMotionRobolectricTest", "QaConnectButtonRobolectricTest",
         "QaDiagnosticsGateRobolectricTest", "QaNetSecRobolectricTest",
+        "QaLoginHeaderRobolectricTest",
     ]
     return run(cmd)
 

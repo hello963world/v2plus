@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Login page (ExpressVPN-style entry screen): shown when no
+     subscription token is saved. App mark, title, ONE token input
+     with a paste affordance, a primary Log in button and a separate
+     Scan QR code button. Light/dark pair: the two files are
+     structurally identical (see script/layout_pair_diff.py). -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:orientation="vertical"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?android:attr/colorBackground">
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true">
+        <LinearLayout
+            android:orientation="vertical"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="@dimen/screen_padding_h"
+            android:paddingEnd="@dimen/screen_padding_h"
+            android:paddingTop="@dimen/space_32"
+            android:paddingBottom="@dimen/space_24">
+            <FrameLayout
+                android:layout_width="@dimen/drawer_avatar_size"
+                android:layout_height="@dimen/drawer_avatar_size"
+                android:layout_gravity="center_horizontal"
+                android:background="@drawable/bg_avatar_mark">
+                <ImageView
+                    android:layout_width="@dimen/space_32"
+                    android:layout_height="@dimen/space_32"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_shield_check_white"
+                    android:importantForAccessibility="no"
+                    android:contentDescription="@null" />
+            </FrameLayout>
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_16"
+                android:gravity="center"
+                android:text="@string/login_title"
+                android:textAppearance="@style/TextAppearance.V2PLUS.ToolbarTitle"
+                android:textColor="?attr/colorOnSurface" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_4"
+                android:gravity="center"
+                android:text="@string/login_subtitle"
+                android:textAppearance="@style/TextAppearance.V2PLUS.RowSubtitle" />
+            <LinearLayout
+                android:id="@+id/login_card"
+                android:orientation="vertical"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_24"
+                android:background="@drawable/bg_token_card"
+                android:padding="@dimen/card_padding">
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/login_token_layout"
+                    style="@style/Widget.V2PLUS.TextField.Outlined"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/token_hint"
+                    app:startIconDrawable="@drawable/ic_key"
+                    app:endIconMode="clear_text"
+                    app:boxCornerRadiusTopStart="@dimen/corner_medium" app:boxCornerRadiusTopEnd="@dimen/corner_medium"
+                    app:boxCornerRadiusBottomStart="@dimen/corner_medium" app:boxCornerRadiusBottomEnd="@dimen/corner_medium">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/login_token"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:inputType="text"
+                        android:imeOptions="actionDone"
+                        android:fontFamily="monospace"
+                        android:textAppearance="@style/TextAppearance.V2PLUS.Body" />
+                </com.google.android.material.textfield.TextInputLayout>
+                <TextView
+                    android:id="@+id/login_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_8"
+                    android:visibility="gone"
+                    android:textAppearance="@style/TextAppearance.V2PLUS.Caption"
+                    android:textColor="?attr/colorError" />
+            </LinearLayout>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/login_submit"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/touch_target"
+                android:layout_marginTop="@dimen/space_16"
+                android:text="@string/login_action"
+                app:icon="@drawable/ic_check"
+                app:iconSize="@dimen/button_icon_size"
+                app:iconPadding="@dimen/button_icon_padding"
+                app:cornerRadius="@dimen/corner_xlarge" />
+            <LinearLayout
+                android:orientation="horizontal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_12">
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/login_paste"
+                    style="@style/Widget.V2PLUS.Button.Outlined"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/touch_target"
+                    android:text="@string/token_paste"
+                    app:icon="@drawable/ic_clipboard"
+                    app:iconSize="@dimen/button_icon_size"
+                    app:iconPadding="@dimen/button_icon_padding"
+                    app:cornerRadius="@dimen/corner_xlarge" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/login_qr"
+                    style="@style/Widget.V2PLUS.Button.Outlined"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/touch_target"
+                    android:layout_marginStart="@dimen/space_12"
+                    android:text="@string/login_scan_qr"
+                    app:icon="@drawable/ic_qr_code"
+                    app:iconSize="@dimen/button_icon_size"
+                    app:iconPadding="@dimen/button_icon_padding"
+                    app:cornerRadius="@dimen/corner_xlarge" />
+            </LinearLayout>
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_12"
+                android:layout_marginStart="@dimen/space_4"
+                android:layout_marginEnd="@dimen/space_4"
+                android:text="@string/token_helper"
+                android:textAppearance="@style/TextAppearance.V2PLUS.SectionFooter" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>
