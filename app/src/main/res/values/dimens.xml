@@ -179,10 +179,15 @@
     <!-- ExpressVPN-style home -->
     <dimen name="space_6">6dp</dimen>
     <dimen name="home_hero_height">192dp</dimen>
-    <dimen name="home_power_stage_size">120dp</dimen>
-    <dimen name="home_power_size">84dp</dimen>
-    <dimen name="home_power_icon_size">36dp</dimen>
-    <dimen name="home_power_overlap">-60dp</dimen>
+    <!-- Connect disc enlarged (owner order Dec 5, 2026): 84 -> 96dp,
+         icon 36 -> 40dp, stage 120 -> 136dp, all on the 4dp grid and
+         keeping the old ratios (disc/stage 0.70, icon/disc ~0.42).
+         Overlap is exactly -stage/2 so the disc centre stays on the
+         hero's bottom edge in every state. -->
+    <dimen name="home_power_stage_size">136dp</dimen>
+    <dimen name="home_power_size">96dp</dimen>
+    <dimen name="home_power_icon_size">40dp</dimen>
+    <dimen name="home_power_overlap">-68dp</dimen>
     <dimen name="home_flag_size">40dp</dimen>
     <dimen name="home_flag_height">30dp</dimen>
     <dimen name="home_card_min_height">56dp</dimen>
