@@ -113,7 +113,10 @@ object SubscriptionFlows {
      */
     fun importToken(rawText: String, fromClipboard: Boolean) {
         val source = if (fromClipboard) "clipboard" else "deep link"
-        val token = TokenParser.extract(rawText)
+        // Defence in depth: cap the (unbounded) clipboard / deep-link
+        // payload before extraction, like every other import entry
+        // point; TokenParser.extract caps again internally.
+        val token = TokenParser.extract(TokenParser.capInput(rawText))
         if (token.isEmpty()) {
             AppLog.w("Subscription", "import from $source: no token found")
             toast(
@@ -573,6 +576,16 @@ object SubscriptionFlows {
         // may point at a superseded entry (or a stale position).
         val selected = SelectionRestore.restoreSelection() ?: run {
             AppLog.w("Connect", "connectSelected: no selected server")
+            // Entry points set the connecting flags before calling
+            // (the QS tile shows "Connecting…", the FAB locks); this
+            // early return owns them, so clear them here — otherwise
+            // a selection that vanished between the caller's own
+            // restore and this one (e.g. a concurrent subscription
+            // import wiping the list) left both stuck until process
+            // restart: FAB refusing with "Please wait…" and the tile
+            // showing Connecting forever.
+            AppState.isConnecting = false
+            AppState.isAutoConnecting = false
             return
         }
         AppLog.i("Connect", "connectSelected: server=${selected.name} proto=${selected.proto} fromTile=$fromTile")

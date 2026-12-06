@@ -94,6 +94,7 @@ def stage_unit():
         os.path.join(main, "ui/FlagResolver.kt"),
         os.path.join(main, "ui/AppUpdateLogic.kt"),
         os.path.join(main, "ui/AppUpdateState.kt"),
+        os.path.join(main, "ui/QrPixelRotation.kt"),
         os.path.join(main, "core/KillSwitchPolicy.kt"),
         os.path.join(main, "core/SelectionRestore.kt"),
         os.path.join(main, "ui/SubscriptionParsing.kt"),
@@ -131,6 +132,7 @@ def stage_unit():
         os.path.join(test, "ui/AppUpdateLogicTest.kt"),
         os.path.join(test, "ui/AppUpdateLogicQaTest.kt"),
         os.path.join(test, "ui/AppUpdateStateTest.kt"),
+        os.path.join(test, "ui/QrPixelRotationTest.kt"),
         os.path.join(test, "ui/AppUpdateUxLogicTest.kt"),
         os.path.join(test, "ui/AppUpdateBetaLogicTest.kt"),
         os.path.join(test, "core/KillSwitchPolicyTest.kt"),
@@ -188,6 +190,7 @@ def stage_unit():
         "com.hamkar.v2plus.ui.AppUpdateLogicTest",
         "com.hamkar.v2plus.ui.AppUpdateLogicQaTest",
         "com.hamkar.v2plus.ui.AppUpdateStateTest",
+        "com.hamkar.v2plus.ui.QrPixelRotationTest",
         "com.hamkar.v2plus.ui.AppUpdateUxLogicTest",
         "com.hamkar.v2plus.ui.AppUpdateBetaLogicTest",
         "com.hamkar.v2plus.core.KillSwitchPolicyTest",
@@ -243,7 +246,8 @@ def stage_robo():
               os.path.join(REPO, "qa/QaClickSecondaryRobolectricTest.java"),
               os.path.join(REPO, "qa/QaDeveloperModeRobolectricTest.java"),
               os.path.join(REPO, "qa/QaSettingsPersistenceRobolectricTest.java"),
-              os.path.join(REPO, "qa/QaSavedStateRestoreRobolectricTest.java")])
+              os.path.join(REPO, "qa/QaSavedStateRestoreRobolectricTest.java"),
+              os.path.join(REPO, "qa/QaFlowFixesRobolectricTest.java")])
     if rc != 0:
         print("ROBO COMPILE FAILED")
         return rc
@@ -265,7 +269,7 @@ def stage_robo():
         "QaClickCrashRobolectricTest", "QaLocationsClickTest",
         "QaClickSecondaryRobolectricTest", "QaDeveloperModeRobolectricTest",
         "QaSettingsPersistenceRobolectricTest",
-        "QaSavedStateRestoreRobolectricTest",
+        "QaSavedStateRestoreRobolectricTest", "QaFlowFixesRobolectricTest",
     ]
     return run(cmd)
 

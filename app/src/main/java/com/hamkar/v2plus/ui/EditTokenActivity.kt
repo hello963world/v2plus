@@ -75,13 +75,19 @@ class EditTokenActivity : AppCompatActivity() {
 
     private fun pasteFromClipboard() {
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val text = clipboard.primaryClip
-            ?.takeIf { it.itemCount > 0 }
-            ?.getItemAt(0)
-            ?.coerceToText(this)
-            ?.toString()
-            ?.trim()
-            .orEmpty()
+        // Cap before the text ever reaches the field: a multi-MB
+        // clipboard payload (a pasted log/config blob) would
+        // otherwise be laid out in the EditText and regex-scanned on
+        // the main thread. The token is 32 chars; ~64 KB of wrapping
+        // text is far more than any real import carries.
+        val text = TokenParser.capInput(
+            clipboard.primaryClip
+                ?.takeIf { it.itemCount > 0 }
+                ?.getItemAt(0)
+                ?.coerceToText(this)
+                ?.toString()
+                ?.trim(),
+        )
         if (text.isEmpty()) {
             showStatus(getString(R.string.token_clipboard_empty), error = true)
             card.errorShake()
