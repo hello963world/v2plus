@@ -242,7 +242,10 @@ class MainActivity : AppCompatActivity(),
         with(Motion) { toolbar.animateIn() }
 
         drawerLayout = findViewById(R.id.drawer_layout)
-        drawerLayout.setScrimColor(ContextCompat.getColor(this, android.R.color.transparent))
+        // A real scrim (faded in by DrawerLayout in proportion to the
+        // slide) — with a transparent scrim the drawer edge cut hard
+        // across the fully bright content and the motion felt dry.
+        drawerLayout.setScrimColor(ContextCompat.getColor(this, R.color.drawer_scrim))
         val toggle = ActionBarDrawerToggle(
             this, drawerLayout, toolbar,
             R.string.navigation_drawer_open, R.string.navigation_drawer_close,
@@ -928,7 +931,11 @@ class MainActivity : AppCompatActivity(),
             skeletonAnimator?.cancel()
             skeletonAnimator = android.animation.ObjectAnimator
                 .ofFloat(skeleton, View.ALPHA, 0.45f, 0.9f).apply {
-                    duration = 650
+                    // Scaled like every other duration in the app and
+                    // eased on the cosine loop curve so the shimmer
+                    // wave has no turnaround kink.
+                    duration = Motion.duration(this@MainActivity, 650)
+                    interpolator = Motion.smoothLoop
                     repeatMode = android.animation.ValueAnimator.REVERSE
                     repeatCount = android.animation.ValueAnimator.INFINITE
                     start()
@@ -1152,8 +1159,26 @@ class MainActivity : AppCompatActivity(),
         com.hamkar.v2plus.core.JankMonitor.setScreen(
             if (locations) "MainActivity/locations" else "MainActivity/home",
         )
-        homePanel?.visibility = if (locations) View.GONE else View.VISIBLE
-        locationsPanel?.visibility = if (locations) View.VISIBLE else View.GONE
+        // Panel switch: the visibility writes stay synchronous (the
+        // bottom-nav sync and the QA suites depend on the end state
+        // being settled when this returns), but the incoming panel no
+        // longer pops in as a hard cut — it fades/slides in over
+        // DUR_PANEL (Motion.animatePanelIn, fade-through pattern).
+        // Only a real change animates; re-entrant or repeat calls
+        // with the same target leave the running entrance alone.
+        val incoming = if (locations) locationsPanel else homePanel
+        val outgoing = if (locations) homePanel else locationsPanel
+        val panelChanged = incoming != null && incoming.visibility != View.VISIBLE
+        outgoing?.animate()?.cancel()
+        outgoing?.alpha = 1f
+        outgoing?.translationX = 0f
+        outgoing?.visibility = View.GONE
+        incoming?.visibility = View.VISIBLE
+        if (panelChanged) {
+            incoming?.let { panel ->
+                with(Motion) { panel.animatePanelIn(forward = locations) }
+            }
+        }
         // ExpressVPN chrome has no app bar on either panel (spec
         // D20): the Home hero and the Locations panel's own header
         // row (layout_locations_header) sit directly under the status
@@ -1220,8 +1245,9 @@ class MainActivity : AppCompatActivity(),
         // Hero gradient follows the state: green while connected or
         // connecting, amber while the kill switch is blocking
         // (spec §1.3), desaturated grey while idle. The background
-        // is only re-set when that state actually flips:
-        // setBackgroundResource re-inflates the gradient drawable.
+        // is only re-set when that state actually flips, and the two
+        // gradients crossfade (Motion.crossfadeBackground) instead of
+        // the previous instant swap.
         val heroDrawable = when {
             AppState.isKillSwitchBlocking -> R.drawable.bg_home_hero_blocked
             AppState.isConnected || AppState.isConnecting ||
@@ -1230,7 +1256,9 @@ class MainActivity : AppCompatActivity(),
         }
         if (lastHeroDrawable != heroDrawable) {
             lastHeroDrawable = heroDrawable
-            views.hero?.setBackgroundResource(heroDrawable)
+            views.hero?.let { hero ->
+                with(Motion) { hero.crossfadeBackground(heroDrawable) }
+            }
         }
         val elapsedSec = elapsedSessionSec()
         views.status.text = when {
@@ -1429,9 +1457,15 @@ class MainActivity : AppCompatActivity(),
             locationsTab, locationsQuery, SettingsStore.recentLocationKeys,
         )
         if (animate) {
-            // One-by-one entrance, same as a subscription update.
+            // Tab switch: the whole list crossfades/slides as one
+            // surface in the tab's direction. The previous behaviour
+            // re-ran the full staggered row entrance on every tab tap,
+            // which re-animated rows the user was already looking at
+            // and read as busy/stiff; the stagger is kept for genuine
+            // content rebuilds (subscription updates).
+            val direction = if (locationsTab == LocationsLogic.Tab.ALL) 1 else -1
             recyclerView.post {
-                with(Motion) { recyclerView.animateRowsInStaggered() }
+                with(Motion) { recyclerView.animateContentIn(direction) }
             }
         }
     }

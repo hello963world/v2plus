@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.TransitionDrawable
 import android.provider.Settings
 import android.util.TypedValue
 import android.view.MotionEvent
@@ -31,7 +32,10 @@ import java.util.WeakHashMap
  *
  * Design goals:
  *  - transform/alpha only (cheap at 120 Hz, no layout thrash),
- *  - short Material-style durations with an emphasized decelerate curve,
+ *  - one token scale (see DUR_* below): panels and entrances get
+ *    enough travel time to read as fluid on a 120 Hz display, micro
+ *    feedback stays short; emphasized curves for travel, a shared
+ *    spring for settles, a cosine curve for seamless loops,
  *  - every duration honours the system animator-duration scale, so a
  *    user who turned animations off (scale 0) gets instant state changes,
  *  - animators are always cancelled before a view/activity goes away.
@@ -43,6 +47,61 @@ object Motion {
 
     /** Material "standard" curve for small state changes. */
     val standard = PathInterpolator(0.2f, 0f, 0f, 1f)
+
+    /** Material "emphasized accelerate": exits leave slowly, then snap away. */
+    val emphasizedAccelerate = PathInterpolator(0.3f, 0f, 0.8f, 0.15f)
+
+    /**
+     * Damped-spring curve shared by the connect button and press
+     * feedback: settles at 1 with one small, chic overshoot. Defined
+     * once here so every springy surface in the app feels identical
+     * (ConnectButtonVisual previously carried its own copy).
+     */
+    val spring = android.view.animation.Interpolator { input ->
+        val t = input.coerceIn(0f, 1f).toDouble()
+        (1.0 - kotlin.math.exp(-5.2 * t) * kotlin.math.cos(10.5 * t)).toFloat()
+    }
+
+    /**
+     * Cosine ease-in-out for INFINITE REVERSE loops (breathing /
+     * pulse waves). A decelerate curve reversed every half-period
+     * has a velocity kink at each turnaround — the visible "tick"
+     * that made the loops feel mechanical. The cosine curve has
+     * zero velocity at both ends, so a reversed loop is seamless.
+     */
+    val smoothLoop = android.view.animation.Interpolator { input ->
+        val t = input.coerceIn(0f, 1f).toDouble()
+        (0.5 - 0.5 * kotlin.math.cos(Math.PI * t)).toFloat()
+    }
+
+    // -- Motion tokens -------------------------------------------------------
+    //
+    // One duration scale for the whole app (base ms, before the
+    // system animator scale is applied by duration()). The previous
+    // system topped out at 250 ms with most transitions at 150-220 ms,
+    // which read as stiff/dry on a 120 Hz panel: motion was over
+    // before the eye could follow it. Panels now get a real travel
+    // time (300 ms), entrances 340 ms, and only true micro-feedback
+    // (press) stays under 150 ms. Nothing exceeds 450 ms.
+    // res/values/motion.xml mirrors these values for the anim XMLs.
+
+    /** Press feedback and other sub-150 ms micro-interactions. */
+    const val DUR_MICRO = 120L
+
+    /** Small fades: label crossfades, quick settles, item removals. */
+    const val DUR_SHORT = 180L
+
+    /** Standard content motion: visibility fades, tints, dialogs. */
+    const val DUR_MEDIUM = 260L
+
+    /** Panel switches (home <-> locations) and other large moves. */
+    const val DUR_PANEL = 300L
+
+    /** Entrances: first-show rises and staggered row arrivals. */
+    const val DUR_ENTER = 340L
+
+    /** Per-row stagger step for entrances (total capped by callers). */
+    const val STAGGER_MS = 40L
 
     // Settings.Global reads go through the content resolver (binder
     // IPC); duration() is called for every animation and row bind,
@@ -90,10 +149,10 @@ object Motion {
     fun RecyclerView.configureSmoothMotion() {
         val ctx = context
         itemAnimator = DefaultItemAnimator().apply {
-            addDuration = duration(ctx, 220)
-            removeDuration = duration(ctx, 160)
-            moveDuration = duration(ctx, 240)
-            changeDuration = duration(ctx, 180)
+            addDuration = duration(ctx, DUR_MEDIUM)
+            removeDuration = duration(ctx, DUR_SHORT)
+            moveDuration = duration(ctx, DUR_PANEL)
+            changeDuration = duration(ctx, DUR_SHORT)
             // Change animations rebind + crossfade the whole row;
             // ping/selection payload updates already animate the
             // changed views themselves, so the animator-level
@@ -131,7 +190,7 @@ object Motion {
 
     /** Fade + gentle rise, used for the toolbar / test bar on launch. */
     fun View.animateIn(delayMs: Long = 0L, riseDp: Float = 12f) {
-        val total = duration(context, 320)
+        val total = duration(context, DUR_ENTER)
         if (total == 0L) {
             alpha = 1f
             translationY = 0f
@@ -152,7 +211,7 @@ object Motion {
     /** Crossfade a label when its text actually changes. */
     fun TextView.setTextAnimated(newText: CharSequence) {
         if (text?.toString() == newText.toString()) return
-        val total = duration(context, 160)
+        val total = duration(context, DUR_SHORT)
         if (total == 0L || !isShown) {
             text = newText
             alpha = 1f
@@ -176,7 +235,7 @@ object Motion {
 
     /** Fade/slide a view in or out without leaving it half-transparent. */
     fun View.setVisibleAnimated(visible: Boolean) {
-        val total = duration(context, 220)
+        val total = duration(context, DUR_MEDIUM)
         animate().cancel()
         if (total == 0L) {
             visibility = if (visible) View.VISIBLE else View.GONE
@@ -201,7 +260,7 @@ object Motion {
                 .alpha(0f)
                 .translationY(8f * resources.displayMetrics.density)
                 .setDuration(total)
-                .setInterpolator(standard)
+                .setInterpolator(emphasizedAccelerate)
                 .withEndAction {
                     visibility = View.GONE
                     alpha = 1f
@@ -209,6 +268,88 @@ object Motion {
                 }
                 .start()
         }
+    }
+
+    /**
+     * Panel-switch entrance (home <-> locations): the incoming panel
+     * fades in while travelling a short distance from the side it
+     * conceptually comes from — locations from the end side, home
+     * back from the start side (mirrored in RTL). The outgoing panel
+     * is already GONE (showPanel's synchronous visibility writes are
+     * asserted by tests and by the bottom-nav sync), so this is a
+     * Material "fade through": no hard content pop, the new panel
+     * materialises with motion instead of snapping in. Transform /
+     * alpha only; with animations disabled the panel is simply at
+     * rest. Call ONLY when the panel actually changed visibility.
+     */
+    fun View.animatePanelIn(forward: Boolean) {
+        val total = duration(context, DUR_PANEL)
+        animate().cancel()
+        if (total == 0L) {
+            alpha = 1f
+            translationX = 0f
+            return
+        }
+        val rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
+        var offset = 20f * resources.displayMetrics.density
+        if (forward == rtl) offset = -offset
+        alpha = 0f
+        translationX = offset
+        animate()
+            .alpha(1f)
+            .translationX(0f)
+            .setDuration(total)
+            .setInterpolator(emphasizedDecelerate)
+            .start()
+    }
+
+    /**
+     * Content-swap entrance for an already-visible container whose
+     * contents were just replaced (locations tab switch): a shorter,
+     * subtler version of the panel move — fade + 14 dp travel in
+     * [direction] (+1 = from the end side, -1 = from the start side,
+     * pre-orientation; RTL is resolved here).
+     */
+    fun View.animateContentIn(direction: Int) {
+        val total = duration(context, DUR_MEDIUM)
+        animate().cancel()
+        if (total == 0L) {
+            alpha = 1f
+            translationX = 0f
+            return
+        }
+        val rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
+        var offset = 14f * resources.displayMetrics.density * direction
+        if (rtl) offset = -offset
+        alpha = 0f
+        translationX = offset
+        animate()
+            .alpha(1f)
+            .translationX(0f)
+            .setDuration(total)
+            .setInterpolator(emphasizedDecelerate)
+            .start()
+    }
+
+    /**
+     * Crossfade a view's background drawable to [newRes] (hero
+     * gradient state changes): the old and new gradients blend over
+     * DUR_PANEL instead of the previous instant setBackgroundResource
+     * swap. With animations disabled the new background is set
+     * directly. Draw-only — no layout, no transform.
+     */
+    fun View.crossfadeBackground(newRes: Int) {
+        val total = duration(context, DUR_PANEL)
+        val newDrawable = ContextCompat.getDrawable(context, newRes) ?: return
+        val old = background
+        if (total == 0L || old == null) {
+            background = newDrawable
+            return
+        }
+        val transition = TransitionDrawable(arrayOf(old, newDrawable))
+        transition.isCrossFadeEnabled = true
+        background = transition
+        transition.startTransition(total.toInt())
     }
 
     /**
@@ -220,7 +361,7 @@ object Motion {
     fun RecyclerView.animateRowsInStaggered() {
         if (!animationsEnabled(context)) return
         val rise = 18f * resources.displayMetrics.density
-        val rowDuration = duration(context, 340)
+        val rowDuration = duration(context, DUR_ENTER)
         for (i in 0 until childCount) {
             val child = getChildAt(i)
             child.animate().cancel()
@@ -229,7 +370,7 @@ object Motion {
             child.animate()
                 .alpha(1f)
                 .translationY(0f)
-                .setStartDelay(minOf(i * 50L, 400L))
+                .setStartDelay(minOf(i * STAGGER_MS, 320L))
                 .setDuration(rowDuration)
                 .setInterpolator(emphasizedDecelerate)
                 .start()
@@ -238,7 +379,7 @@ object Motion {
 
     /** Small press/selection pulse on a list row (transform only). */
     fun View.pulse() {
-        val total = duration(context, 180)
+        val total = duration(context, DUR_MEDIUM)
         if (total == 0L) return
         animate().cancel()
         scaleX = 0.985f
@@ -247,7 +388,7 @@ object Motion {
             .scaleX(1f)
             .scaleY(1f)
             .setDuration(total)
-            .setInterpolator(emphasizedDecelerate)
+            .setInterpolator(spring)
             .start()
     }
 
@@ -260,7 +401,7 @@ object Motion {
      */
     fun FloatingActionButton.animateState(tint: ColorStateList, show: Boolean) {
         (getTag(fabTintAnimatorKey) as? ValueAnimator)?.cancel()
-        val total = duration(context, 260)
+        val total = duration(context, DUR_MEDIUM)
         val from = backgroundTintList?.defaultColor ?: Color.TRANSPARENT
         val to = tint.defaultColor
         if (total == 0L || from == to) {
@@ -281,15 +422,17 @@ object Motion {
                 show()
             }
             // Subtle bounce on every show (connect/disconnect morph),
-            // transform only, no shadow/elevation change.
+            // transform only, no shadow/elevation change. The settle
+            // leg runs on the shared spring so the FAB lands with the
+            // same soft overshoot as the connect glyph itself.
             animate().cancel()
             animate().scaleX(1.07f).scaleY(1.07f)
-                .setDuration(duration(context, 150))
+                .setDuration(duration(context, DUR_SHORT))
                 .setInterpolator(emphasizedDecelerate)
                 .withEndAction {
                     animate().scaleX(1f).scaleY(1f)
-                        .setDuration(duration(context, 190))
-                        .setInterpolator(standard)
+                        .setDuration(duration(context, DUR_MEDIUM))
+                        .setInterpolator(spring)
                         .start()
                 }
                 .start()
@@ -400,7 +543,7 @@ object Motion {
      */
     fun View.stopIconSpin(success: Boolean?) {
         replaceLoopAnimator(null)
-        val total = duration(context, 240)
+        val total = duration(context, DUR_MEDIUM)
         alpha = 1f
         if (total == 0L) {
             rotation = 0f
@@ -423,7 +566,7 @@ object Motion {
 
     /** Brief scale pop signalling success (check-morph substitute). */
     fun View.successPop() {
-        val total = duration(context, 280)
+        val total = duration(context, DUR_MEDIUM)
         if (total == 0L) return
         animate().cancel()
         scaleX = 1f; scaleY = 1f
@@ -431,13 +574,13 @@ object Motion {
             .setInterpolator(emphasizedDecelerate)
             .withEndAction {
                 animate().scaleX(1f).scaleY(1f).setDuration(total / 2)
-                    .setInterpolator(standard).start()
+                    .setInterpolator(spring).start()
             }.start()
     }
 
     /** Subtle horizontal shake signalling failure. */
     fun View.errorShake() {
-        val total = duration(context, 320)
+        val total = duration(context, DUR_PANEL)
         if (total == 0L) return
         val amp = 3f * resources.displayMetrics.density
         animate().cancel()
@@ -463,7 +606,7 @@ object Motion {
         alpha = 1f
         val pulse = ObjectAnimator.ofFloat(this, View.SCALE_X, 1f, 1.14f).apply {
             duration = total
-            interpolator = standard
+            interpolator = smoothLoop
             repeatCount = ObjectAnimator.INFINITE
             repeatMode = ObjectAnimator.REVERSE
             addUpdateListener {
@@ -479,7 +622,7 @@ object Motion {
     /** Stop the ping pulse and settle; success pop / error shake as above. */
     fun View.stopPulseLoop(success: Boolean?) {
         replaceLoopAnimator(null)
-        val total = duration(context, 200)
+        val total = duration(context, DUR_SHORT)
         alpha = 1f
         if (total == 0L) {
             scaleX = 1f; scaleY = 1f
@@ -504,7 +647,7 @@ object Motion {
      */
     fun View.installPressFeedback() {
         setOnTouchListener { view, event ->
-            val total = duration(view.context, 140)
+            val total = duration(view.context, DUR_MICRO)
             if (total > 0L) {
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> view.animate().cancel().let {
@@ -513,8 +656,8 @@ object Motion {
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
                         view.animate().scaleX(1f).scaleY(1f)
-                            .setDuration(duration(view.context, 220))
-                            .setInterpolator(emphasizedDecelerate).start()
+                            .setDuration(duration(view.context, DUR_MEDIUM))
+                            .setInterpolator(spring).start()
                 }
             }
             false
@@ -527,7 +670,7 @@ object Motion {
         if (total == 0L) return
         val pulse = ObjectAnimator.ofFloat(this, View.SCALE_X, 1f, 1.06f).apply {
             duration = total
-            interpolator = standard
+            interpolator = smoothLoop
             repeatCount = ObjectAnimator.INFINITE
             repeatMode = ObjectAnimator.REVERSE
             addUpdateListener { scaleY = it.animatedValue as Float }
@@ -542,7 +685,7 @@ object Motion {
         if (total == 0L) return
         val pulse = ObjectAnimator.ofFloat(this, View.ALPHA, 1f, 0.72f).apply {
             duration = total
-            interpolator = standard
+            interpolator = smoothLoop
             repeatCount = ObjectAnimator.INFINITE
             repeatMode = ObjectAnimator.REVERSE
         }

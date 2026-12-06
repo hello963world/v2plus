@@ -11,13 +11,10 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.MotionEvent
 import android.view.animation.Interpolator
-import android.view.animation.PathInterpolator
 import com.github.jorgecastilloprz.ConnectButtonState
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.hamkar.v2plus.R
 import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.exp
 import kotlin.math.sin
 
 /**
@@ -47,13 +44,11 @@ object ConnectButtonVisual {
         ConnectButtonState.BLOCKED -> 0xFFD97706.toInt()
     }
 
-    private val emphasizedDecelerate = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
-
-    /** Damped-spring curve: settles at 1 with one small, chic overshoot. */
-    private val springInterpolator = Interpolator { input ->
-        val t = input.coerceIn(0f, 1f).toDouble()
-        (1.0 - exp(-5.2 * t) * cos(10.5 * t)).toFloat()
-    }
+    // The spring and emphasized curves live in Motion now (one shared
+    // definition for the whole app); these aliases keep the call
+    // sites below unchanged.
+    private val emphasizedDecelerate = Motion.emphasizedDecelerate
+    private val springInterpolator = Motion.spring
 
     /**
      * Install the flat visual once. Material's state-list animator is the

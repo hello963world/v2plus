@@ -6,6 +6,10 @@
      single Express design-token source; ev_* / ev_theme_* are the only
      token prefixes. -->
 <resources>
+    <!-- Drawer scrim: DrawerLayout fades this in proportion to the
+         drawer slide, so the open/close motion reads as one smooth
+         gesture instead of a hard-edged panel over bright content. -->
+    <color name="drawer_scrim">#52000000</color>
     <color name="brand_primary">#ff0f866c</color>
     <color name="brand_teal">#ff54b50e</color>
     <color name="ConfBgDark">#ff16211c</color>
