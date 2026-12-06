@@ -193,7 +193,7 @@ public class QaSettingsPersistenceRobolectricTest {
         SettingsActivity a = launch();
         RecyclerView list = findList(a);
 
-        View irRow = rowByTitle(list, "Iran direct");
+        View irRow = rowByTitle(list, "Iran Direct");
         assertNotNull("Iran Direct row", irRow);
         SwitchCompat irSwitch = switchIn(a, irRow, "Iran Direct");
         assertFalse("Iran Direct switch mirrors stored OFF",
@@ -201,7 +201,7 @@ public class QaSettingsPersistenceRobolectricTest {
         assertFalse("Iran Direct preference mirrors stored OFF",
             preference(a, "isIrDirect").isChecked());
 
-        View ksRow = rowByTitle(list, "Kill switch");
+        View ksRow = rowByTitle(list, "Kill Switch");
         assertNotNull("Kill switch row", ksRow);
         SwitchCompat ksSwitch = switchIn(a, ksRow, "Kill switch");
         assertTrue("Kill switch switch mirrors stored ON",
@@ -216,7 +216,7 @@ public class QaSettingsPersistenceRobolectricTest {
         RecyclerView list = findList(a);
 
         // --- Iran Direct: ON -> OFF -> ON ---
-        View irRow = rowByTitle(list, "Iran direct");
+        View irRow = rowByTitle(list, "Iran Direct");
         assertNotNull("Iran Direct row", irRow);
         try {
             irRow.performClick();
@@ -231,7 +231,7 @@ public class QaSettingsPersistenceRobolectricTest {
         assertFalse("preference checked OFF",
             preference(a, "isIrDirect").isChecked());
         nextFrame(list);
-        irRow = rowByTitle(list, "Iran direct");
+        irRow = rowByTitle(list, "Iran Direct");
         assertNotNull("Iran Direct row after frame", irRow);
         assertFalse("switch widget shows OFF after toggle",
             switchIn(a, irRow, "Iran Direct").isChecked());
@@ -243,13 +243,13 @@ public class QaSettingsPersistenceRobolectricTest {
         assertTrue("consumer (AppState) sees Iran Direct ON",
             AppState.INSTANCE.getIrDirectState());
         nextFrame(list);
-        irRow = rowByTitle(list, "Iran direct");
+        irRow = rowByTitle(list, "Iran Direct");
         assertNotNull("Iran Direct row after second frame", irRow);
         assertTrue("switch widget shows ON after second toggle",
             switchIn(a, irRow, "Iran Direct").isChecked());
 
         // --- Kill switch: ON -> OFF ---
-        View ksRow = rowByTitle(list, "Kill switch");
+        View ksRow = rowByTitle(list, "Kill Switch");
         assertNotNull("Kill switch row", ksRow);
         ksRow.performClick();
         idle();
@@ -260,7 +260,7 @@ public class QaSettingsPersistenceRobolectricTest {
         assertFalse("preference checked OFF",
             preference(a, "isKillSwitchEnabled").isChecked());
         nextFrame(list);
-        ksRow = rowByTitle(list, "Kill switch");
+        ksRow = rowByTitle(list, "Kill Switch");
         assertNotNull("Kill switch row after frame", ksRow);
         assertFalse("switch widget shows OFF after toggle",
             switchIn(a, ksRow, "Kill switch").isChecked());
@@ -270,7 +270,7 @@ public class QaSettingsPersistenceRobolectricTest {
     public void toggledValueSurvivesActivityRecreate() {
         SettingsActivity a = launch();
         RecyclerView list = findList(a);
-        View irRow = rowByTitle(list, "Iran direct");
+        View irRow = rowByTitle(list, "Iran Direct");
         assertNotNull("Iran Direct row", irRow);
         irRow.performClick();
         idle();
@@ -280,7 +280,7 @@ public class QaSettingsPersistenceRobolectricTest {
         // (this is the exact "I toggled it and it reverted" flow).
         SettingsActivity b = launch();
         RecyclerView list2 = findList(b);
-        View irRow2 = rowByTitle(list2, "Iran direct");
+        View irRow2 = rowByTitle(list2, "Iran Direct");
         assertNotNull("Iran Direct row after recreate", irRow2);
         assertFalse("switch still OFF after leaving and returning",
             switchIn(b, irRow2, "Iran Direct").isChecked());
