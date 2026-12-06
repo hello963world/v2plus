@@ -321,7 +321,11 @@ class SettingsActivity : AppCompatActivity() {
                 isPersistent = false
                 key = "batteryOptimization"
                 title = "Battery optimization"
-                setIcon(R.drawable.ic_power)
+                // ic_power_settings, not ic_power: ic_power's stroke is
+                // hardcoded white (correct for the FAB glyph and the
+                // notification icon, invisible on the light settings card).
+                // The settings variant tints from colorOnSurfaceVariant.
+                setIcon(R.drawable.ic_power_settings)
                 summary = if (exempt()) {
                     "Unrestricted: the VPN will not be killed in the background"
                 } else {

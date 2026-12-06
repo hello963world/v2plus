@@ -327,7 +327,7 @@
         <item name="boxCornerRadiusBottomStart">0dp</item>
         <item name="boxCornerRadiusBottomEnd">0dp</item>
         <item name="boxStrokeColor">?attr/colorPrimary</item>
-        <item name="boxStrokeWidth">1dp</item>
+        <item name="boxStrokeWidth">@dimen/hairline</item>
         <item name="boxStrokeWidthFocused">2dp</item>
         <item name="hintTextColor">?attr/colorOnSurfaceVariant</item>
         <item name="hintTextAppearance">@style/TextAppearance.V2PLUS.Caption</item>

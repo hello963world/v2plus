@@ -12,7 +12,7 @@
     </PreferenceCategory>
 
     <PreferenceCategory android:key="cat_routing" android:title="Routing" android:layout="@layout/preference_category_express">
-        <SwitchPreferenceCompat android:layout="@layout/preference_express" app:widgetLayout="@layout/preference_widget_switch_express" android:icon="@drawable/ic_route_white" android:title="Iran Direct" android:summary="Iranian sites bypass the tunnel" android:key="isIrDirect" android:defaultValue="true" />
+        <SwitchPreferenceCompat android:layout="@layout/preference_express" app:widgetLayout="@layout/preference_widget_switch_express" android:icon="@drawable/ic_route" android:title="Iran Direct" android:summary="Iranian sites bypass the tunnel" android:key="isIrDirect" android:defaultValue="true" />
     </PreferenceCategory>
 
     <PreferenceCategory android:key="cat_dns" android:title="DNS" android:layout="@layout/preference_category_express" />
