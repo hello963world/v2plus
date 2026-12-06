@@ -787,6 +787,11 @@ class MainActivity : AppCompatActivity(),
         )
         popup.menu.findItem(R.id.top_update)?.isVisible = false
         popup.menu.findItem(R.id.top_ping)?.isVisible = false
+        // The three import entries carry Lucide icons like every
+        // other option row in the app; AppCompat hides popup icons
+        // unless forced. The popup surface itself comes from the
+        // unified Widget.V2PLUS.PopupMenu theme style.
+        popup.setForceShowIcon(true)
         popup.setOnMenuItemClickListener { item -> onOptionsItemSelected(item) }
         popup.show()
     }
