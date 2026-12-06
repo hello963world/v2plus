@@ -18,7 +18,6 @@
     <item type="id" name="config_name"/>
     <item type="id" name="config_ping"/>
     <item type="id" name="config_proto"/>
-    <item type="id" name="conn_progress_indicator"/>
     <item type="id" name="drawer_layout"/>
     <item type="id" name="editsub_toolbar_dark"/>
     <item type="id" name="editsub_toolbar_light"/>

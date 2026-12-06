@@ -6,6 +6,7 @@ import android.widget.Toast
 import com.hamkar.v2plus.MainApplication
 import com.hamkar.v2plus.core.log.AppLog
 import com.hamkar.v2plus.core.AppState
+import com.hamkar.v2plus.core.ConnectSounds
 import com.hamkar.v2plus.core.CoreBridge
 import com.hamkar.v2plus.core.SelectionRestore
 import com.hamkar.v2plus.core.TokenParser
@@ -742,6 +743,12 @@ object SubscriptionFlows {
                     toast("Connection failed: ${e.message ?: "unknown error"}")
                 }
                 AppState.isConnecting = false
+                // Terminal failure of this attempt (tile attempts are
+                // silent in the UI but the outcome still sounds);
+                // before stopVpn so the FAILED sound wins over the
+                // teardown DISCONNECTED broadcast, which the sound
+                // policy then dedupes.
+                ConnectSounds.onConnectFailed(AppState.appCtx)
                 stopVpnUnlessKillSwitchBlocking()
             }
         }.start()
@@ -758,6 +765,7 @@ object SubscriptionFlows {
         val selected = AppState.selectedConfig ?: run {
             AppState.isConnecting = false
             toast("Connection failed: no server selected")
+            ConnectSounds.onConnectFailed(AppState.appCtx)
             return
         }
         AppState.isAutoConnecting = true
@@ -773,6 +781,7 @@ object SubscriptionFlows {
             AppState.isAutoConnecting = false
             AppState.isConnecting = false
             toast("Connection failed: no servers available")
+            ConnectSounds.onConnectFailed(AppState.appCtx)
             return
         }
         // Submission runs on its own thread with a bounded pool.
@@ -874,6 +883,7 @@ object SubscriptionFlows {
         AppState.isAutoConnecting = false
         AppState.isConnecting = false
         toast("Connection failed: no reachable server")
+        ConnectSounds.onConnectFailed(AppState.appCtx)
         stopVpnUnlessKillSwitchBlocking()
     }
 

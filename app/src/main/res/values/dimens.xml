@@ -153,7 +153,6 @@
     <dimen name="fab_stage_margin_bottom">60dp</dimen>
     <!-- FAB bottom offset = bottom panel (60) + 24 gap. -->
     <dimen name="fab_bottom_offset">84dp</dimen>
-    <dimen name="progress_track">4dp</dimen>
 
     <!-- Update download dialog (sized to never clip at 320dp wide) -->
     <dimen name="update_ring_stage">136dp</dimen>
@@ -199,16 +198,26 @@
     <dimen name="text_nav_label">11sp</dimen>
     <!-- ExpressVPN-style home -->
     <dimen name="space_6">6dp</dimen>
-    <dimen name="home_hero_height">192dp</dimen>
-    <!-- Connect disc enlarged (owner order Dec 5, 2026): 84 -> 96dp,
-         icon 36 -> 40dp, stage 120 -> 136dp, all on the 4dp grid and
-         keeping the old ratios (disc/stage 0.70, icon/disc ~0.42).
-         Overlap is exactly -stage/2 so the disc centre stays on the
-         hero's bottom edge in every state. -->
-    <dimen name="home_power_stage_size">136dp</dimen>
-    <dimen name="home_power_size">96dp</dimen>
-    <dimen name="home_power_icon_size">40dp</dimen>
-    <dimen name="home_power_overlap">-68dp</dimen>
+    <!-- Hero height raised 192 -> 240dp (owner order Dec 5, 2026):
+         the green gradient header gets clearly more vertical room
+         to balance the 160dp connect disc centred on its bottom
+         edge (overlap -114dp, unchanged). One shared token feeds
+         both main layouts; the MainEdgeToEdge top-inset padding is
+         inside this height, so the gradient still fills the band
+         behind the status bar / notch. -->
+    <dimen name="home_hero_height">240dp</dimen>
+    <!-- Connect disc enlarged twice (owner orders Dec 5, 2026):
+         84 -> 96 -> 160dp, icon 36 -> 40 -> 67dp, stage 120 -> 136
+         -> 228dp, keeping the established ratios (disc/stage ~0.70,
+         icon/disc ~0.42; 160/228 = 0.702, 67/160 = 0.419). Overlap
+         is exactly -stage/2 so the disc centre stays on the hero's
+         bottom edge in every state. At 360dp wide the 228dp stage
+         leaves 66dp side margins and its top edge (hero bottom
+         -114dp) still clears the 64dp-tall hamburger zone. -->
+    <dimen name="home_power_stage_size">228dp</dimen>
+    <dimen name="home_power_size">160dp</dimen>
+    <dimen name="home_power_icon_size">67dp</dimen>
+    <dimen name="home_power_overlap">-114dp</dimen>
     <dimen name="home_flag_size">40dp</dimen>
     <dimen name="home_flag_height">40dp</dimen>
     <dimen name="home_card_min_height">56dp</dimen>

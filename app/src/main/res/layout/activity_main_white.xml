@@ -27,15 +27,6 @@
             </com.google.android.material.appbar.MaterialToolbar>
             <View android:layout_width="match_parent" android:layout_height="@dimen/hairline" android:background="?attr/colorOutlineVariant" />
         </com.google.android.material.appbar.AppBarLayout>
-        <com.google.android.material.progressindicator.LinearProgressIndicator
-            android:id="@+id/conn_progress_indicator"
-            android:background="?android:attr/colorBackground"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:indeterminate="true"
-            app:indicatorColor="?attr/colorPrimary"
-            app:trackColor="?attr/colorPrimaryContainer"
-            app:trackThickness="@dimen/progress_track" />
         <androidx.coordinatorlayout.widget.CoordinatorLayout
             android:id="@+id/main_content"
             android:layout_width="match_parent"

@@ -86,6 +86,9 @@ def stage_unit():
         os.path.join(WORK, "aar/material-1.14.0/classes.jar"),
         os.path.join(WORK, "aar/mmkv-1.3.16/classes.jar"),
         os.path.join(WORK, "aar/core-1.19.1/classes.jar"),
+        # Motion.kt (unit subset since Dec 5, 2026) references them.
+        os.path.join(WORK, "aar/recyclerview-1.4.0/classes.jar"),
+        os.path.join(WORK, "aar/coordinatorlayout-1.1.0/classes.jar"),
         os.path.join(BASE, "deps/gson-2.15.0.jar"),
     ]
     cp = [ANDROID_JAR, junit, hamcrest, stdlib,
@@ -102,6 +105,7 @@ def stage_unit():
         os.path.join(main, "ui/AppUpdateState.kt"),
         os.path.join(main, "ui/QrPixelRotation.kt"),
         os.path.join(main, "core/KillSwitchPolicy.kt"),
+        os.path.join(main, "core/ConnectSoundPolicy.kt"),
         os.path.join(main, "core/SelectionRestore.kt"),
         os.path.join(main, "ui/SubscriptionParsing.kt"),
         os.path.join(main, "ui/BrandResolver.kt"),
@@ -147,6 +151,7 @@ def stage_unit():
         os.path.join(test, "ui/AppUpdateUxLogicTest.kt"),
         os.path.join(test, "ui/AppUpdateBetaLogicTest.kt"),
         os.path.join(test, "core/KillSwitchPolicyTest.kt"),
+        os.path.join(test, "core/ConnectSoundPolicyTest.kt"),
         os.path.join(test, "core/SelectionRestoreTest.kt"),
         os.path.join(test, "ui/SubscriptionParsingTest.kt"),
         os.path.join(test, "ui/SubscriptionShapesTest.kt"),
@@ -173,6 +178,9 @@ def stage_unit():
     ]
     sources += [
         os.path.join(REPO, "app/src/main/java/com/github/jorgecastilloprz/FABProgressCircle.kt"),
+        # FABProgressCircle's pulse loops run on Motion tokens
+        # (Dec 5, 2026), so the token hub joins the unit subset.
+        os.path.join(main, "ui/Motion.kt"),
     ]
     sources += sorted(glob.glob(os.path.join(main, "core/log/*.kt")))
     sources = [s for s in sources if os.path.exists(s)]
@@ -209,6 +217,7 @@ def stage_unit():
         "com.hamkar.v2plus.ui.AppUpdateUxLogicTest",
         "com.hamkar.v2plus.ui.AppUpdateBetaLogicTest",
         "com.hamkar.v2plus.core.KillSwitchPolicyTest",
+        "com.hamkar.v2plus.core.ConnectSoundPolicyTest",
         "com.hamkar.v2plus.core.SelectionRestoreTest",
         "com.hamkar.v2plus.ui.SubscriptionParsingTest",
         "com.hamkar.v2plus.ui.SubscriptionShapesTest",
@@ -279,6 +288,8 @@ def stage_robo():
               os.path.join(REPO, "qa/QaEdgeToEdgeRobolectricTest.java"),
               os.path.join(REPO, "qa/QaMotionRobolectricTest.java"),
               os.path.join(REPO, "qa/QaConnectButtonRobolectricTest.java"),
+              os.path.join(REPO, "qa/QaPulseSmoothnessRobolectricTest.java"),
+              os.path.join(REPO, "qa/QaConnectSoundsRobolectricTest.java"),
               os.path.join(REPO, "qa/QaDiagnosticsGateRobolectricTest.java"),
               os.path.join(REPO, "qa/QaNetSecRobolectricTest.java"),
               os.path.join(REPO, "qa/QaQualityRowRobolectricTest.java"),
@@ -312,6 +323,7 @@ def stage_robo():
         "QaDrawerRedesignRobolectricTest", "QaShapeAlignmentRobolectricTest",
         "QaSettingsIconTintRobolectricTest", "QaEdgeToEdgeRobolectricTest",
         "QaMotionRobolectricTest", "QaConnectButtonRobolectricTest",
+        "QaPulseSmoothnessRobolectricTest", "QaConnectSoundsRobolectricTest",
         "QaDiagnosticsGateRobolectricTest", "QaNetSecRobolectricTest",
         "QaQualityRowRobolectricTest",
         "QaPopupStyleRobolectricTest",
