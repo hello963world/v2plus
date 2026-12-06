@@ -22,8 +22,8 @@ import com.hamkar.v2plus.R
  * - the Home hero ([R.id.home_hero]) — its background is the hero
  *   gradient itself, and a view's background fills its padding box,
  *   so the gradient extends edge-to-edge behind the status bar and
- *   the notch while the hamburger disc (a child, laid out inside
- *   the padding) stays clear of them;
+ *   the notch while the header buttons (children, laid out inside
+ *   the padding) stay clear of them;
  * - the Locations header ([R.id.locations_header]) — same trick on
  *   its page-background root, so switching panels never moves the
  *   top edge.
