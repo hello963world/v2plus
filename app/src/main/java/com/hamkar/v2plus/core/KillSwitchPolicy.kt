@@ -25,6 +25,11 @@ package com.hamkar.v2plus.core
  *    "Block connections without VPN" system setting.
  *  - With the kill switch off, a drop is a clean teardown (the
  *    pre-existing behavior).
+ *  - A server switch while connected first parks traffic on the
+ *    blocking TUN. If that TUN is refused while the kill switch is
+ *    on, the switch must fail closed (see [mayProceedWithSwitch]):
+ *    the previous tunnel is still the active VPN interface at that
+ *    point, so aborting the switch keeps the user protected.
  */
 object KillSwitchPolicy {
 
@@ -105,6 +110,21 @@ object KillSwitchPolicy {
             teardown = true,
         )
     }
+
+    /**
+     * Server-switch guard (audit F5): may a switch proceed?
+     *
+     * The switch wants to park traffic on the blocking TUN while
+     * the old core comes down. With the kill switch OFF there is no
+     * protection promise to keep, so the switch always proceeds.
+     * With the kill switch ON it may only proceed when the blocking
+     * TUN was actually established; a refusal aborts the switch
+     * (fail closed) and the previous tunnel stays up.
+     */
+    fun mayProceedWithSwitch(
+        killSwitchEnabled: Boolean,
+        blockingTunEstablished: Boolean,
+    ): Boolean = !killSwitchEnabled || blockingTunEstablished
 
     /**
      * Delay before reconnect attempt [attempt] (1-based), or null

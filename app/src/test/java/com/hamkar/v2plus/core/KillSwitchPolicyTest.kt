@@ -104,6 +104,40 @@ class KillSwitchPolicyTest {
         }
     }
 
+    // -- Server switch guard (audit F5: fail closed) ---------------
+
+    @Test
+    fun switch_ksOnBlockingRefused_aborts() {
+        assertFalse(
+            KillSwitchPolicy.mayProceedWithSwitch(
+                killSwitchEnabled = true, blockingTunEstablished = false,
+            ),
+        )
+    }
+
+    @Test
+    fun switch_ksOnBlockingHeld_proceeds() {
+        assertTrue(
+            KillSwitchPolicy.mayProceedWithSwitch(
+                killSwitchEnabled = true, blockingTunEstablished = true,
+            ),
+        )
+    }
+
+    @Test
+    fun switch_ksOff_proceedsRegardlessOfBlockingTun() {
+        assertTrue(
+            KillSwitchPolicy.mayProceedWithSwitch(
+                killSwitchEnabled = false, blockingTunEstablished = false,
+            ),
+        )
+        assertTrue(
+            KillSwitchPolicy.mayProceedWithSwitch(
+                killSwitchEnabled = false, blockingTunEstablished = true,
+            ),
+        )
+    }
+
     @Test
     fun reconnectBackoff_boundedAtFiveAttempts() {
         assertEquals(5, KillSwitchPolicy.MAX_RECONNECT_ATTEMPTS)
