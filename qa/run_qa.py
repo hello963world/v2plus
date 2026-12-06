@@ -105,6 +105,7 @@ def stage_unit():
         os.path.join(main, "core/SelectionRestore.kt"),
         os.path.join(main, "ui/SubscriptionParsing.kt"),
         os.path.join(main, "ui/BrandResolver.kt"),
+        os.path.join(main, "ui/ServerEndpointInfo.kt"),
         os.path.join(main, "ui/LocationsLogic.kt"),
         os.path.join(main, "data/RecentLocations.kt"),
         os.path.join(main, "data/ProtectedTime.kt"),
@@ -135,6 +136,7 @@ def stage_unit():
         os.path.join(main, "types/InstalledApp.kt"),
         os.path.join(test, "ui/FlagResolverTest.kt"),
         os.path.join(test, "ui/BrandResolverTest.kt"),
+        os.path.join(test, "ui/ServerEndpointInfoTest.kt"),
         os.path.join(test, "ui/LocationsLogicTest.kt"),
         os.path.join(test, "ui/FlagResolverQaTest.kt"),
         os.path.join(test, "ui/AppUpdateLogicTest.kt"),
@@ -196,6 +198,7 @@ def stage_unit():
     classes = [
         "com.hamkar.v2plus.ui.FlagResolverTest",
         "com.hamkar.v2plus.ui.BrandResolverTest",
+        "com.hamkar.v2plus.ui.ServerEndpointInfoTest",
         "com.hamkar.v2plus.ui.LocationsLogicTest",
         "com.hamkar.v2plus.ui.FlagResolverQaTest",
         "com.hamkar.v2plus.ui.AppUpdateLogicTest",
@@ -279,7 +282,8 @@ def stage_robo():
               os.path.join(REPO, "qa/QaDiagnosticsGateRobolectricTest.java"),
               os.path.join(REPO, "qa/QaNetSecRobolectricTest.java"),
               os.path.join(REPO, "qa/QaQualityRowRobolectricTest.java"),
-              os.path.join(REPO, "qa/QaPopupStyleRobolectricTest.java")])
+              os.path.join(REPO, "qa/QaPopupStyleRobolectricTest.java"),
+              os.path.join(REPO, "qa/QaConnectedInfoRobolectricTest.java")])
     if rc != 0:
         print("ROBO COMPILE FAILED")
         return rc
@@ -311,6 +315,7 @@ def stage_robo():
         "QaDiagnosticsGateRobolectricTest", "QaNetSecRobolectricTest",
         "QaQualityRowRobolectricTest",
         "QaPopupStyleRobolectricTest",
+        "QaConnectedInfoRobolectricTest",
     ]
     return run(cmd)
 

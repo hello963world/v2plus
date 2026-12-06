@@ -517,31 +517,6 @@ class ConfigAdapter(
         }
     }
 
-    private fun brandIconRes(brand: BrandResolver.Brand): Int = when (brand.iconSlug) {
-        "cloudflare" -> R.drawable.ic_brand_cloudflare
-        "hetzner" -> R.drawable.ic_brand_hetzner
-        "ovh" -> R.drawable.ic_brand_ovh
-        "digitalocean" -> R.drawable.ic_brand_digitalocean
-        "googlecloud" -> R.drawable.ic_brand_googlecloud
-        "vultr" -> R.drawable.ic_brand_vultr
-        "akamai" -> R.drawable.ic_brand_akamai
-        "contabo" -> R.drawable.ic_brand_contabo
-        "scaleway" -> R.drawable.ic_brand_scaleway
-        "upcloud" -> R.drawable.ic_brand_upcloud
-        "alibabacloud" -> R.drawable.ic_brand_alibabacloud
-        "hostinger" -> R.drawable.ic_brand_hostinger
-        "gcore" -> R.drawable.ic_brand_gcore
-        "fastly" -> R.drawable.ic_brand_fastly
-        "netcup" -> R.drawable.ic_brand_netcup
-        "ionos" -> R.drawable.ic_brand_ionos
-        "godaddy" -> R.drawable.ic_brand_godaddy
-        "namecheap" -> R.drawable.ic_brand_namecheap
-        "flydotio" -> R.drawable.ic_brand_flydotio
-        "vercel" -> R.drawable.ic_brand_vercel
-        "datacamp" -> R.drawable.ic_brand_datacamp
-        else -> R.drawable.ic_servers // generic Lucide server icon
-    }
-
     // Semantic color tokens (colors.xml), cached per resource id.
     private val tokenCache = HashMap<Int, Int>()
     private fun token(id: Int): Int =
@@ -777,4 +752,36 @@ class ConfigAdapter(
         const val PAYLOAD_SELECTION = "payload_selection"
         const val PAYLOAD_STATE = "payload_state"
     }
+}
+
+/**
+ * Brand slug → bundled Simple-Icons drawable for a resolved
+ * [BrandResolver.Brand]; the generic Lucide server icon when the
+ * brand has no CC0 glyph. Shared by the locations rows (bindBrand
+ * above) and the home Selected card, so both surfaces always show
+ * the same logo for the same server.
+ */
+internal fun brandIconRes(brand: BrandResolver.Brand): Int = when (brand.iconSlug) {
+    "cloudflare" -> R.drawable.ic_brand_cloudflare
+    "hetzner" -> R.drawable.ic_brand_hetzner
+    "ovh" -> R.drawable.ic_brand_ovh
+    "digitalocean" -> R.drawable.ic_brand_digitalocean
+    "googlecloud" -> R.drawable.ic_brand_googlecloud
+    "vultr" -> R.drawable.ic_brand_vultr
+    "akamai" -> R.drawable.ic_brand_akamai
+    "contabo" -> R.drawable.ic_brand_contabo
+    "scaleway" -> R.drawable.ic_brand_scaleway
+    "upcloud" -> R.drawable.ic_brand_upcloud
+    "alibabacloud" -> R.drawable.ic_brand_alibabacloud
+    "hostinger" -> R.drawable.ic_brand_hostinger
+    "gcore" -> R.drawable.ic_brand_gcore
+    "fastly" -> R.drawable.ic_brand_fastly
+    "netcup" -> R.drawable.ic_brand_netcup
+    "ionos" -> R.drawable.ic_brand_ionos
+    "godaddy" -> R.drawable.ic_brand_godaddy
+    "namecheap" -> R.drawable.ic_brand_namecheap
+    "flydotio" -> R.drawable.ic_brand_flydotio
+    "vercel" -> R.drawable.ic_brand_vercel
+    "datacamp" -> R.drawable.ic_brand_datacamp
+    else -> R.drawable.ic_servers // generic Lucide server icon
 }

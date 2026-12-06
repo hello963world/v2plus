@@ -196,6 +196,56 @@
                                     android:textSize="15sp"
                                     android:fontFamily="sans-serif-medium"
                                     android:textColor="?attr/colorOnSurface" />
+                                <!-- Brand/datacenter line: the same identity
+                                     the locations rows show (brand logo +
+                                     label, endpoint host as fallback). -->
+                                <LinearLayout
+                                    android:id="@+id/home_selected_brand_row"
+                                    android:orientation="horizontal"
+                                    android:gravity="center_vertical"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="@dimen/space_4"
+                                    android:visibility="gone">
+                                    <ImageView
+                                        android:id="@+id/home_selected_brand_icon"
+                                        android:layout_width="@dimen/brand_icon_size"
+                                        android:layout_height="@dimen/brand_icon_size"
+                                        android:contentDescription="@null"
+                                        android:importantForAccessibility="no" />
+                                    <TextView
+                                        android:id="@+id/home_selected_brand"
+                                        android:layout_width="0dp"
+                                        android:layout_weight="1"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginStart="@dimen/space_4"
+                                        android:maxLines="1"
+                                        android:ellipsize="end"
+                                        android:textAppearance="@style/TextAppearance.V2PLUS.ServerSubtitle"
+                                        android:textColor="?attr/colorOnSurfaceVariant" />
+                                </LinearLayout>
+                                <!-- Connected server IP. The row is always
+                                     laid out (INVISIBLE while disconnected
+                                     or unresolved) so the card keeps the
+                                     same height in every connection state. -->
+                                <LinearLayout
+                                    android:id="@+id/home_selected_ip_row"
+                                    android:orientation="horizontal"
+                                    android:gravity="center_vertical"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="@dimen/space_4"
+                                    android:visibility="invisible">
+                                    <TextView
+                                        android:id="@+id/home_selected_ip"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:maxLines="1"
+                                        android:ellipsize="end"
+                                        android:fontFeatureSettings="tnum"
+                                        android:textAppearance="@style/TextAppearance.V2PLUS.ServerSubtitle"
+                                        android:textColor="?attr/colorOnSurfaceVariant" />
+                                </LinearLayout>
                             </LinearLayout>
                             <TextView
                                 android:layout_width="wrap_content"
@@ -609,29 +659,40 @@
                                 android:importantForAccessibility="no" />
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
-                    <!-- Connection test bar (existing flow) -->
+                    <!-- Connection test: a round disc button in the
+                         same treatment as the round buttons above it
+                         on Home (surface disc + hairline ring,
+                         touch_target across, centred glyph), with
+                         the state/result text beside it. -->
                     <LinearLayout
-                        android:id="@+id/layout_test"
-                        android:contentDescription="@string/speed_test_idle"
                         android:orientation="horizontal"
                         android:gravity="center_vertical"
-                        android:focusable="true"
-                        android:clickable="true"
-                        android:background="@drawable/bg_test_bar"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:minHeight="@dimen/connection_test_height"
                         android:layout_marginStart="@dimen/screen_padding_h"
                         android:layout_marginEnd="@dimen/screen_padding_h"
-                        android:layout_marginTop="@dimen/card_gap"
-                        android:paddingStart="@dimen/screen_padding_h"
-                        android:paddingEnd="@dimen/screen_padding_h"
-                        android:paddingTop="@dimen/space_12"
-                        android:paddingBottom="@dimen/space_12">
+                        android:layout_marginTop="@dimen/card_gap">
+                        <FrameLayout
+                            android:id="@+id/layout_test"
+                            android:contentDescription="@string/speed_test_idle"
+                            android:focusable="true"
+                            android:clickable="true"
+                            android:background="@drawable/bg_home_menu_button"
+                            android:layout_width="@dimen/touch_target"
+                            android:layout_height="@dimen/touch_target">
+                            <ImageView
+                                android:layout_width="@dimen/icon_size"
+                                android:layout_height="@dimen/icon_size"
+                                android:layout_gravity="center"
+                                android:src="@drawable/ic_gauge"
+                                android:importantForAccessibility="no" />
+                        </FrameLayout>
                         <View
                             android:id="@+id/status_dot"
                             android:layout_width="@dimen/status_dot_size"
                             android:layout_height="@dimen/status_dot_size"
+                            android:layout_marginStart="@dimen/space_12"
                             android:background="@drawable/bg_status_dot"
                             android:importantForAccessibility="no" />
                         <TextView
