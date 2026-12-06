@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
@@ -14,12 +15,14 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
+import com.hamkar.v2plus.MainApplication
 import com.hamkar.v2plus.R
 import com.hamkar.v2plus.core.AppState
 import com.hamkar.v2plus.core.CoreBridge
 import com.hamkar.v2plus.core.SettingsValidation
 import com.hamkar.v2plus.core.log.AppLog
 import com.hamkar.v2plus.data.SettingsStore
+import com.hamkar.v2plus.types.ServerConfig
 import io.nekohasekai.libv2ray.Libv2ray
 
 /**
@@ -211,11 +214,44 @@ class SettingsActivity : AppCompatActivity() {
                 true
             }
 
-            findPreference<Preference>("subscriptionInfo")?.summary =
-                if (SettingsStore.subToken.isNullOrEmpty()) {
-                    "No subscription added"
-                } else {
-                    "Traffic: ${SettingsStore.traffic} · Expires: ${SettingsStore.endDate}"
+            // Drawer absorption (beta.5): the drawer's subscription
+            // group (traffic / expiry / token / remove) and its Exit
+            // item live here now — the drawer itself is gone. The
+            // info rows show live store values, refreshed in
+            // onResume as well as after a removal.
+            refreshSubscriptionRows()
+
+            findPreference<Preference>("removeSubscription")
+                ?.setOnPreferenceClickListener {
+                    if (SettingsStore.subToken.isNullOrEmpty()) {
+                        Toast.makeText(
+                            requireContext(),
+                            "No subscription added",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    } else {
+                        AlertDialog.Builder(
+                            requireContext(),
+                            R.style.ThemeOverlay_V2PLUS_DialogMotion,
+                        )
+                            .setTitle("Remove subscription?")
+                            .setMessage(
+                                "The current subscription, its server list " +
+                                    "and its token will be removed.",
+                            )
+                            .setPositiveButton("Remove") { _, _ ->
+                                performSubscriptionRemoval()
+                                refreshSubscriptionRows()
+                                Toast.makeText(
+                                    requireContext(),
+                                    "Subscription removed",
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                            .setNegativeButton("Cancel", null)
+                            .show()
+                    }
+                    true
                 }
 
             // Developer mode gates the Logs row here (and the
@@ -261,6 +297,78 @@ class SettingsActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 ""
             }
+
+            // The drawer's Exit item: same semantics (finish the
+            // whole task), now at the end of the About section.
+            findPreference<Preference>("exitApp")
+                ?.setOnPreferenceClickListener {
+                    requireActivity().finishAffinity()
+                    true
+                }
+        }
+
+        /**
+         * Live values for the Subscription section's info rows —
+         * the same values the drawer header group showed (traffic,
+         * expiry, token) plus the selected server. SettingsStore is
+         * the source of truth; AppState mirrors it for the config
+         * the main screen last hydrated.
+         */
+        private fun refreshSubscriptionRows() {
+            val hasToken = !SettingsStore.subToken.isNullOrEmpty()
+            findPreference<Preference>("subscriptionInfo")?.summary =
+                if (!hasToken) {
+                    "No subscription added"
+                } else {
+                    "Traffic: ${SettingsStore.traffic} · Expires: ${SettingsStore.endDate}"
+                }
+            findPreference<Preference>("selectedServer")?.summary =
+                if (!hasToken) {
+                    "—"
+                } else {
+                    SettingsStore.configs
+                        ?.getOrNull(SettingsStore.selectedPos)?.name
+                        ?: AppState.selectedConfig?.name
+                        ?: "—"
+                }
+            findPreference<Preference>("subscriptionToken")?.summary =
+                if (!hasToken) "Not set" else SettingsStore.subToken
+        }
+
+        /**
+         * The drawer's Remove subscription, replicated exactly:
+         * MainActivity.removeSubscription() = wipeSubscription()
+         * (stop the tunnel, invalidate in-flight results, reset
+         * the config list to the single Auto Connect entry, clear
+         * traffic/expiry) plus removing the token and the update
+         * hash. MainActivity's adapter/drawer refresh calls are
+         * its own UI and are not needed here — the stores and
+         * AppState it re-reads on resume carry the same state.
+         */
+        private fun performSubscriptionRemoval() {
+            CoreBridge.stopVpn(requireContext())
+            AppState.configGeneration.incrementAndGet()
+            val fresh = arrayListOf(
+                ServerConfig(MainApplication.AUTO_CONNECT_NAME, "[]"),
+            )
+            AppState.configs = fresh
+            AppState.selectedPos = 0
+            AppState.selectedConfig = fresh.first()
+            try {
+                SettingsStore.configs = fresh
+            } catch (e: Exception) {
+                // Non-fatal (same tolerance as the original wipe).
+            }
+            SettingsStore.selectedPos = 0
+            AppState.traffic = "-"
+            AppState.endDate = "-"
+            SettingsStore.traffic = "-"
+            SettingsStore.endDate = "-"
+            AppState.subToken = ""
+            SettingsStore.remove(SettingsStore.KEY_SUB_TOKEN)
+            AppState.updateSubHash = ""
+            SettingsStore.updateSubHash = ""
+            AppLog.i("Settings", "subscription removed")
         }
 
         private fun disableFrameworkPersistence(
@@ -387,6 +495,10 @@ class SettingsActivity : AppCompatActivity() {
 
         override fun onResume() {
             super.onResume()
+            // Subscription values can change outside this screen
+            // (update on the main screen, token edit); keep the
+            // absorbed drawer info rows live.
+            refreshSubscriptionRows()
             // Refresh after returning from the system dialog.
             findPreference<Preference>("batteryOptimization")?.let { pref ->
                 val pm = try {
