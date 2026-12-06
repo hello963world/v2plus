@@ -149,7 +149,11 @@ object CoreBridge {
         // outcome (FAB, Auto Connect, QS tile, kill-switch
         // reconnect) broadcasts through here exactly once per
         // transition. ConnectSounds dedupes via its policy.
+        // ConnectHaptics is fed the same event stream here, so the
+        // soft bass vibration lands on exactly the same
+        // transitions (its own policy instance, same decisions).
         ConnectSounds.onBroadcastState(context, state)
+        ConnectHaptics.onBroadcastState(context, state)
         context.sendBroadcast(
             Intent(VPNService.ACTION_CONNECTION_INFO)
                 .setPackage(context.packageName)

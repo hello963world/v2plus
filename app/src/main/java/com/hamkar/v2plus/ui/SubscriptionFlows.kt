@@ -6,6 +6,7 @@ import android.widget.Toast
 import com.hamkar.v2plus.MainApplication
 import com.hamkar.v2plus.core.log.AppLog
 import com.hamkar.v2plus.core.AppState
+import com.hamkar.v2plus.core.ConnectHaptics
 import com.hamkar.v2plus.core.ConnectSounds
 import com.hamkar.v2plus.core.CoreBridge
 import com.hamkar.v2plus.core.SelectionRestore
@@ -749,6 +750,7 @@ object SubscriptionFlows {
                 // teardown DISCONNECTED broadcast, which the sound
                 // policy then dedupes.
                 ConnectSounds.onConnectFailed(AppState.appCtx)
+                ConnectHaptics.onConnectFailed(AppState.appCtx)
                 stopVpnUnlessKillSwitchBlocking()
             }
         }.start()
@@ -766,6 +768,7 @@ object SubscriptionFlows {
             AppState.isConnecting = false
             toast("Connection failed: no server selected")
             ConnectSounds.onConnectFailed(AppState.appCtx)
+            ConnectHaptics.onConnectFailed(AppState.appCtx)
             return
         }
         AppState.isAutoConnecting = true
@@ -782,6 +785,7 @@ object SubscriptionFlows {
             AppState.isConnecting = false
             toast("Connection failed: no servers available")
             ConnectSounds.onConnectFailed(AppState.appCtx)
+            ConnectHaptics.onConnectFailed(AppState.appCtx)
             return
         }
         // Submission runs on its own thread with a bounded pool.
@@ -884,6 +888,7 @@ object SubscriptionFlows {
         AppState.isConnecting = false
         toast("Connection failed: no reachable server")
         ConnectSounds.onConnectFailed(AppState.appCtx)
+        ConnectHaptics.onConnectFailed(AppState.appCtx)
         stopVpnUnlessKillSwitchBlocking()
     }
 

@@ -917,6 +917,7 @@ class CoreDispatcher(
             // ConnectSoundPolicy suppresses it if a live tunnel's
             // reload failed (the drop broadcast carries that signal).
             ConnectSounds.onConnectFailed(service)
+            ConnectHaptics.onConnectFailed(service)
             postErrorNotification(e.message)
         }
         // A failed start/reload while the user wants the tunnel is
