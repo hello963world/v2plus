@@ -15,6 +15,11 @@
     <string name="speed_test_upload">Upload</string>
     <string name="speed_test_tap_stop">tap to stop</string>
     <string name="speed_test_failed">Speed test failed · tap to retry</string>
+    <!-- Connect FAB TalkBack labels, one per button state (audit F4) -->
+    <string name="fab_connect">Connect</string>
+    <string name="fab_disconnect">Disconnect</string>
+    <string name="fab_blocked">Kill Switch blocking, tap to disconnect</string>
+    <string name="fab_connecting">Connecting</string>
     <string name="exit">Exit</string>
     <string name="expire">Expires: —</string>
     <string name="login">Log in</string>
@@ -115,7 +120,7 @@
     <string name="home_protected">Protected</string>
     <string name="home_not_protected">Not protected</string>
     <string name="home_connecting">Connecting…</string>
-    <string name="home_blocked">Blocked — kill switch</string>
+    <string name="home_blocked">Blocked — Kill Switch</string>
     <string name="home_selected_location">Selected Location</string>
     <string name="home_no_server">No server selected</string>
     <string name="home_change">Change</string>
@@ -133,17 +138,62 @@
     <string name="home_this_week">This week</string>
     <string name="home_map_server">VPN server</string>
     <string name="home_security">Security</string>
-    <string name="home_security_kill_on">Kill switch is on</string>
-    <string name="home_security_kill_off">Kill switch is off</string>
+    <string name="home_security_kill_on">Kill Switch is on</string>
+    <string name="home_security_kill_off">Kill Switch is off</string>
     <string name="bottom_nav_vpn">VPN</string>
     <string name="bottom_nav_locations">Locations</string>
     <string name="bottom_nav_ping">Ping</string>
     <string name="bottom_nav_logs">Logs</string>
-    <string name="bottom_nav_profile">Profile</string>
+    <!-- Labelled "Settings": this item opens SettingsActivity (audit F5). -->
+    <string name="bottom_nav_profile">Settings</string>
     <string name="locations_title">VPN Locations</string>
     <string name="locations_back">Back to VPN home</string>
     <string name="locations_help">Help and logs</string>
     <string name="locations_search_hint">Search for a city or country</string>
     <string name="locations_recommended">Recommended</string>
     <string name="locations_all">All Locations</string>
+
+    <string name="logs_title">Logs</string>
+    <string name="logs_subtitle">Diagnostics</string>
+    <string name="logs_filter">Filter</string>
+    <string name="logs_filter_all">All</string>
+    <string name="logs_filter_debug">Debug+</string>
+    <string name="logs_filter_info">Info+</string>
+    <string name="logs_filter_warn">Warn+</string>
+    <string name="logs_filter_error">Error</string>
+    <string name="logs_search_hint">Search tag or message</string>
+    <string name="logs_empty_title">No log entries</string>
+    <string name="logs_empty_body">Connect or update the subscription to see activity here.</string>
+    <string name="logs_pause">Pause</string>
+    <string name="logs_resume">Resume</string>
+    <string name="logs_copy_report">Copy report</string>
+    <string name="logs_share">Share</string>
+    <string name="logs_clear">Clear</string>
+    <string name="logs_diagnostic_report">V2PLUS diagnostic report</string>
+    <string name="logs_report_copied">Diagnostic report copied</string>
+    <string name="logs_share_report">Share diagnostic report</string>
+    <string name="logs_share_failed">Share failed: %1$s</string>
+
+    <string name="qr_toolbar_title">QR code</string>
+    <string name="qr_toolbar_subtitle">Scan a token QR code</string>
+    <string name="qr_title">Scan subscription QR</string>
+    <string name="qr_subtitle">Point the camera at the code, or pick an image from the gallery</string>
+    <string name="qr_camera_permission_denied">Camera permission denied — use the gallery icon to import a QR image</string>
+    <string name="qr_select_image">Select QR code image</string>
+    <string name="qr_read_image_failed">Couldn\'t read that image</string>
+    <string name="qr_no_code_in_image">No QR code found in that image</string>
+    <string name="qr_camera_start_failed">Couldn\'t start the camera: %1$s</string>
+    <string name="qr_no_token">QR code does not contain a subscription token</string>
+    <string name="check_connection">Please check your internet connection</string>
+    <string name="qr_check_connection">Please check your internet connection</string>
+    <string name="qr_invalid_token">Invalid subscription token</string>
+    <string name="qr_server_unreachable">Couldn\'t reach the subscription server. Try again.</string>
+    <string name="qr_already_saved">This subscription is already saved</string>
+    <string name="qr_saved">Subscription saved</string>
+
+    <string name="perapp_direct">Direct</string>
+    <string name="perapp_proxy">Proxy</string>
+
+    <string name="progress_connecting_best">Connecting to the best server…</string>
+    <string name="progress_updating_servers">Updating servers…</string>
 </resources>

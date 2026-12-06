@@ -44,7 +44,7 @@ object QSTilePolicy {
     /** Short English state label for subtitle/stateDescription. */
     fun stateLabel(s: Snapshot): String = when {
         !s.hasToken -> "No subscription"
-        s.isKillSwitchBlocking -> "Blocked (kill switch)"
+        s.isKillSwitchBlocking -> "Blocked (Kill Switch)"
         s.isConnected -> "Connected"
         s.isConnecting || s.isAutoConnecting -> "Connecting…"
         !s.coreAvailable -> "Core unavailable"

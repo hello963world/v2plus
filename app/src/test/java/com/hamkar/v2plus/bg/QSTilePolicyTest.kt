@@ -80,7 +80,7 @@ class QSTilePolicyTest {
     @Test
     fun tap_ready_connects_andLabelsAreEnglish() {
         assertEquals(TapAction.Connect, QSTilePolicy.tapAction(snapshot()))
-        assertEquals("Blocked (kill switch)", QSTilePolicy.stateLabel(snapshot(isKillSwitchBlocking = true)))
+        assertEquals("Blocked (Kill Switch)", QSTilePolicy.stateLabel(snapshot(isKillSwitchBlocking = true)))
         assertEquals("Connecting…", QSTilePolicy.stateLabel(snapshot(isConnecting = true)))
         assertEquals("Disconnected", QSTilePolicy.stateLabel(snapshot()))
     }

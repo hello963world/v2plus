@@ -11,6 +11,7 @@
 
     <style name="Theme.V2PLUS" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">#0F866C</item>
+        <item name="fabGlyphTint">#0F866C</item>
         <item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorPrimaryContainer">#D6EFE2</item>
         <item name="colorOnPrimaryContainer">#0C3D2C</item>
@@ -29,7 +30,9 @@
         <item name="colorSurface">#FFFFFF</item>
         <item name="colorOnSurface">#12211A</item>
         <item name="colorSurfaceVariant">#EFEFE4</item>
-        <item name="colorOnSurfaceVariant">#6B7A70</item>
+        <!-- #617062: 4.6:1 on the cream page bg (was #6B7A70 at 4.23:1,
+             below the 4.5:1 small-text minimum; a11y audit F2). -->
+        <item name="colorOnSurfaceVariant">#617062</item>
         <item name="colorOutline">#A9B3A4</item>
         <item name="colorOutlineVariant">#E7E7DA</item>
         <item name="colorSurfaceContainerLowest">#FFFFFF</item>
@@ -69,9 +72,10 @@
         <item name="android:colorControlHighlight">#1412211A</item>
         <item name="android:textColorPrimary">@color/text_color_primary</item>
         <item name="android:textColorSecondary">@color/text_color_secondary</item>
-        <!-- Hint on cream: #67766C is 4.31:1 (e520429 audit); the old
-             #8A968E was 2.76:1. Matches ev_theme_text_hint_light. -->
-        <item name="android:textColorHint">#67766C</item>
+        <!-- Hint on cream: #617062 is ~4.6:1 (a11y audit F2; #67766C
+             was 4.48:1, #8A968E was 2.76:1). Matches
+             ev_theme_text_hint_light. -->
+        <item name="android:textColorHint">#617062</item>
         <item name="materialButtonStyle">@style/Widget.V2PLUS.Button</item>
         <item name="bottomNavigationStyle">@style/Widget.V2PLUS.BottomNav</item>
         <item name="materialCardViewStyle">@style/Widget.V2PLUS.Card</item>
@@ -100,6 +104,9 @@
          #2FBF9B, selected tint #1E3A2A. -->
     <style name="Theme.V2PLUS.Dark" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">#2FBF9B</item>
+        <!-- Same value as light on purpose: the glyph sits on a white
+             disc in both themes (audit F1). -->
+        <item name="fabGlyphTint">#0F866C</item>
         <item name="colorOnPrimary">#10240A</item>
         <item name="colorPrimaryContainer">#1E3A2A</item>
         <item name="colorOnPrimaryContainer">#D8F3C8</item>

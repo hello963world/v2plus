@@ -39,7 +39,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:minHeight="@dimen/touch_target"
-                android:text="Direct"
+                android:text="@string/perapp_direct"
                 android:textAppearance="@style/TextAppearance.V2PLUS.Ping" />
             <RadioButton
                 style="@style/Widget.V2PLUS.RadioButton"
@@ -47,7 +47,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:minHeight="@dimen/touch_target"
-                android:text="Proxy"
+                android:text="@string/perapp_proxy"
                 android:textAppearance="@style/TextAppearance.V2PLUS.Ping" />
         </RadioGroup>
         <LinearLayout

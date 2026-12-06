@@ -14,8 +14,8 @@
             android:id="@+id/logs_toolbar"
             android:layout_width="match_parent"
             android:layout_height="@dimen/toolbar_height"
-            app:title="Logs"
-            app:subtitle="Diagnostics" />
+            app:title="@string/logs_title"
+            app:subtitle="@string/logs_subtitle" />
         <View android:layout_width="match_parent" android:layout_height="@dimen/hairline" android:background="?attr/colorOutlineVariant" />
     </com.google.android.material.appbar.AppBarLayout>
     <TextView
@@ -24,7 +24,7 @@
         android:paddingStart="@dimen/screen_padding_h"
         android:paddingEnd="@dimen/screen_padding_h"
         android:paddingTop="@dimen/space_16"
-        android:text="Filter"
+        android:text="@string/logs_filter"
         android:textAppearance="@style/TextAppearance.V2PLUS.SectionHeader"
         android:textColor="?attr/colorOnSurface" />
     <HorizontalScrollView
@@ -56,7 +56,7 @@
                     android:layout_height="wrap_content"
                     android:minHeight="@dimen/touch_target"
                     app:chipMinHeight="@dimen/chip_height" android:checked="true"
-                    android:text="All" />
+                    android:text="@string/logs_filter_all" />
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_debug"
                     android:textColor="?attr/logDebugColor"
@@ -69,7 +69,7 @@
                     android:layout_height="wrap_content"
                     android:minHeight="@dimen/touch_target"
                     app:chipMinHeight="@dimen/chip_height"
-                    android:text="Debug+" />
+                    android:text="@string/logs_filter_debug" />
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_info"
                     android:textColor="?attr/logInfoColor"
@@ -82,7 +82,7 @@
                     android:layout_height="wrap_content"
                     android:minHeight="@dimen/touch_target"
                     app:chipMinHeight="@dimen/chip_height"
-                    android:text="Info+" />
+                    android:text="@string/logs_filter_info" />
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_warn"
                     android:textColor="?attr/logWarnColor"
@@ -95,7 +95,7 @@
                     android:layout_height="wrap_content"
                     android:minHeight="@dimen/touch_target"
                     app:chipMinHeight="@dimen/chip_height"
-                    android:text="Warn+" />
+                    android:text="@string/logs_filter_warn" />
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_error"
                     android:textColor="?attr/logErrorColor"
@@ -108,7 +108,7 @@
                     android:layout_height="wrap_content"
                     android:minHeight="@dimen/touch_target"
                     app:chipMinHeight="@dimen/chip_height"
-                    android:text="Error" />
+                    android:text="@string/logs_filter_error" />
             </com.google.android.material.chip.ChipGroup>
         </LinearLayout>
     </HorizontalScrollView>
@@ -118,7 +118,7 @@
         android:layout_marginStart="@dimen/screen_padding_h"
         android:layout_marginEnd="@dimen/screen_padding_h"
         style="@style/Widget.V2PLUS.TextField"
-        android:hint="Search tag or message"
+        android:hint="@string/logs_search_hint"
         app:boxBackgroundColor="?attr/colorSurface"
         app:boxStrokeWidth="0dp"
         app:boxStrokeWidthFocused="0dp"
@@ -170,13 +170,13 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_12"
-            android:text="No log entries"
+            android:text="@string/logs_empty_title"
             android:textAppearance="@style/TextAppearance.V2PLUS.EmptyTitle" />
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_4"
-            android:text="Connect or update the subscription to see activity here."
+            android:text="@string/logs_empty_body"
             android:gravity="center"
             android:textAppearance="@style/TextAppearance.V2PLUS.RowSubtitle"
             android:textColor="?attr/colorOnSurfaceVariant" />
@@ -206,7 +206,7 @@
             android:minHeight="@dimen/touch_target"
             android:maxLines="1"
             android:ellipsize="end"
-            android:text="Pause"
+            android:text="@string/logs_pause"
             app:icon="@drawable/ic_pause"
             app:iconSize="@dimen/button_icon_size"
             app:iconPadding="@dimen/button_icon_padding"
@@ -219,7 +219,7 @@
             android:maxLines="1"
             android:ellipsize="end"
             android:layout_marginStart="@dimen/space_8"
-            android:text="Copy report"
+            android:text="@string/logs_copy_report"
             app:icon="@drawable/ic_copy"
             app:iconSize="@dimen/button_icon_size"
             app:iconPadding="@dimen/button_icon_padding"
@@ -233,7 +233,7 @@
             android:maxLines="1"
             android:ellipsize="end"
             android:layout_marginStart="@dimen/space_8"
-            android:text="Share"
+            android:text="@string/logs_share"
             app:icon="@drawable/ic_share"
             app:iconSize="@dimen/button_icon_size"
             app:iconPadding="@dimen/button_icon_padding"
@@ -247,7 +247,7 @@
             android:maxLines="1"
             android:ellipsize="end"
             android:layout_marginStart="@dimen/space_4"
-            android:text="Clear"
+            android:text="@string/logs_clear"
             app:icon="@drawable/ic_trash"
             app:iconSize="@dimen/button_icon_size"
             app:iconPadding="@dimen/button_icon_padding"

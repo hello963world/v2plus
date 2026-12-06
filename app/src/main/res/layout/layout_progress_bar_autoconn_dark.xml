@@ -21,7 +21,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_16"
-        android:text="Connecting to the best server…"
+        android:text="@string/progress_connecting_best"
         android:textAppearance="@style/TextAppearance.V2PLUS.ServerName"
         android:textColor="?attr/colorOnSurface" />
 </LinearLayout>

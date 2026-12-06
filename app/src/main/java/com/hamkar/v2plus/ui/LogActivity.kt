@@ -126,7 +126,7 @@ class LogActivity : AppCompatActivity() {
         val pauseButton = findViewById<MaterialButton>(R.id.log_pause)
         pauseButton.setOnClickListener {
             paused = !paused
-            pauseButton.text = if (paused) "Resume" else "Pause"
+            pauseButton.text = if (paused) getString(R.string.logs_resume) else getString(R.string.logs_pause)
             pauseButton.setIconResource(if (paused) R.drawable.ic_play else R.drawable.ic_pause)
             if (!paused) refresh()
         }
@@ -137,8 +137,8 @@ class LogActivity : AppCompatActivity() {
             Thread {
                 val report = DiagnosticReport.build(this)
                 runOnUiThread {
-                    copyToClipboard("V2PLUS diagnostic report", report)
-                    Toast.makeText(this, "Diagnostic report copied", Toast.LENGTH_SHORT).show()
+                    copyToClipboard(getString(R.string.logs_diagnostic_report), report)
+                    Toast.makeText(this, R.string.logs_report_copied, Toast.LENGTH_SHORT).show()
                 }
             }.start()
         }
@@ -202,16 +202,16 @@ class LogActivity : AppCompatActivity() {
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "V2PLUS diagnostic report")
+                putExtra(Intent.EXTRA_SUBJECT, getString(R.string.logs_diagnostic_report))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             runOnUiThread {
-                startActivity(Intent.createChooser(intent, "Share diagnostic report"))
+                startActivity(Intent.createChooser(intent, getString(R.string.logs_share_report)))
             }
         } catch (e: Exception) {
             AppLog.e("Logs", "share report failed", e)
             runOnUiThread {
-                Toast.makeText(this, "Share failed: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, getString(R.string.logs_share_failed, e.message), Toast.LENGTH_LONG).show()
             }
         }
         }.start()

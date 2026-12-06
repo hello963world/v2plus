@@ -22,6 +22,11 @@
     <attr name="heroGradientOffStart" format="color" />
     <attr name="heroGradientOffCenter" format="color" />
     <attr name="heroGradientOffEnd" format="color" />
+    <!-- Power glyph tint on the white FAB disc. Pinned to the light
+         Mint #0F866C in BOTH themes: the brightened dark colorPrimary
+         (#2FBF9B) is only 2.32:1 on white, below the 3:1 minimum for
+         an essential control glyph (a11y audit F1). -->
+    <attr name="fabGlyphTint" format="color" />
     <!-- Log level colors, resolved per theme so the single logs
          layout matches LogActivity rows in light and dark. -->
     <attr name="logDebugColor" format="color" />
