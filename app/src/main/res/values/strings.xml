@@ -174,6 +174,9 @@
     <string name="logs_clear">Clear</string>
     <string name="logs_diagnostic_report">V2PLUS diagnostic report</string>
     <string name="logs_report_copied">Diagnostic report copied</string>
+    <string name="logs_copy_failed">Copy failed: %1$s</string>
+    <string name="logs_clipboard_unavailable">Clipboard unavailable</string>
+    <string name="logs_copy_failed_use_share">Copy failed — use Share instead</string>
     <string name="logs_share_report">Share diagnostic report</string>
     <string name="logs_share_failed">Share failed: %1$s</string>
 

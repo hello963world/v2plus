@@ -203,8 +203,11 @@ object AppLog {
     /** Everything stored on disk (both rotation files), redacted. */
     fun exportText(): String {
         val text = store?.readAll().orEmpty()
+        // Lines were already redacted at write time (see log());
+        // re-redacting the whole ~4 MiB text here held several
+        // full-size copies in memory for zero benefit (audit C3).
         return if (text.isNotEmpty()) {
-            LogRedactor.redact(text)
+            text
         } else {
             snapshot().joinToString("\n") { it.format() }
         }

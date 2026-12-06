@@ -1,7 +1,5 @@
 package com.hamkar.v2plus.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -21,7 +19,6 @@ import com.hamkar.v2plus.core.AppState
 import com.hamkar.v2plus.core.CoreBridge
 import com.hamkar.v2plus.core.SettingsValidation
 import com.hamkar.v2plus.core.log.AppLog
-import com.hamkar.v2plus.core.log.DiagnosticReport
 import com.hamkar.v2plus.data.SettingsStore
 import io.nekohasekai.libv2ray.Libv2ray
 
@@ -218,19 +215,12 @@ class SettingsActivity : AppCompatActivity() {
 
             findPreference<Preference>("diagnostics")
                 ?.setOnPreferenceClickListener {
-                    val clipboard = requireContext()
-                        .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(
-                        ClipData.newPlainText(
-                            "V2PLUS diagnostic report",
-                            DiagnosticReport.build(requireContext()),
-                        ),
-                    )
-                    Toast.makeText(
-                        requireContext(),
-                        "Diagnostic report copied",
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    // Shared guarded copy path (audit C1/C2): this
+                    // used to build the unbounded report ON THE MAIN
+                    // THREAD and setPrimaryClip with no try/catch —
+                    // the prime copy-crash suspect. Now identical
+                    // to the Logs screen: async, capped, logged.
+                    com.hamkar.v2plus.core.log.ReportCopy.copyAsync(requireContext())
                     true
                 }
 

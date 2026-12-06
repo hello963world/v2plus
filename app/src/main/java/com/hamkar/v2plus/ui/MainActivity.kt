@@ -429,6 +429,14 @@ class MainActivity : AppCompatActivity(),
     }
 
     private fun onFabClicked() {
+        com.hamkar.v2plus.core.uilog.UiLog.action(
+            "connect",
+            if (AppState.isConnected || AppState.isKillSwitchBlocking) {
+                "disconnect attempt via FAB"
+            } else {
+                "connect attempt via FAB"
+            },
+        )
         AppLog.i(
             "UI",
             "connect FAB tapped: connected=${AppState.isConnected} " +
@@ -724,6 +732,19 @@ class MainActivity : AppCompatActivity(),
     // -- drawer ---------------------------------------------------------------------
 
     override fun onNavigationItemSelected(item: MenuItem): Boolean {
+        com.hamkar.v2plus.core.uilog.UiLog.action(
+            "drawer",
+            "select " + when (item.itemId) {
+                R.id.nav_settings -> "settings"
+                R.id.nav_split -> "perAppTunneling"
+                R.id.nav_rmsub -> "removeSubscription"
+                R.id.nav_logs -> "logs"
+                R.id.nav_app_update -> "softwareUpdate"
+                R.id.nav_exit -> "exit"
+                R.id.nav_darkmode -> "darkMode"
+                else -> "item${item.itemId}"
+            },
+        )
         when (item.itemId) {
             R.id.nav_settings -> with(Motion) { startActivitySmooth(Intent(this@MainActivity, SettingsActivity::class.java)) }
             R.id.nav_split -> with(Motion) { startActivitySmooth(Intent(this@MainActivity, PerAppTunnelingActivity::class.java)) }
@@ -1019,6 +1040,17 @@ class MainActivity : AppCompatActivity(),
             // panels are already switched; just let the check proceed.
             if (panelSwitching) return@setOnItemSelectedListener true
             Breadcrumbs.record("bottomNav:${item.itemId}")
+            com.hamkar.v2plus.core.uilog.UiLog.action(
+                "nav",
+                "bottomNav " + when (item.itemId) {
+                    R.id.bottom_vpn -> "vpn"
+                    R.id.bottom_locations -> "locations"
+                    R.id.bottom_ping -> "ping"
+                    R.id.bottom_logs -> "logs"
+                    R.id.bottom_profile -> "settings"
+                    else -> "item${item.itemId}"
+                },
+            )
             when (item.itemId) {
                 R.id.bottom_vpn -> { showPanel(locations = false); true }
                 R.id.bottom_locations -> { showPanel(locations = true); true }
@@ -1083,6 +1115,12 @@ class MainActivity : AppCompatActivity(),
     }
 
     private fun showPanel(locations: Boolean) {
+        com.hamkar.v2plus.core.uilog.UiLog.action(
+            "panel", if (locations) "show locations" else "show home",
+        )
+        com.hamkar.v2plus.core.JankMonitor.setScreen(
+            if (locations) "MainActivity/locations" else "MainActivity/home",
+        )
         homePanel?.visibility = if (locations) View.GONE else View.VISIBLE
         locationsPanel?.visibility = if (locations) View.VISIBLE else View.GONE
         // ExpressVPN chrome has no app bar on either panel (spec
