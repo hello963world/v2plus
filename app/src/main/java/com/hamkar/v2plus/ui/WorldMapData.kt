@@ -150,21 +150,65 @@ object WorldMapData {
      * fall on land. Returns a flat [x0, y0, x1, y1, ...] array in
      * [WorldProjection] unit space, ready to be scaled to pixels.
      */
-    fun generateDots(shapes: List<CountryShape>, stepDeg: Double = 1.5): FloatArray {
-        val dots = ArrayList<Float>(8192)
+    fun generateDots(shapes: List<CountryShape>, stepDeg: Double = 1.5): FloatArray =
+        generateDotGrid(shapes, stepDeg).all
+
+    /**
+     * The dot grid split by country: [all] is every land dot (the
+     * muted base layer), [byIso2] holds each country's own dots
+     * keyed by ISO alpha-2 — the set the map highlights in the accent
+     * colour when that country is the selected location. Countries
+     * whose Natural Earth feature carries no alpha-2 code contribute
+     * to [all] only.
+     */
+    class DotGrid(
+        val all: FloatArray,
+        val byIso2: Map<String, FloatArray>,
+    )
+
+    /** One sampling pass producing both layers of the dot grid. */
+    fun generateDotGrid(shapes: List<CountryShape>, stepDeg: Double = 1.5): DotGrid {
+        val all = ArrayList<Float>(8192)
+        val buckets = HashMap<String, ArrayList<Float>>()
         var lat = WorldProjection.LAT_TOP - stepDeg / 2
         while (lat > WorldProjection.LAT_BOTTOM) {
             var lon = -180.0 + stepDeg / 2
             while (lon < 180.0) {
-                if (countryAt(shapes, lat, lon) != null) {
-                    dots += WorldProjection.x(lon).toFloat()
-                    dots += WorldProjection.y(lat).toFloat()
+                val shape = countryAt(shapes, lat, lon)
+                if (shape != null) {
+                    val x = WorldProjection.x(lon).toFloat()
+                    val y = WorldProjection.y(lat).toFloat()
+                    all += x
+                    all += y
+                    val iso2 = shape.iso2
+                    if (iso2 != null) {
+                        val bucket = buckets.getOrPut(iso2) { ArrayList() }
+                        bucket += x
+                        bucket += y
+                    }
                 }
                 lon += stepDeg
             }
             lat -= stepDeg
         }
-        return FloatArray(dots.size) { dots[it] }
+        return DotGrid(
+            FloatArray(all.size) { all[it] },
+            buckets.mapValues { (_, v) -> FloatArray(v.size) { v[it] } },
+        )
+    }
+
+    /**
+     * The country a marker anchor belongs to: the shape whose REAL
+     * polygon contains the capital-city anchor for [iso2]. This is
+     * the highlight resolution — Hong Kong resolves to China (its
+     * anchor sits on China's polygon), micro-states resolve to the
+     * 50m polygon that contains their capital. Returns null when the
+     * code has no anchor (unknown country) or the anchor is not on
+     * any decoded landmass: no highlight, never a guess.
+     */
+    fun shapeForAnchor(shapes: List<CountryShape>, iso2: String?): CountryShape? {
+        val anchor = ANCHORS[iso2] ?: return null
+        return countryAt(shapes, anchor.lat, anchor.lon)
     }
 
     /**

@@ -1117,6 +1117,11 @@ class MainActivity : AppCompatActivity(),
                 _, _, _, _, _, _, _, _, _ ->
             positionMapPin()
         }
+        // While the map zooms to the selected country, the pin rides
+        // the same viewport transform — re-place it on every frame.
+        findViewById<WorldMapView>(R.id.home_map_view)?.onViewportChanged = {
+            positionMapPin()
+        }
         bottomNav = findViewById(R.id.bottom_nav)
         applyDeveloperMode()
         if (AppState.isConnected && sessionStartedAtMs == 0L) {
@@ -1418,9 +1423,13 @@ class MainActivity : AppCompatActivity(),
                 "$proto · ${getString(R.string.home_map_server)}"
             } else getString(R.string.home_map_server)
         // Pin on the selected country's real anchor (capital city)
-        // on the world map — same projection as the landmass.
+        // on the world map — same projection as the landmass. The
+        // map zooms to the same selection (and highlights that
+        // country); it follows the selected server whether or not
+        // the tunnel is up, exactly like the pin.
         mapAnchorIso =
             resolved?.emoji?.let { WorldMapData.isoFromFlagEmoji(it) }
+        views.mapView?.setTargetCountry(mapAnchorIso)
         positionMapPin()
         // Smart mini card (D7): lowest measured ping, else first server.
         val smartIndex = AppState.configs.indices

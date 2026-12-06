@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Thin circular outline for the map chip's round flag: the same
+     hairline colorOutline ring the square flag frame carries
+     drawn as a foreground so it renders OVER the flag image (a
+     background stroke would be painted over by the centre-cropped
+     flag itself). Pairs with bg_flag_frame_round. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@android:color/transparent" />
+    <stroke android:width="@dimen/hairline" android:color="?attr/colorOutline" />
+</shape>

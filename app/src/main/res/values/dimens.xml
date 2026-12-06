@@ -220,7 +220,11 @@
          geometry contract at the top of this file), map + mini
          cards, week bars -->
     <dimen name="home_card_elevation">0dp</dimen>
-    <dimen name="home_map_height">118dp</dimen>
+    <!-- 118dp -> 180dp (beta.5): the map card is the zoom viewport for
+         the selected location; it needs the height to show the zoomed
+         country + neighbours readably. Width stays on the shared
+         full-width card grid (screen_padding_h insets). -->
+    <dimen name="home_map_height">180dp</dimen>
     <dimen name="home_map_pin_size">28dp</dimen>
     <dimen name="home_map_flag_size">24dp</dimen>
     <dimen name="home_map_flag_height">24dp</dimen>
