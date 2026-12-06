@@ -10,15 +10,14 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Build
-import android.os.SystemClock
 import android.provider.Settings
 import android.util.AttributeSet
 import android.view.View
+import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import com.hamkar.v2plus.R
-import kotlin.math.PI
-import kotlin.math.sin
+import com.hamkar.v2plus.ui.Motion
 
 /** Listener for progress completion, mirroring the original library's interface. */
 interface FABProgressListener {
@@ -47,6 +46,17 @@ enum class ConnectButtonState {
  * translationZ are pinned to zero, outline shadow colours are transparent,
  * and none of the paints use a shadow layer. The only depth cue is the
  * alpha of the rings themselves.
+ *
+ * Pulse mechanism (rebuilt Dec 5, 2026 — owner: the ring effect
+ * "lags"): the rings are driven by ValueAnimators on the vsync path.
+ * Before, CONNECTED/BLOCKED breathing was redrawn by a 250 ms
+ * postDelayed loop, so the wave advanced in four visible steps per
+ * second, and the CONNECTING arc accumulated +7 degrees per frame,
+ * making its speed refresh-rate dependent and uneven whenever a
+ * frame was missed. Now the breathing wave is a REVERSE loop on
+ * Motion.smoothLoop (cosine: zero velocity at both turnarounds) and
+ * the connecting rings/arc derive from animator fractions — only
+ * ring radius/alpha values change per frame, never layout.
  */
 class FABProgressCircle @JvmOverloads constructor(
     context: Context,
@@ -62,9 +72,18 @@ class FABProgressCircle @JvmOverloads constructor(
 
     private var state = ConnectButtonState.DISCONNECTED
     private var darkMode = false
-    private var stateStartedAt = SystemClock.uptimeMillis()
     private var arcAngle = 0f
     private var gradientShift = 0f
+
+    // Pulse state, written only by the loop animators below and read
+    // by onDraw: breathWave is the eased 0..1 breathing wave for the
+    // CONNECTED/BLOCKED ring; connectPhase is the 0..1 cycle of the
+    // expanding CONNECTING rings.
+    private var breathWave = 0.5f
+    private var connectPhase = 0f
+    private var breathAnimator: ValueAnimator? = null
+    private var connectAnimator: ValueAnimator? = null
+    private var arcAnimator: ValueAnimator? = null
 
     private var gradientStart = paletteFor(state, darkMode).first
     private var gradientEnd = paletteFor(state, darkMode).second
@@ -102,32 +121,94 @@ class FABProgressCircle @JvmOverloads constructor(
     private var cachedShader: LinearGradient? = null
     private var shaderKey = Long.MIN_VALUE
 
-    // Window visibility gates the frame loop (P2, perf audit
-    // 2026-12-05): isAttachedToWindow stays true while the activity
-    // is merely paused/stopped, so without this the breathing loop
-    // kept invalidating for a window nobody could see.
+    // Window visibility gates the pulse loops: isAttachedToWindow
+    // stays true while the activity is merely paused/stopped, so
+    // without this the loops would keep running for a window nobody
+    // can see.
     private var windowVisible = true
 
-    private val frameRunnable = object : Runnable {
-        override fun run() {
-            if (!shouldAnimate()) return
-            if (state == ConnectButtonState.CONNECTING) {
-                arcAngle = (arcAngle + 7f) % 360f
-                invalidate()
-                postOnAnimation(this)
-            } else {
-                // Connected/blocked breathing is a slow alpha wave
-                // (2.6 s / 1.8 s period, computed from elapsed time,
-                // not accumulated per frame); redrawing it at full
-                // vsync — or even 30 fps — forever keeps the GPU and
-                // UI thread awake for the whole session and fights
-                // list scrolling. ~4 fps samples the same wave and is
-                // visually indistinguishable for motion this slow.
-                invalidate()
-                postDelayed(this, BREATH_FRAME_MS)
+    /**
+     * (Re)start the pulse loop matching [state]. All loops are
+     * ValueAnimators, i.e. Choreographer/vsync-driven; durations go
+     * through Motion.duration so the system animator scale applies
+     * (scale 0 = no loop, rings rest at their mid-wave values).
+     */
+    private fun restartPulseLoops() {
+        stopPulseLoops()
+        if (!isAttachedToWindow || !windowVisible) return
+        when (state) {
+            ConnectButtonState.CONNECTING -> {
+                val cycle = Motion.duration(context, RING_CYCLE_MS)
+                if (cycle == 0L) {
+                    connectPhase = 0f
+                    arcAngle = 0f
+                    return
+                }
+                connectAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = cycle
+                    repeatCount = ValueAnimator.INFINITE
+                    interpolator = LinearInterpolator()
+                    addUpdateListener {
+                        connectPhase = it.animatedFraction
+                        invalidate()
+                    }
+                }.also { it.start() }
+                val spin = Motion.duration(context, ARC_SPIN_MS)
+                if (spin > 0L) {
+                    arcAnimator = ValueAnimator.ofFloat(0f, 360f).apply {
+                        duration = spin
+                        repeatCount = ValueAnimator.INFINITE
+                        interpolator = LinearInterpolator()
+                        addUpdateListener {
+                            arcAngle = it.animatedValue as Float
+                            invalidate()
+                        }
+                    }.also { it.start() }
+                }
             }
+            ConnectButtonState.CONNECTED,
+            ConnectButtonState.BLOCKED -> {
+                val half = Motion.duration(
+                    context,
+                    if (state == ConnectButtonState.CONNECTED) {
+                        BREATH_HALF_MS
+                    } else {
+                        BLOCK_HALF_MS
+                    },
+                )
+                if (half == 0L) {
+                    breathWave = 0.5f
+                    return
+                }
+                breathAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = half
+                    repeatCount = ValueAnimator.INFINITE
+                    repeatMode = ValueAnimator.REVERSE
+                    interpolator = Motion.smoothLoop
+                    addUpdateListener {
+                        breathWave = it.animatedFraction
+                        invalidate()
+                    }
+                }.also { it.start() }
+            }
+            ConnectButtonState.DISCONNECTED -> Unit
         }
     }
+
+    private fun stopPulseLoops() {
+        breathAnimator?.cancel()
+        breathAnimator = null
+        connectAnimator?.cancel()
+        connectAnimator = null
+        arcAnimator?.cancel()
+        arcAnimator = null
+    }
+
+    /** Current eased breathing wave (QA: QaPulseSmoothness). */
+    fun ringWaveForTest(): Float = breathWave
+
+    /** Current connecting-ring cycle phase (QA: QaPulseSmoothness). */
+    fun connectPhaseForTest(): Float = connectPhase
 
     init {
         setWillNotDraw(false)
@@ -166,17 +247,16 @@ class FABProgressCircle @JvmOverloads constructor(
      * Move the gradient/rings to [newState]. Colour changes are interpolated
      * (including a small diagonal gradient shift); the button shape itself
      * never changes. With system animations disabled this is instant and no
-     * frame loop is started.
+     * pulse loop is started.
      */
     fun setConnectState(
         newState: ConnectButtonState,
         darkMode: Boolean,
         animate: Boolean = true,
     ) {
-        val stateChanged = state != newState || this.darkMode != darkMode
         state = newState
         this.darkMode = darkMode
-        if (stateChanged) stateStartedAt = SystemClock.uptimeMillis()
+        refreshAnimatorScale()
 
         val (targetStart, targetEnd) = paletteFor(newState, darkMode)
         val targetRing = ringFor(newState, darkMode)
@@ -207,7 +287,7 @@ class FABProgressCircle @JvmOverloads constructor(
             }.also { it.start() }
         }
         arcPaint.color = ringColor
-        restartFrameLoop()
+        restartPulseLoops()
         invalidate()
     }
 
@@ -224,11 +304,11 @@ class FABProgressCircle @JvmOverloads constructor(
         listener?.onComplete()
     }
 
-    /** Cancel colour/frame animation without changing the visible state. */
+    /** Cancel colour/pulse animation without changing the visible state. */
     fun cancelConnectVisual() {
         colorAnimator?.cancel()
         colorAnimator = null
-        removeCallbacks(frameRunnable)
+        stopPulseLoops()
     }
 
     private fun refreshAnimatorScale() {
@@ -250,35 +330,26 @@ class FABProgressCircle @JvmOverloads constructor(
         return if (scale <= 0f) 0L else (baseMs * scale).toLong().coerceAtLeast(1L)
     }
 
-    private fun shouldAnimate(): Boolean =
-        isAttachedToWindow && windowVisible && animatorScale() > 0f &&
-            state != ConnectButtonState.DISCONNECTED
-
-    private fun restartFrameLoop() {
-        refreshAnimatorScale()
-        removeCallbacks(frameRunnable)
-        if (shouldAnimate()) postOnAnimation(frameRunnable)
-    }
-
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         removeShadow()
-        restartFrameLoop()
+        refreshAnimatorScale()
+        restartPulseLoops()
     }
 
     /**
-     * Pause the frame loop whenever the window leaves the screen
-     * (activity paused/stopped, screen off) and resume it on return.
-     * The colour animator is a bounded 420 ms transition started by
-     * user-visible state changes, so it is left alone.
+     * Pause the pulse loops whenever the window leaves the screen
+     * (activity paused/stopped, screen off) and resume them on
+     * return. The colour animator is a bounded 420 ms transition
+     * started by user-visible state changes, so it is left alone.
      */
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
         windowVisible = visibility == View.VISIBLE
         if (windowVisible) {
-            restartFrameLoop()
+            restartPulseLoops()
         } else {
-            removeCallbacks(frameRunnable)
+            stopPulseLoops()
         }
     }
 
@@ -348,23 +419,24 @@ class FABProgressCircle @JvmOverloads constructor(
         centerY: Float,
         baseRadius: Float,
     ) {
-        val elapsed = (SystemClock.uptimeMillis() - stateStartedAt).coerceAtLeast(0L)
         when (state) {
             ConnectButtonState.DISCONNECTED -> {
                 drawRing(canvas, centerX, centerY, baseRadius + 5f * density, 34, 1.5f)
             }
             ConnectButtonState.CONNECTING -> {
-                // Three soft rings expand and fade in sequence.
+                // Three soft rings expand and fade in sequence,
+                // phased by the vsync cycle animator.
                 repeat(3) { index ->
-                    val phase = ((elapsed / 1500f) + index / 3f) % 1f
+                    val phase = (connectPhase + index / 3f) % 1f
                     val radius = baseRadius + (5f + 17f * phase) * density
                     val alpha = ((1f - phase) * 118f).toInt()
                     drawRing(canvas, centerX, centerY, radius, alpha, 2f)
                 }
             }
             ConnectButtonState.CONNECTED -> {
-                // Gentle alpha/radius breathing; no elevation or glow shadow.
-                val wave = ((sin(elapsed / 2600f * 2f * PI) + 1.0) / 2.0).toFloat()
+                // Gentle alpha/radius breathing on the eased wave;
+                // no elevation or glow shadow.
+                val wave = breathWave
                 drawRing(
                     canvas,
                     centerX,
@@ -376,7 +448,7 @@ class FABProgressCircle @JvmOverloads constructor(
                 drawRing(canvas, centerX, centerY, baseRadius + 15f * density, 24, 1.5f)
             }
             ConnectButtonState.BLOCKED -> {
-                val wave = ((sin(elapsed / 1800f * 2f * PI) + 1.0) / 2.0).toFloat()
+                val wave = breathWave
                 drawRing(
                     canvas,
                     centerX,
@@ -418,8 +490,17 @@ class FABProgressCircle @JvmOverloads constructor(
     }
 
     private companion object {
-        /** Connected/blocked breathing redraw interval: ~4 fps (P2). */
-        const val BREATH_FRAME_MS = 250L
+        /** Expanding-ring cycle while CONNECTING (matches the old
+         *  elapsed-time phase period). */
+        const val RING_CYCLE_MS = 1500L
+
+        /** Progress-arc revolution while CONNECTING. */
+        const val ARC_SPIN_MS = 1100L
+
+        /** Breathing half-periods: full wave = 2x half, matching the
+         *  old sine periods (2.6 s connected, 1.8 s blocked). */
+        const val BREATH_HALF_MS = 1300L
+        const val BLOCK_HALF_MS = 900L
     }
 
     private fun shiftFor(state: ConnectButtonState): Float = when (state) {

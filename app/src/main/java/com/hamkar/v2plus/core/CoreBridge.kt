@@ -145,6 +145,11 @@ object CoreBridge {
     }
 
     fun broadcastConnectionState(context: Context, state: String) {
+        // Status sounds hang off this choke point: every connect
+        // outcome (FAB, Auto Connect, QS tile, kill-switch
+        // reconnect) broadcasts through here exactly once per
+        // transition. ConnectSounds dedupes via its policy.
+        ConnectSounds.onBroadcastState(context, state)
         context.sendBroadcast(
             Intent(VPNService.ACTION_CONNECTION_INFO)
                 .setPackage(context.packageName)

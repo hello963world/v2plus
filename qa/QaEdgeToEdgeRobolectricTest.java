@@ -29,9 +29,11 @@ import org.robolectric.shadows.ShadowLooper;
  * applyEdgeToEdge padded the whole content container by the
  * status-bar inset. MainActivity now uses applyMainEdgeToEdge:
  * the container takes no top inset, and the hero / Locations
- * header / progress indicator take it as their own padding, so
- * their backgrounds fill the band behind the status bar and notch
- * while their content stays clear of it.
+ * header take it as their own padding, so their backgrounds fill
+ * the band behind the status bar and notch while their content
+ * stays clear of it. (The connection progress indicator that used
+ * to be the third padded surface was removed by owner order,
+ * Dec 5, 2026.)
  *
  * Also covers the status-bar icon appearance: it follows the
  * surface behind the bar (hero state on Home, page background on
@@ -63,13 +65,27 @@ public class QaEdgeToEdgeRobolectricTest {
         return c;
     }
 
+    private boolean containsProgressIndicator(View v) {
+        if (v instanceof com.google.android.material.progressindicator
+                .LinearProgressIndicator) {
+            return true;
+        }
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                if (containsProgressIndicator(g.getChildAt(i))) return true;
+            }
+        }
+        return false;
+    }
+
     private boolean lightStatusBars(MainActivity a) {
         return new WindowInsetsControllerCompat(a.getWindow(), a.getWindow().getDecorView())
             .isAppearanceLightStatusBars();
     }
 
     @Test
-    public void insets_topGoesToHeroHeaderAndProgress_notToContainer() {
+    public void insets_topGoesToHeroAndHeader_notToContainer() {
         MainActivity a = launch().get();
         View root = a.findViewById(R.id.drawer_layout);
         assertNotNull(root);
@@ -81,12 +97,14 @@ public class QaEdgeToEdgeRobolectricTest {
         ViewCompat.dispatchApplyWindowInsets(root, insets);
         ShadowLooper.idleMainLooper();
 
-        // The three top surfaces take the status-bar inset as their
+        // The two top surfaces take the status-bar inset as their
         // own padding: backgrounds extend, content clears the bar.
         assertEquals(63, a.findViewById(R.id.home_hero).getPaddingTop());
         assertEquals(63, a.findViewById(R.id.locations_header).getPaddingTop());
-        assertEquals(
-            63, a.findViewById(R.id.conn_progress_indicator).getPaddingTop());
+        // The progress line above the header is gone (owner order):
+        // no LinearProgressIndicator anywhere in the main hierarchy.
+        assertFalse("no LinearProgressIndicator in the main tree",
+            containsProgressIndicator(root));
         // The content container itself must NOT be pushed down —
         // that was the original defect — but keeps the bottom inset
         // so the bottom navigation clears the gesture bar.

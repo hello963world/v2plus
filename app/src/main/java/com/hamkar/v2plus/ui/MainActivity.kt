@@ -40,7 +40,6 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.navigation.NavigationView
-import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.hamkar.v2plus.MainApplication
 import com.hamkar.v2plus.R
 import com.hamkar.v2plus.bg.VPNService
@@ -71,7 +70,6 @@ class MainActivity : AppCompatActivity(),
     private lateinit var recyclerView: RecyclerView
     private lateinit var progressOverlay: View
     private lateinit var overlayText: TextView
-    private lateinit var connProgress: LinearProgressIndicator
     private var toolbarRef: androidx.appcompat.widget.Toolbar? = null
 
     private var adapter: ConfigAdapter? = null
@@ -348,9 +346,6 @@ class MainActivity : AppCompatActivity(),
 
         progressOverlay = findViewById(R.id.llProgressBar)
         overlayText = progressOverlay.findViewById(R.id.pbText)
-        connProgress = findViewById(R.id.conn_progress_indicator)
-        connProgress.visibility = View.GONE
-
         recyclerView = findViewById(R.id.server_configs)
         recyclerView.layoutManager = LinearLayoutManager(this)
         with(Motion) { recyclerView.configureSmoothMotion() }
@@ -486,7 +481,6 @@ class MainActivity : AppCompatActivity(),
         toolbarActionView("Ping all")?.let { with(Motion) { it.cancelButtonMotion() } }
         findViewById<View>(R.id.locations_update)?.let { with(Motion) { it.cancelButtonMotion() } }
         findViewById<View>(R.id.locations_ping)?.let { with(Motion) { it.cancelButtonMotion() } }
-        if (::connProgress.isInitialized) connProgress.animate().cancel()
         if (::progressOverlay.isInitialized) progressOverlay.animate().cancel()
         hideSkeleton()
         if (SubscriptionFlows.host === this) SubscriptionFlows.host = null
@@ -585,7 +579,6 @@ class MainActivity : AppCompatActivity(),
         AppState.tvTestState?.let { with(Motion) { it.setTextAnimated("Connecting…") } }
         refreshHome()
         SubscriptionFlows.toast("Connecting to the server…", long = false)
-        with(Motion) { connProgress.setVisibleAnimated(true) }
         SubscriptionFlows.connectSelected(fromTile = false)
     }
 
@@ -606,7 +599,6 @@ class MainActivity : AppCompatActivity(),
         AppState.fabProgressCircle?.beginFinalAnimation()
         AppState.fab?.contentDescription = getString(R.string.fab_disconnect)
         AppState.fab?.setConnectVisualState(ConnectButtonState.CONNECTED)
-        with(Motion) { connProgress.setVisibleAnimated(false) }
         AppState.selectedConfig?.let { selected ->
             toastLong(selected.name)
             // Recent Locations: last actually-connected servers.
@@ -657,7 +649,6 @@ class MainActivity : AppCompatActivity(),
             AppState.fab?.contentDescription = getString(R.string.fab_connect)
             AppState.fab?.setConnectVisualState(ConnectButtonState.DISCONNECTED)
         }
-        with(Motion) { connProgress.setVisibleAnimated(false) }
         setListClickable(true)
         refreshHome()
     }
@@ -976,13 +967,12 @@ class MainActivity : AppCompatActivity(),
             return
         }
         // Subscription update: no blocking overlay over/behind the
-        // config list. Feedback is the toolbar refresh spin, a thin
-        // top progress bar, and — only while the list is still
-        // empty — skeleton shimmer rows where servers will land.
+        // config list. Feedback is the toolbar refresh spin and —
+        // only while the list is still empty — skeleton shimmer rows
+        // where servers will land. (The thin top progress bar that
+        // used to sit above the header was removed by owner order,
+        // Dec 5, 2026: it animated during connect and read as noise.)
         if (::progressOverlay.isInitialized) progressOverlay.visibility = View.GONE
-        if (::connProgress.isInitialized && !AppState.isConnected) {
-            with(Motion) { connProgress.setVisibleAnimated(visible) }
-        }
         if (visible && AppState.configs.size <= 1) showSkeleton() else hideSkeleton()
     }
 

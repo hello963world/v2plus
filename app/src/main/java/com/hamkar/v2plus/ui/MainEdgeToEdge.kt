@@ -17,7 +17,7 @@ import com.hamkar.v2plus.R
  * showed the flat window background (owner complaint, Dec 5, 2026).
  *
  * Here the container keeps the side and bottom insets but NOT the
- * top one. Instead the top inset is applied as padding to the three
+ * top one. Instead the top inset is applied as padding to the two
  * surfaces that can sit at the top of the window:
  *
  * - the Home hero ([R.id.home_hero]) — its background is the hero
@@ -27,10 +27,7 @@ import com.hamkar.v2plus.R
  *   the padding) stays clear of them;
  * - the Locations header ([R.id.locations_header]) — same trick on
  *   its page-background root, so switching panels never moves the
- *   top edge;
- * - the connection progress indicator — its padded strip is backed
- *   by the page colour (set in the layouts), so the connecting
- *   state shows no transparent gap above the hero.
+ *   top edge.
  *
  * The full-screen progress overlay and the drawer keep the shared
  * helper's treatment (full top inset), and the system-bar insets
@@ -44,7 +41,6 @@ fun MainActivity.applyMainEdgeToEdge() {
     val tops = listOfNotNull(
         findViewById<View>(R.id.home_hero),
         findViewById<View>(R.id.locations_header),
-        findViewById<View>(R.id.conn_progress_indicator),
     ).map { TopInsetPadding(it) }
     val containerBase = PaddingSnapshot(container)
     val overlayBase = findViewById<View>(R.id.llProgressBar)?.let { PaddingSnapshot(it) }
@@ -52,8 +48,8 @@ fun MainActivity.applyMainEdgeToEdge() {
     ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
         val bars = insets.getInsets(SYSTEM_BAR_TYPES)
         // Container: sides + bottom only. The top inset moves to the
-        // hero / locations header / progress indicator above, whose
-        // backgrounds fill the band behind the status bar.
+        // hero / locations header above, whose backgrounds fill the
+        // band behind the status bar.
         container.setPadding(
             containerBase.left + bars.left,
             containerBase.top,

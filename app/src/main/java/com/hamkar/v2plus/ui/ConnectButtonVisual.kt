@@ -14,8 +14,6 @@ import android.view.animation.Interpolator
 import com.github.jorgecastilloprz.ConnectButtonState
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.hamkar.v2plus.R
-import kotlin.math.PI
-import kotlin.math.sin
 
 /**
  * Icon/press half of the connect-button redesign.
@@ -174,27 +172,33 @@ object ConnectButtonVisual {
     private fun FloatingActionButton.startStateLoop(state: ConnectButtonState) {
         if (state != ConnectButtonState.CONNECTING && state != ConnectButtonState.BLOCKED) return
         val icon = connectIcon() ?: return
-        val period = Motion.duration(
+        // Same mechanism as the stage rings: a REVERSE loop on the
+        // cosine smoothLoop curve (zero velocity at both turnarounds),
+        // so the glyph swell has no per-cycle tick. Half-periods keep
+        // the old full-cycle lengths (1_150 ms connecting — one swell
+        // per cycle now instead of two sine oscillations — and
+        // 1_700 ms blocked).
+        val halfPeriod = Motion.duration(
             context,
-            if (state == ConnectButtonState.CONNECTING) 1_150L else 1_700L,
+            if (state == ConnectButtonState.CONNECTING) 575L else 850L,
         )
-        if (period == 0L) return
+        if (halfPeriod == 0L) return
         val animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = period
+            duration = halfPeriod
             repeatCount = ValueAnimator.INFINITE
-            interpolator = android.view.animation.LinearInterpolator()
+            repeatMode = ValueAnimator.REVERSE
+            interpolator = Motion.smoothLoop
             addUpdateListener { valueAnimator ->
-                val phase = valueAnimator.animatedFraction * 2f * PI.toFloat()
+                val wave = valueAnimator.animatedFraction
                 when (state) {
                     ConnectButtonState.CONNECTING -> {
                         // Scale-only pulse: the glyph must never tilt
                         // (owner order); the expanding rings are drawn
                         // by the stage behind it.
-                        icon.iconScale = 1f + sin(phase * 2f) * 0.035f
+                        icon.iconScale = 1f + wave * 0.035f
                         icon.iconAlpha = 255
                     }
                     ConnectButtonState.BLOCKED -> {
-                        val wave = (sin(phase) + 1f) / 2f
                         icon.iconScale = 1f + wave * 0.045f
                         icon.iconAlpha = (205f + wave * 50f).toInt()
                     }
