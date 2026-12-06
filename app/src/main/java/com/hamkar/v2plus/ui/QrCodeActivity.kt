@@ -39,6 +39,7 @@ import com.hamkar.v2plus.R
 import com.hamkar.v2plus.core.AppState
 import com.hamkar.v2plus.core.CoreBridge
 import com.hamkar.v2plus.core.TokenParser
+import com.hamkar.v2plus.core.log.AppLog
 import com.hamkar.v2plus.data.SettingsStore
 import java.util.concurrent.Executors
 
@@ -154,19 +155,37 @@ class QrCodeActivity : AppCompatActivity() {
         if (requestCode == REQUEST_GALLERY && resultCode == Activity.RESULT_OK) {
             val uri = data?.data ?: return
             // Decoding a full-size photo on the main thread janks (and
-            // can OOM); sample + decode on a worker instead.
+            // can OOM); sample + decode on a worker instead. The whole
+            // block is guarded against Throwable, not just Exception:
+            // OutOfMemoryError is an Error, and an unguarded OOM on
+            // this bare thread (large gallery image, low-RAM device)
+            // would kill the process instead of degrading to a toast.
             Thread {
-                val bitmap = loadBitmapSampled(uri)
-                if (bitmap == null) {
+                try {
+                    val bitmap = loadBitmapSampled(uri)
+                    if (bitmap == null) {
+                        runOnUiThread { toast("Couldn't read that image") }
+                        return@Thread
+                    }
+                    try {
+                        val text = decodeBitmap(bitmap)
+                        if (text != null) {
+                            handleScannedText(text)
+                        } else {
+                            // Previously this failure was silent.
+                            runOnUiThread {
+                                toast("No QR code found in that image")
+                            }
+                        }
+                    } finally {
+                        bitmap.recycle()
+                    }
+                } catch (t: Throwable) {
+                    AppLog.w(
+                        "QR",
+                        "gallery decode failed: ${t.javaClass.simpleName}",
+                    )
                     runOnUiThread { toast("Couldn't read that image") }
-                    return@Thread
-                }
-                val text = decodeBitmap(bitmap)
-                if (text != null) {
-                    handleScannedText(text)
-                } else {
-                    // Previously this failure was completely silent.
-                    runOnUiThread { toast("No QR code found in that image") }
                 }
             }.start()
         }
@@ -178,9 +197,11 @@ class QrCodeActivity : AppCompatActivity() {
     }
 
     /**
-     * Loads a gallery image downsampled to at most ~2048 px on the
-     * long edge (plenty for QR decode) with EXIF orientation applied,
-     * so rotated phone photos decode upright.
+     * Loads a gallery image downsampled to at most ~1024 px on the
+     * long edge (ample for QR decode; the previous ~2048 px ceiling
+     * quadrupled the decode pass's pixel-array and bitmap memory)
+     * with EXIF orientation applied, so rotated phone photos decode
+     * upright.
      */
     private fun loadBitmapSampled(uri: Uri): Bitmap? {
         return try {
@@ -190,7 +211,7 @@ class QrCodeActivity : AppCompatActivity() {
             }
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
             var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 1024) {
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 512) {
                 sample *= 2
             }
             val options = BitmapFactory.Options().apply { inSampleSize = sample }
@@ -211,7 +232,15 @@ class QrCodeActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 0f
             }
-            if (rotation == 0f) bitmap else rotateBitmap(bitmap, rotation)
+            if (rotation == 0f) {
+                bitmap
+            } else {
+                val rotated = rotateBitmap(bitmap, rotation)
+                // Free the un-rotated original before the decode
+                // pass allocates its pixel array.
+                if (rotated !== bitmap) bitmap.recycle()
+                rotated
+            }
         } catch (e: Exception) {
             null
         }
@@ -353,15 +382,23 @@ class QrCodeActivity : AppCompatActivity() {
     private fun decodeBitmap(bitmap: Bitmap): String? {
         // EXIF orientation is already applied at load; still try the
         // quarter turns for screenshots/photos without EXIF data.
-        var current = bitmap
-        repeat(4) {
-            val width = current.width
-            val height = current.height
-            val pixels = IntArray(width * height)
-            current.getPixels(pixels, 0, width, 0, 0, width, height)
+        // The turns rotate the extracted pixel array, not the
+        // Bitmap: the old code allocated up to three extra full-size
+        // bitmaps and never recycled the intermediates, which could
+        // OOM the process on a large gallery image.
+        var width = bitmap.width
+        var height = bitmap.height
+        var pixels = IntArray(width * height)
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+        repeat(4) { attempt ->
             val text = decodeSource(RGBLuminanceSource(width, height, pixels))
             if (text != null) return text
-            current = rotateBitmap(current, 90f)
+            if (attempt < 3) {
+                pixels = QrPixelRotation.rotate90Clockwise(pixels, width, height)
+                val swap = width
+                width = height
+                height = swap
+            }
         }
         return null
     }

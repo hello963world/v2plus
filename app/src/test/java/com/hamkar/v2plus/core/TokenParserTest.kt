@@ -91,4 +91,35 @@ class TokenParserTest {
     fun tokenAfterLongerHexRunStillFound() {
         assertEquals(other, TokenParser.extract("${"a".repeat(40)} $other"))
     }
+
+    @Test
+    fun capInputTruncatesToLimit() {
+        val huge = "x".repeat(TokenParser.MAX_INPUT_CHARS + 5000)
+        assertEquals(TokenParser.MAX_INPUT_CHARS, TokenParser.capInput(huge).length)
+        assertEquals("", TokenParser.capInput(null))
+        assertEquals("abc", TokenParser.capInput("abc"))
+    }
+
+    @Test
+    fun extractOfHugeNonTokenInputIsEmpty() {
+        // A multi-MB clipboard blob must scan as "no token", bounded
+        // by the cap, not by the payload size.
+        assertEquals("", TokenParser.extract("x".repeat(1_000_000)))
+        assertEquals("", TokenParser.extract("a".repeat(1_000_000)))
+    }
+
+    @Test
+    fun extractFindsTokenWithinCapOfHugeInput() {
+        val padded = "see $token " + "x".repeat(200_000)
+        assertEquals(token, TokenParser.extract(padded))
+    }
+
+    @Test
+    fun extractIgnoresTokenBeyondCap() {
+        // Defence-in-depth trade-off, pinned: a token buried past
+        // the ~64 KB cap is not extracted (real imports carry the
+        // token within a few KB of wrapping text at most).
+        val buried = "x".repeat(TokenParser.MAX_INPUT_CHARS + 100) + " " + token
+        assertEquals("", TokenParser.extract(buried))
+    }
 }

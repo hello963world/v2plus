@@ -119,7 +119,17 @@ object AppUpdater {
     private var sheetWanted = false
 
     private var foregroundActivity: WeakReference<Activity>? = null
-    private var callbacksRegistered = false
+
+    /**
+     * The Application instance the lifecycle callbacks were
+     * registered on. Tracked by instance, not by a boolean: a
+     * boolean would silently keep the callbacks bound to a stale
+     * Application if this singleton ever outlived one (in tests the
+     * Application is recreated per case, which left the resume
+     * continuation registered on a dead instance and never firing).
+     */
+    private var callbacksRegisteredFor: WeakReference<android.app.Application>? =
+        null
 
     // Sheet views; touched on the main thread only.
     private var dialog: AlertDialog? = null
@@ -145,13 +155,23 @@ object AppUpdater {
 
     private val lifecycleCallbacks = object : Application.ActivityLifecycleCallbacks {
         override fun onActivityResumed(activity: Activity) {
-            if (activity !is MainActivity) return
+            // The resume continuation (permission granted / installer
+            // returned / sheet re-show) belongs to whichever activity
+            // owns the sheet: MainActivity for the drawer entry point,
+            // SettingsActivity for its Software update row. Filtering
+            // to MainActivity only left a Settings-launched update
+            // stuck on PermissionRequired — returning from the
+            // install-permission screen never consumed the grant, so
+            // the sheet's primary button looped back into Settings.
+            if (activity !is MainActivity && dialogActivity?.get() !== activity) return
             foregroundActivity = WeakReference(activity)
-            mainHandler.post { onMainActivityResumed(activity) }
+            mainHandler.post { onSheetActivityResumed(activity) }
         }
 
         override fun onActivityPaused(activity: Activity) {
-            if (activity is MainActivity && state is AppUpdateState.Installing) {
+            if (state is AppUpdateState.Installing &&
+                (activity is MainActivity || dialogActivity?.get() === activity)
+            ) {
                 installerWasInFront = true
             }
         }
@@ -902,33 +922,56 @@ object AppUpdater {
      * Verify the downloaded APK, then either show the Ready sheet or
      * route to re-download. Never hands an unverified file to the
      * system installer.
+     *
+     * The verification itself (PackageManager parsing a 30–55 MB APK
+     * plus signing-cert digesting) runs on the updater executor —
+     * it used to run inline here, i.e. on the main thread from
+     * button handlers, where it could block the UI for seconds.
+     * Only the result application happens on the main thread, and
+     * only if the flow still sits in the Ready state for this exact
+     * release (a dismiss / re-check / re-download in the meantime
+     * makes the result stale; the newer flow verifies its own file).
      */
     private fun verifyAndPromptInstall(activity: Activity, release: AppRelease) {
-        val file = finalFile(activity, release)
-        val verification = verifyApk(activity, file, release.versionName)
-        AppLog.i("Updater", "APK verification: $verification (${release.assetName})")
-        if (verification != AppUpdateLogic.ApkVerification.OK) {
-            file.delete()
-            transition(AppUpdateEvent.VerifyFailed)
-            showSheet(activity)
-            return
+        val appContext = activity.applicationContext
+        val file = finalFile(appContext, release)
+        executor.execute {
+            val verification = verifyApk(appContext, file, release.versionName)
+            mainHandler.post {
+                AppLog.i(
+                    "Updater",
+                    "APK verification: $verification (${release.assetName})",
+                )
+                val current = state
+                if (current !is AppUpdateState.Ready || current.release != release) {
+                    AppLog.i(
+                        "Updater",
+                        "ignoring stale verify result for ${release.assetName}",
+                    )
+                    return@post
+                }
+                if (verification != AppUpdateLogic.ApkVerification.OK) {
+                    file.delete()
+                    transition(AppUpdateEvent.VerifyFailed)
+                    liveActivity()?.let { showSheet(it) }
+                        ?: run { sheetWanted = true }
+                    return@post
+                }
+                sheetWanted = true
+                liveActivity()?.let { showSheet(it) }
+            }
         }
-        if (state !is AppUpdateState.Ready) {
-            transitionTo(AppUpdateState.Ready(release), "verified")
-        }
-        sheetWanted = true
-        showSheet(activity)
     }
 
     private fun verifyApk(
-        activity: Activity,
+        context: android.content.Context,
         file: File,
         expectedVersionName: String?,
     ): AppUpdateLogic.ApkVerification {
         if (!file.isFile || file.length() <= 0L) {
             return AppUpdateLogic.ApkVerification.UNREADABLE
         }
-        val pm = activity.packageManager
+        val pm = context.packageManager
         val archive = try {
             @Suppress("DEPRECATION")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -947,7 +990,7 @@ object AppUpdater {
         }
         val signatureMatches = archive?.let {
             val archiveDigests = signatureDigests(archiveSignatures(it))
-            val installedDigests = signatureDigests(installedSignatures(activity))
+            val installedDigests = signatureDigests(installedSignatures(context))
             if (archiveDigests.isEmpty() || installedDigests.isEmpty()) {
                 null
             } else {
@@ -965,7 +1008,7 @@ object AppUpdater {
             }
         val installedCode = try {
             versionCodeOf(
-                activity.packageManager.getPackageInfo(activity.packageName, 0),
+                context.packageManager.getPackageInfo(context.packageName, 0),
             )
         } catch (e: Exception) {
             null
@@ -973,7 +1016,7 @@ object AppUpdater {
         return AppUpdateLogic.verifyDownloadedApk(
             archivePackageName = archive?.packageName,
             archiveVersionName = archive?.versionName,
-            expectedPackageName = activity.packageName,
+            expectedPackageName = context.packageName,
             installedVersionName = installedVersion,
             signatureMatchesInstalled = signatureMatches,
             expectedVersionName = expectedVersionName,
@@ -993,15 +1036,17 @@ object AppUpdater {
         }
 
     @Suppress("DEPRECATION")
-    private fun installedSignatures(activity: Activity): List<Signature> = try {
-        val pm = activity.packageManager
+    private fun installedSignatures(
+        context: android.content.Context,
+    ): List<Signature> = try {
+        val pm = context.packageManager
         val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             pm.getPackageInfo(
-                activity.packageName,
+                context.packageName,
                 PackageManager.GET_SIGNING_CERTIFICATES,
             )
         } else {
-            pm.getPackageInfo(activity.packageName, PackageManager.GET_SIGNATURES)
+            pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
         }
         archiveSignatures(info)
     } catch (e: Exception) {
@@ -1064,23 +1109,16 @@ object AppUpdater {
 
     private fun launchInstaller(activity: Activity, release: AppRelease) {
         val file = finalFile(activity, release)
-        // Re-verify at the last moment: the file may have been
-        // replaced since the Ready sheet was shown.
-        if (file.isFile && file.length() == release.sizeBytes &&
-            verifyApk(activity, file, release.versionName) !=
-            AppUpdateLogic.ApkVerification.OK
-        ) {
-            AppLog.w("Updater", "installer launch aborted: verification failed")
-            file.delete()
-            transitionTo(
-                AppUpdateState.Failed(
-                    AppUpdateState.Stage.VERIFY, release = release,
-                ),
-                "verification failed at install",
-            )
-            showSheet(activity)
-            return
-        }
+        // Only the cheap checks stay synchronous here: the full APK
+        // verification (package, version, signing certificate) ran
+        // before the Ready state was offered — in
+        // verifyAndPromptInstall, or during rediscovery — and
+        // re-parsing a 30–55 MB APK on the main thread froze the UI
+        // on every Install tap. What can still change while the
+        // sheet is up is the file itself (deleted, truncated,
+        // replaced), and exists + exact size catches that; the
+        // system installer independently enforces package and
+        // signing-certificate match for an update.
         if (!file.isFile || file.length() != release.sizeBytes) {
             AppLog.w("Updater", "installer launch aborted: file missing/size mismatch")
             transitionTo(
@@ -1758,7 +1796,7 @@ object AppUpdater {
 
     // -- lifecycle / helpers -----------------------------------------------------
 
-    private fun onMainActivityResumed(activity: Activity) {
+    private fun onSheetActivityResumed(activity: Activity) {
         if (!isUsable(activity)) return
         installedVersion = installedVersionName(activity)
         when {
@@ -1792,11 +1830,12 @@ object AppUpdater {
     }
 
     private fun ensureLifecycleCallbacks(activity: Activity) {
-        if (callbacksRegistered) return
+        val app = activity.application
+        if (callbacksRegisteredFor?.get() === app) return
         synchronized(this) {
-            if (!callbacksRegistered) {
-                activity.application.registerActivityLifecycleCallbacks(lifecycleCallbacks)
-                callbacksRegistered = true
+            if (callbacksRegisteredFor?.get() !== app) {
+                app.registerActivityLifecycleCallbacks(lifecycleCallbacks)
+                callbacksRegisteredFor = WeakReference(app)
             }
         }
     }

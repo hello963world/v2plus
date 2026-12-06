@@ -20,7 +20,15 @@ import com.hamkar.v2plus.ui.Motion.successPop
 object ClipboardImportSheet {
 
     fun show(activity: Activity, clipboardText: String) {
-        val token = TokenParser.extract(clipboardText)
+        // A tap can race a rotation/theme recreation: showing a
+        // dialog on a finishing/destroyed activity throws
+        // BadTokenException. Mirror AppUpdater's usability guard.
+        if (activity.isFinishing || activity.isDestroyed) return
+        // Cap the unbounded clipboard payload before extraction and
+        // before it is handed on to the import flow (~64 KB; the
+        // token itself is 32 chars).
+        val cappedText = TokenParser.capInput(clipboardText)
+        val token = TokenParser.extract(cappedText)
         val dialog = BottomSheetDialog(activity)
         dialog.setContentView(R.layout.dialog_clipboard_import)
 
@@ -44,7 +52,7 @@ object ClipboardImportSheet {
         action?.setOnClickListener {
             it.successPop()
             dialog.dismiss()
-            SubscriptionFlows.importToken(clipboardText, fromClipboard = true)
+            SubscriptionFlows.importToken(cappedText, fromClipboard = true)
         }
         cancel?.setOnClickListener { dialog.dismiss() }
 

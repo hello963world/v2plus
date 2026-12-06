@@ -108,6 +108,15 @@ class MainActivity : AppCompatActivity(),
      * a no-op that returns true so the item still gets checked.
      */
     private var panelSwitching = false
+
+    /**
+     * Theme this instance was created with. The layout (light/dark)
+     * is chosen once in onCreate; the Settings dark-mode switch
+     * recreates only SettingsActivity, so without the onResume
+     * guard this activity kept rendering the old theme underneath
+     * until some unrelated recreation.
+     */
+    private var createdWithDark: Boolean = false
     private var sessionStartedAtMs: Long = 0L
     private var lastBarsKey: String = ""
     private var sessionRxBaseline: Long = -1L
@@ -131,6 +140,7 @@ class MainActivity : AppCompatActivity(),
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val dark = AppState.isDarkMode
+        createdWithDark = dark
         setTheme(
             if (dark) com.hamkar.v2plus.R.style.Theme_V2PLUS_Dark
             else com.hamkar.v2plus.R.style.Theme_V2PLUS
@@ -288,6 +298,14 @@ class MainActivity : AppCompatActivity(),
 
     override fun onResume() {
         super.onResume()
+        // Theme flipped in Settings while this activity was paused
+        // underneath it: recreate once so the layout/theme match
+        // the current mode. The new instance is created with the
+        // current flag, so this cannot loop.
+        if (createdWithDark != AppState.isDarkMode) {
+            recreate()
+            return
+        }
         com.hamkar.v2plus.core.JankMonitor.start()
         // Developer mode may have been flipped in Settings while this
         // activity was paused underneath it: re-apply the Logs gating.
