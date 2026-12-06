@@ -70,6 +70,16 @@
         <item name="actionOverflowButtonStyle">@style/Widget.V2PLUS.Overflow</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
         <item name="alertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
+        <!-- Unified popup grammar (see Widget.V2PLUS.PopupMenu):
+             every popup menu in the app — the Locations overflow and
+             every action-bar overflow — renders on the dialog/card
+             surface instead of the stock AppCompat popup. Item text
+             and item height come from the same tokens as list rows. -->
+        <item name="popupMenuStyle">@style/Widget.V2PLUS.PopupMenu</item>
+        <item name="actionOverflowMenuStyle">@style/Widget.V2PLUS.PopupMenu</item>
+        <item name="textAppearanceLargePopupMenu">@style/TextAppearance.V2PLUS.PopupMenuItem</item>
+        <item name="textAppearanceSmallPopupMenu">@style/TextAppearance.V2PLUS.PopupMenuItem</item>
+        <item name="listPreferredItemHeightSmall">@dimen/touch_target</item>
         <!-- Express pressed/ripple: ink ~8% on light surfaces. -->
         <item name="colorControlHighlight">#1412211A</item>
         <item name="android:colorControlHighlight">#1412211A</item>
@@ -166,6 +176,16 @@
         <item name="actionOverflowButtonStyle">@style/Widget.V2PLUS.Overflow</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
         <item name="alertDialogTheme">@style/ThemeOverlay.V2PLUS.Dialog</item>
+        <!-- Unified popup grammar (see Widget.V2PLUS.PopupMenu):
+             every popup menu in the app — the Locations overflow and
+             every action-bar overflow — renders on the dialog/card
+             surface instead of the stock AppCompat popup. Item text
+             and item height come from the same tokens as list rows. -->
+        <item name="popupMenuStyle">@style/Widget.V2PLUS.PopupMenu</item>
+        <item name="actionOverflowMenuStyle">@style/Widget.V2PLUS.PopupMenu</item>
+        <item name="textAppearanceLargePopupMenu">@style/TextAppearance.V2PLUS.PopupMenuItem</item>
+        <item name="textAppearanceSmallPopupMenu">@style/TextAppearance.V2PLUS.PopupMenuItem</item>
+        <item name="listPreferredItemHeightSmall">@dimen/touch_target</item>
         <!-- Express pressed/ripple: white 8% on dark surfaces (§1.4). -->
         <item name="colorControlHighlight">#14F2F5EF</item>
         <item name="android:colorControlHighlight">#14F2F5EF</item>
@@ -246,6 +266,33 @@
     <style name="Shape.V2PLUS.Dialog" parent="ShapeAppearance.Material3.MediumComponent">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">@dimen/corner_dialog</item>
+    </style>
+
+    <!-- Unified popup menu: ONE grammar for every popup in the app,
+         shared with dialogs and cards — corner_dialog radius on
+         bg_popup_menu, colorSurface fill, hairline outlineVariant
+         stroke, Express-flat elevation (elevation_dialog = 0dp, the
+         hairline does the separating, exactly like the cards).
+         Item rows ride the list grid: height via
+         listPreferredItemHeightSmall = touch_target (48dp) in both
+         base themes, text via TextAppearance.V2PLUS.PopupMenuItem,
+         icons at the vectors' intrinsic 24dp with their theme tint
+         (?attr/colorOnSurface) — the Locations overflow forces its
+         icons visible (PopupMenu.setForceShowIcon) so the three
+         import entries read as designed options, not stock text
+         rows. Wired through the popupMenuStyle +
+         actionOverflowMenuStyle theme attrs, so action-bar
+         overflows (Edit token, QR, Per-App) get the same surface
+         with no per-call-site styling. -->
+    <style name="Widget.V2PLUS.PopupMenu" parent="Widget.AppCompat.PopupMenu">
+        <item name="android:popupBackground">@drawable/bg_popup_menu</item>
+        <item name="android:popupElevation">@dimen/elevation_dialog</item>
+    </style>
+    <style name="TextAppearance.V2PLUS.PopupMenuItem" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:textSize">@dimen/text_body</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:letterSpacing">0</item>
     </style>
 
     <!-- Express bottom sheet: top corners only, white surface. -->

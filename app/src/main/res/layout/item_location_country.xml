@@ -20,6 +20,7 @@
         android:layout_width="@dimen/server_flag_size"
         android:layout_height="@dimen/server_flag_height"
         android:background="@drawable/bg_flag_frame"
+        android:padding="@dimen/hairline"
         android:clipToOutline="true"
         android:scaleType="centerCrop"
         android:contentDescription="@null"

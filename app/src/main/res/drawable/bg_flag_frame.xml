@@ -1,12 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Square flag frame for the square flag boxes (6dp radius,
-     server_flag_corner). Hairline outlineVariant only: defines white
-     flags on a white card without a dark ring. The ImageView clips to
-     this outline; the square flag asset fills the box edge-to-edge
-     (ConfigAdapter rows, home cards). -->
+     server_flag_corner). The ImageView clips to this outline and the
+     square flag asset fills the box edge-to-edge; every flag
+     ImageView carries @dimen/hairline padding, so the flag is inset
+     by exactly the stroke ring and this frame's border stays visible
+     AROUND the flag instead of being painted over by it.
+
+     Border colour: ?attr/colorOutline (not colorOutlineVariant).
+     Verified against the surface tokens: the variant (#E7E7DA)
+     sits at ~1.2:1 on the light card surfaces (#FFFFFF /
+     #F8F8EE) and reads as no border at all, while colorOutline
+     (#A9B3A4) measures ~2.1:1 on white and ~2.0:1 on cream — a
+     clear but soft line. In the dark theme colorOutline (#5C7263)
+     measures ~3.2:1 on colorSurface (#16211C): visible, never
+     heavy. QaPopupStyleRobolectricTest pins these ratios. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <corners android:radius="@dimen/server_flag_corner" />
     <solid android:color="?attr/colorSurfaceContainer" />
-    <stroke android:width="@dimen/hairline" android:color="?attr/colorOutlineVariant" />
+    <stroke android:width="@dimen/hairline" android:color="?attr/colorOutline" />
 </shape>

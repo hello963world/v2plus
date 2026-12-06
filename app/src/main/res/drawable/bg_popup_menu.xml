@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Unified popup-menu surface (Widget.V2PLUS.PopupMenu): the same
+     visual grammar as the app's dialogs and cards — corner_dialog
+     radius, colorSurface fill, one hairline stroke in
+     colorOutlineVariant (the single stroke source every box in the
+     app uses). The vertical padding insets the item list so the
+     first/last rows clear the rounded corners, matching the inset
+     a Material menu carries. Replaces the stock AppCompat
+     abc_popup_background (grey, small radius, built-in shadow). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="@dimen/corner_dialog" />
+    <solid android:color="?attr/colorSurface" />
+    <stroke android:width="@dimen/hairline" android:color="?attr/colorOutlineVariant" />
+    <padding
+        android:top="@dimen/space_8"
+        android:bottom="@dimen/space_8" />
+</shape>
