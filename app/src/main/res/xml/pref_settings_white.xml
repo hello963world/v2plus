@@ -32,7 +32,7 @@
     </PreferenceCategory>
 
     <PreferenceCategory android:key="cat_advanced" android:title="Advanced" android:layout="@layout/preference_category_express">
-        <EditTextPreference android:layout="@layout/preference_express" android:icon="@drawable/ic_protocol" android:title="Local proxy address (SOCKS5)" android:summary="Local SOCKS5 address for other apps" android:key="proxyAddr" android:dialogTitle="Local proxy address" />
+        <EditTextPreference android:layout="@layout/preference_express" android:icon="@drawable/ic_protocol" android:title="Local proxy address (SOCKS5)" android:summary="Local SOCKS5 address for other apps" android:key="proxyAddr" android:defaultValue="127.0.0.1:20800" android:dialogTitle="Local proxy address" />
         <SwitchPreferenceCompat android:layout="@layout/preference_express" app:widgetLayout="@layout/preference_widget_switch_express" android:icon="@drawable/ic_code" android:title="Developer Mode" android:summary="Show logs and developer tools" android:key="developer_mode" android:defaultValue="false" />
         <Preference android:layout="@layout/preference_express" android:icon="@drawable/ic_logs" android:title="Logs" android:summary="View the app log" android:key="viewLogs" />
         <Preference android:layout="@layout/preference_express" android:icon="@drawable/ic_copy" android:title="Copy diagnostic report" android:summary="App, device and connection info with the redacted log" android:key="diagnostics" />

@@ -90,8 +90,11 @@ public class QaExpressRobolectricTest {
     public void expressPaletteTokensPresentWithBrandHues() {
         Context ctx = app();
         int green = firstId(ctx, "color",
-                "ev_hero", "express_green", "ev_green", "express_primary", "ev_primary",
-                "express_hero_green", "brand_green");
+                // ev_hero_* tokens were removed as dead (design-fixes-129);
+                // the surviving hero green is the sampled Express lime
+                // #54B50E, carried by ev_theme_accent_secondary_light.
+                "ev_theme_accent_secondary_light", "express_green", "ev_green",
+                "express_primary", "ev_primary", "express_hero_green", "brand_green");
         int red = firstId(ctx, "color",
                 "express_red", "ev_red", "brand_red");
         int accent = firstId(ctx, "color", "ev_accent", "express_accent");

@@ -50,6 +50,9 @@
         <item name="heroGradientOffStart">#D8DDE0</item>
         <item name="heroGradientOffCenter">#B4BBBF</item>
         <item name="heroGradientOffEnd">#F5F6F1</item>
+        <item name="heroGradientBlockedStart">#FBBF24</item>
+        <item name="heroGradientBlockedCenter">#D97706</item>
+        <item name="heroGradientBlockedEnd">#F6F8EE</item>
         <item name="drawerGradientStart">#F8F8EE</item>
         <item name="drawerGradientEnd">#E4F2E4</item>
         <item name="bottomGradientStart">#FFFFFF</item>
@@ -143,6 +146,9 @@
         <item name="heroGradientOffStart">#7A838A</item>
         <item name="heroGradientOffCenter">#394146</item>
         <item name="heroGradientOffEnd">#0B1512</item>
+        <item name="heroGradientBlockedStart">#F59E0B</item>
+        <item name="heroGradientBlockedCenter">#B45309</item>
+        <item name="heroGradientBlockedEnd">#0B1512</item>
         <item name="drawerGradientStart">#101B15</item>
         <item name="drawerGradientEnd">#1E2B24</item>
         <item name="bottomGradientStart">#1E2B24</item>

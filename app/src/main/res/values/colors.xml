@@ -21,7 +21,7 @@
          the old #44584C was darker than the dark surface itself
          (~2.1:1 on #16241C, ~1.2:1 over the grey off-hero), so the
          disconnected ring vanished in dark mode. Light sage reads on
-         both the dark background and the grey hero bands. -->
+         both the dark background and the grey disconnected hero. -->
     <color name="disconnected_color_dark">#ffa8bba9</color>
     <color name="disconnected_color_light">#ff617062</color>
     <color name="purple_200">#ff8cc902</color>
@@ -64,10 +64,8 @@
     <color name="ev_theme_accent_secondary_dark">#ff8cc902</color>
     <color name="ev_theme_pressed_dark">#14f2f5ef</color>
     <color name="ev_theme_selected_dark">#ff1e3a2a</color>
-    <!-- Express hero / protected tokens -->
-    <color name="ev_hero_deep">#ff3fae1e</color>
-    <color name="ev_hero">#ff79b527</color>
-    <color name="ev_hero_lime">#ffa9ce15</color>
+    <!-- Express palette tokens (the hero itself takes its colours
+         from the heroGradient* theme attrs, not from tokens here). -->
     <color name="ev_cream">#fff8f8ee</color>
     <color name="ev_background">#fff8f8ee</color>
     <color name="ev_divider">#ffe7e7da</color>
@@ -78,7 +76,6 @@
     <color name="ev_ink">#ff12211a</color>
     <color name="ev_accent">#ff0f866c</color>
     <color name="ev_accent_dark">#ff2fbf9b</color>
-    <color name="ev_hero_core">#ffd7e021</color>
     <color name="ev_sage">#ff617062</color>
     <color name="ev_map_tint">#ffd8eae7</color>
     <color name="ev_map_tint_dark">#ff1c2e2a</color>

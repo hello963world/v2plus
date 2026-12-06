@@ -132,7 +132,7 @@ class MainActivity : AppCompatActivity(),
     private var cachedWeekStampMs: Long = 0L
 
     /** Last hero state applied, so the background is re-set on change only. */
-    private var lastHeroOn: Boolean? = null
+    private var lastHeroDrawable: Int? = null
 
     /** Cached home-screen view references, bound once per activity. */
     private class HomeViews(
@@ -1077,17 +1077,20 @@ class MainActivity : AppCompatActivity(),
      */
     private fun refreshHome() {
         val views = bindHomeViews() ?: return
-        // D18: the whole hero desaturates to grey arcs while idle;
-        // connecting/connected/blocked keep the green bands. The
-        // background is only re-set when that state actually flips:
+        // Hero gradient follows the state: green while connected or
+        // connecting, amber while the kill switch is blocking
+        // (spec §1.3), desaturated grey while idle. The background
+        // is only re-set when that state actually flips:
         // setBackgroundResource re-inflates the gradient drawable.
-        val heroOn = AppState.isConnected || AppState.isConnecting ||
-            AppState.isAutoConnecting || AppState.isKillSwitchBlocking
-        if (lastHeroOn != heroOn) {
-            lastHeroOn = heroOn
-            views.hero?.setBackgroundResource(
-                if (heroOn) R.drawable.bg_home_hero else R.drawable.bg_home_hero_off
-            )
+        val heroDrawable = when {
+            AppState.isKillSwitchBlocking -> R.drawable.bg_home_hero_blocked
+            AppState.isConnected || AppState.isConnecting ||
+                AppState.isAutoConnecting -> R.drawable.bg_home_hero
+            else -> R.drawable.bg_home_hero_off
+        }
+        if (lastHeroDrawable != heroDrawable) {
+            lastHeroDrawable = heroDrawable
+            views.hero?.setBackgroundResource(heroDrawable)
         }
         val elapsedSec = elapsedSessionSec()
         views.status.text = when {
