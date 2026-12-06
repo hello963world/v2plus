@@ -237,20 +237,57 @@ object LayoutAuditor {
         return out
     }
 
-    // (a) Two visible header-role views on one screen, or the same
+    // (a) Two visible TITLE headers on one screen, or the same
     // title text rendered by two visible views where at least one
     // is a header — the owner's "header is doubled" report.
+    //
+    // A header-role view only counts when it is (part of) a title
+    // bar: a Toolbar, a title TextView, or a header block whose
+    // subtree actually renders a title. A block that merely carries
+    // the "header" id fragment but holds no title — e.g. the Per-App
+    // screen's header_view, which contains only the "Search apps"
+    // input under its toolbar — is a sub-header (search/summary),
+    // not a second title bar, and must not be flagged: on the
+    // owner's phone that pairing (bypass_toolbar + header_view)
+    // fired duplicate_header on every Per-App open even though the
+    // screen shows exactly one title. Header views nested inside
+    // another header view (a title inside a header block) belong to
+    // that block's unit, so a block and its own title never count
+    // as two headers either.
     private fun auditDuplicateHeaders(
         screen: String,
         visible: List<ViewNodeSnapshot>,
         out: MutableList<UiAnomaly>,
     ) {
         val headers = visible.filter { it.headerRole && it.width > 0 && it.height > 0 }
-        if (headers.size >= 2) {
+        val headerPaths = headers.mapTo(HashSet()) { it.path }
+        // Unit root of a header view = its highest header-role
+        // ancestor (or itself when it has none).
+        fun unitRoot(path: String): String {
+            var root = path
+            var p = path.substringBeforeLast('/', "")
+            while (p.isNotEmpty() && p != root) {
+                if (p in headerPaths) root = p
+                p = p.substringBeforeLast('/', "")
+            }
+            return root
+        }
+        val titleUnits = headers
+            .groupBy { unitRoot(it.path) }
+            .filter { (rootPath, _) ->
+                visible.any { node ->
+                    (node.path == rootPath || node.path.startsWith("$rootPath/")) &&
+                        isTitleBearing(node)
+                }
+            }
+        if (titleUnits.size >= 2) {
+            val roots = titleUnits.keys
+                .mapNotNull { rootPath -> headers.firstOrNull { it.path == rootPath } }
+                .sortedBy { it.path }
             out += UiAnomaly(
                 "duplicate_header", screen,
-                "count=${headers.size} headers=" +
-                    headers.joinToString(",") { "${it.path}[${it.idName}]'${it.text.take(24)}'" },
+                "count=${roots.size} headers=" +
+                    roots.joinToString(",") { "${it.path}[${it.idName}]'${it.text.take(24)}'" },
             )
         }
         val byText = visible
@@ -265,6 +302,22 @@ object LayoutAuditor {
                 )
             }
         }
+    }
+
+    /**
+     * Does this view render a screen title? A Toolbar always does
+     * (its title is a property, not a child snapshot's text). A
+     * TextView does when it carries non-blank text. Input fields
+     * never do — a search box's content is the user's query (and
+     * its hint is not in the snapshot text at all) — and neither do
+     * buttons, whose text is an action label (segmented tabs etc.).
+     */
+    private fun isTitleBearing(node: ViewNodeSnapshot): Boolean {
+        if (node.className.contains("Toolbar")) return true
+        if (node.text.isBlank()) return false
+        if (node.className.contains("EditText")) return false
+        if (node.className.contains("Button")) return false
+        return node.className.contains("TextView")
     }
 
     // (b) Elevation beyond the design token scale (the app is
