@@ -169,6 +169,8 @@ class MainActivity : AppCompatActivity(),
         val mapName: TextView?,
         val mapFlag: ImageView?,
         val mapSub: TextView?,
+        val mapView: WorldMapView?,
+        val mapPin: ImageView?,
         val smartName: TextView?,
         val smartSub: TextView?,
         val recentName: TextView?,
@@ -192,12 +194,66 @@ class MainActivity : AppCompatActivity(),
             mapName = findViewById(R.id.home_map_name),
             mapFlag = findViewById(R.id.home_map_flag),
             mapSub = findViewById(R.id.home_map_sub),
+            mapView = findViewById(R.id.home_map_view),
+            mapPin = findMapPin(),
             smartName = findViewById(R.id.home_smart_name),
             smartSub = findViewById(R.id.home_smart_sub),
             recentName = findViewById(R.id.home_recent_name),
             recentSub = findViewById(R.id.home_recent_sub),
             securitySub = findViewById(R.id.home_security_sub),
         ).also { homeViews = it }
+    }
+
+    /**
+     * The map pin has no id in the layout (it is pure decoration);
+     * it is the ImageView sibling of the world map inside the map
+     * card's FrameLayout.
+     */
+    private fun findMapPin(): ImageView? {
+        val mapView = findViewById<View>(R.id.home_map_view) ?: return null
+        val parent = mapView.parent as? android.view.ViewGroup ?: return null
+        for (i in 0 until parent.childCount) {
+            val child = parent.getChildAt(i)
+            if (child is ImageView && child !== mapView) return child
+        }
+        return null
+    }
+
+    /** ISO alpha-2 code of the country the map pin currently marks. */
+    private var mapAnchorIso: String? = null
+
+    /**
+     * Places the map pin on the selected server's country anchor
+     * (its capital city, projected through the same equirectangular
+     * projection as the landmass — see WorldMapData). The pin is
+     * gravity-centred in the layout, so its final position is a
+     * translation from the card centre to the anchor point; the
+     * pin glyph's tip sits at the bottom centre of its box
+     * (21.8 / 24 of the Lucide viewport height). With no resolvable
+     * country the pin hides, per the design's "hide gracefully when
+     * country unknown" rule for the map card.
+     */
+    private fun positionMapPin() {
+        val views = homeViews ?: return
+        val mapView = views.mapView
+        val pin = views.mapPin ?: return
+        val iso = mapAnchorIso
+        if (mapView == null || iso == null) {
+            pin.visibility = View.GONE
+            return
+        }
+        pin.visibility = View.VISIBLE
+        mapView.post {
+            if (mapAnchorIso != iso) return@post // selection moved on
+            val pt = FloatArray(2)
+            if (!mapView.anchorPointPx(iso, pt)) {
+                pin.visibility = View.GONE
+                return@post
+            }
+            pin.translationX = pt[0] - mapView.width / 2f
+            pin.translationY =
+                pt[1] - (pin.height * 0.908f) - mapView.height / 2f + pin.height / 2f
+        }
     }
 
     private fun elapsedSessionSec(): Long =
@@ -1033,6 +1089,12 @@ class MainActivity : AppCompatActivity(),
     private fun setupHome() {
         homePanel = findViewById(R.id.home_panel)
         locationsPanel = findViewById(R.id.locations_panel)
+        // Keep the map pin glued to its projected anchor across
+        // layout changes (rotation, font/display size changes).
+        findViewById<View>(R.id.home_map_view)?.addOnLayoutChangeListener {
+                _, _, _, _, _, _, _, _, _ ->
+            positionMapPin()
+        }
         bottomNav = findViewById(R.id.bottom_nav)
         applyDeveloperMode()
         if (AppState.isConnected && sessionStartedAtMs == 0L) {
@@ -1277,6 +1339,11 @@ class MainActivity : AppCompatActivity(),
             if (proto.isNotEmpty()) {
                 "$proto · ${getString(R.string.home_map_server)}"
             } else getString(R.string.home_map_server)
+        // Pin on the selected country's real anchor (capital city)
+        // on the world map — same projection as the landmass.
+        mapAnchorIso =
+            resolved?.emoji?.let { WorldMapData.isoFromFlagEmoji(it) }
+        positionMapPin()
         // Smart mini card (D7): lowest measured ping, else first server.
         val smartIndex = AppState.configs.indices
             .filter { AppState.configs[it].pingVal > 0 }
