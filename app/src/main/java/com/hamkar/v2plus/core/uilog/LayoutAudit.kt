@@ -18,6 +18,9 @@ import androidx.appcompat.widget.Toolbar
  * through [UiLog], so it never spams the log or the UI thread:
  * one tree walk of a settled hierarchy, well under a millisecond
  * for this app's screens.
+ *
+ * FE-3: scheduling is gated behind Developer Mode ([DiagnosticsGate]);
+ * for normal users this walk never runs at all.
  */
 object LayoutAudit {
 
@@ -26,9 +29,15 @@ object LayoutAudit {
 
     private const val SETTLE_MS = 350L
 
-    fun schedule(activity: Activity, screen: String) {
+    /**
+     * Schedules the post-layout walk. Returns true when a walk was
+     * actually scheduled. FE-3: no-op (returns false) unless
+     * Developer Mode is on — see [DiagnosticsGate].
+     */
+    fun schedule(activity: Activity, screen: String): Boolean {
         try {
-            val decor = activity.window?.decorView ?: return
+            if (!DiagnosticsGate.enabled()) return false
+            val decor = activity.window?.decorView ?: return false
             decor.postDelayed({
                 try {
                     if (activity.isFinishing || activity.isDestroyed) return@postDelayed
@@ -37,8 +46,10 @@ object LayoutAudit {
                     // An audit must never break the screen it audits.
                 }
             }, SETTLE_MS)
+            return true
         } catch (e: Exception) {
             // ignore
+            return false
         }
     }
 

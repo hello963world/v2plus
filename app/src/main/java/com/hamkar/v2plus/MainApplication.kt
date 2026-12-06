@@ -87,6 +87,16 @@ class MainApplication : Application() {
                 com.hamkar.v2plus.core.uilog.UiLog.action("lifecycle", "resumed $screen")
                 com.hamkar.v2plus.core.JankMonitor.setScreen(screen)
                 com.hamkar.v2plus.core.JankMonitor.start()
+                // FE-3: the diagnostic layer (layout audit + tap
+                // capture) is gated behind Developer Mode inside
+                // LayoutAudit.schedule / UiTouchLogger.install —
+                // both are no-ops while it is off. The install is
+                // retried on resume (it is idempotent) so toggling
+                // Developer Mode in Settings activates tap capture
+                // on already-created activities without a restart;
+                // JankMonitor/FrameStats stay always-on under their
+                // 60 s-per-resume battery contract.
+                com.hamkar.v2plus.core.uilog.UiTouchLogger.install(activity)
                 com.hamkar.v2plus.core.uilog.LayoutAudit.schedule(activity, screen)
             }
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {

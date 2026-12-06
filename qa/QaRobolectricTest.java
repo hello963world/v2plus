@@ -119,8 +119,8 @@ public class QaRobolectricTest {
             "dialog_app_update",
             "installedapp_item", "nav_drawer_header",
             "server_item_light", "server_item_dark",
-            "layout_progress_bar_with_text_light", "layout_progress_bar_with_text_dark",
-            "layout_progress_bar_autoconn_light", "layout_progress_bar_autoconn_dark",
+            "layout_progress_bar_with_text",
+            "layout_progress_bar_autoconn",
             "switch_layout_theme",
         };
         int[] themes = {

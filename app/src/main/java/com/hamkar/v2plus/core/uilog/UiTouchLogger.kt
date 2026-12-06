@@ -22,6 +22,13 @@ object UiTouchLogger {
 
     fun install(activity: Activity) {
         try {
+            // FE-3: tap capture is part of the diagnostic layer —
+            // install only while Developer Mode is on (see
+            // DiagnosticsGate). Idempotent, so callers may retry on
+            // every resume; the wrapper itself re-checks the gate
+            // at dispatch time, so turning Developer Mode off stops
+            // recording immediately even on an installed wrapper.
+            if (!DiagnosticsGate.enabled()) return
             val window = activity.window ?: return
             val original = window.callback ?: return
             if (original is Wrapper) return
@@ -39,7 +46,9 @@ object UiTouchLogger {
         override fun dispatchTouchEvent(event: MotionEvent?): Boolean {
             val handled = delegate.dispatchTouchEvent(event)
             try {
-                if (event != null && event.actionMasked == MotionEvent.ACTION_UP) {
+                if (event != null && event.actionMasked == MotionEvent.ACTION_UP &&
+                    DiagnosticsGate.enabled()
+                ) {
                     logTap(event)
                 }
             } catch (e: Exception) {
