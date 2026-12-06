@@ -109,6 +109,7 @@ def stage_unit():
         os.path.join(main, "data/RecentLocations.kt"),
         os.path.join(main, "data/ProtectedTime.kt"),
         os.path.join(main, "ui/HomeLogic.kt"),
+        os.path.join(main, "ui/ImportPolicy.kt"),
         os.path.join(main, "core/PerAppPolicy.kt"),
         os.path.join(main, "bg/QSTilePolicy.kt"),
         os.path.join(main, "core/PingGate.kt"),
@@ -165,6 +166,8 @@ def stage_unit():
         os.path.join(test, "data/ProtectedTimeTest.kt"),
         os.path.join(test, "data/DeveloperModeTest.kt"),
         os.path.join(test, "data/SettingsStorePersistenceTest.kt"),
+        os.path.join(test, "data/NetSecSettingsTest.kt"),
+        os.path.join(test, "ui/ImportPolicyTest.kt"),
     ]
     sources += [
         os.path.join(REPO, "app/src/main/java/com/github/jorgecastilloprz/FABProgressCircle.kt"),
@@ -224,6 +227,8 @@ def stage_unit():
         "com.hamkar.v2plus.data.ProtectedTimeTest",
         "com.hamkar.v2plus.data.DeveloperModeTest",
         "com.hamkar.v2plus.data.SettingsStorePersistenceTest",
+        "com.hamkar.v2plus.data.NetSecSettingsTest",
+        "com.hamkar.v2plus.ui.ImportPolicyTest",
     ]
     return run([JAVA, f"-Djava.io.tmpdir={TMP}",
                 f"-Dworldmap.asset={os.path.join(REPO, 'app/src/main/assets/world_map.bin')}",
@@ -271,7 +276,8 @@ def stage_robo():
               os.path.join(REPO, "qa/QaEdgeToEdgeRobolectricTest.java"),
               os.path.join(REPO, "qa/QaMotionRobolectricTest.java"),
               os.path.join(REPO, "qa/QaConnectButtonRobolectricTest.java"),
-              os.path.join(REPO, "qa/QaDiagnosticsGateRobolectricTest.java")])
+              os.path.join(REPO, "qa/QaDiagnosticsGateRobolectricTest.java"),
+              os.path.join(REPO, "qa/QaNetSecRobolectricTest.java")])
     if rc != 0:
         print("ROBO COMPILE FAILED")
         return rc
@@ -300,7 +306,7 @@ def stage_robo():
         "QaDrawerRedesignRobolectricTest", "QaShapeAlignmentRobolectricTest",
         "QaSettingsIconTintRobolectricTest", "QaEdgeToEdgeRobolectricTest",
         "QaMotionRobolectricTest", "QaConnectButtonRobolectricTest",
-        "QaDiagnosticsGateRobolectricTest",
+        "QaDiagnosticsGateRobolectricTest", "QaNetSecRobolectricTest",
     ]
     return run(cmd)
 

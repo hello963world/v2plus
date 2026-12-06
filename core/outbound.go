@@ -1,8 +1,10 @@
 package libv2ray
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"math"
 	"net"
@@ -437,15 +439,31 @@ func intOf(v any) int {
 
 // probeFunc measures one entry's delay in milliseconds; -1 means
 // unreachable, with a redacted failure category (see probeReason).
-type probeFunc func(e OutboundEntry) (int64, string)
+// The context bounds the WHOLE probe, core start included (audit F7).
+type probeFunc func(ctx context.Context, e OutboundEntry) (int64, string)
 
 // outboundProbe is the probe used by Sco. Tests replace it.
 var outboundProbe probeFunc = throughOutboundProbe
 
-// probeTimeout bounds a single probe (core start excluded).
+// probeTimeout bounds a single probe END TO END: conversion, core
+// start, SOCKS-ready wait and the measured round trip all share it
+// (audit F7 — previously core start was excluded, so a hung core
+// start hung the probe, and Sco behind it, indefinitely).
 // ASSUMPTION A-TIMEOUT: original value unknown (Kotlin staggers
 // per-server sco calls by 40 ms; Go-side timeout not recovered).
 var probeTimeout = 5 * time.Second
+
+// scoProbeConcurrency caps how many ephemeral core instances Sco runs
+// at once (audit F7). A large or hostile subscription can carry
+// dozens of entries per country; probing them all simultaneously
+// spiked phone memory/CPU with dozens of sing-box/xray instances.
+// Four keeps the race fast on a phone radio while bounding the
+// instance count.
+const scoProbeConcurrency = 4
+
+// scoDeadline bounds one whole Sco call across all entries, so the
+// Kotlin connect/ping call behind it always returns (audit F7).
+var scoDeadline = 30 * time.Second
 
 // probeURL is the through-outbound delay target recovered from the
 // original binary. Tests override it with a local 204 server.
@@ -460,12 +478,13 @@ var probeURL = "https://www.google.com/generate_204"
 // displayed single-RTT values (~100 ms max on the owner's servers);
 // timing a whole cold HTTPS GET instead stacked 3+ RTTs and inflated
 // every number several-fold, so the timed leg is the CONNECT round
-// trip to the same target. Core start/conversion time is excluded.
+// trip to the same target. Core start/conversion time is excluded
+// from the measured delay (but bounded by the probe context, F7).
 //   - core "xray": ephemeral xray-core instance
 //   - core "singbox": ephemeral sing-box instance (mixed inbound)
 //   - core "wireguard": sing-box WireGuard endpoint; requires key
 //     material in the outbound (probing never registers a Warp identity)
-func throughOutboundProbe(e OutboundEntry) (int64, string) {
+func throughOutboundProbe(ctx context.Context, e OutboundEntry) (int64, string) {
 	converted, err := convertOutbound(e)
 	if err != nil {
 		return -1, "other"
@@ -474,18 +493,14 @@ func throughOutboundProbe(e OutboundEntry) (int64, string) {
 	if port <= 0 {
 		return -1, "other"
 	}
-	var stop func()
+	var start func() (io.Closer, error)
 	switch e.Core {
 	case "xray":
 		cfg := GenXrayJson(converted, "127.0.0.1", port)
 		if cfg == "" {
 			return -1, "other"
 		}
-		instance, err := startXray(cfg)
-		if err != nil {
-			return -1, "other"
-		}
-		stop = func() { _ = instance.Close() }
+		start = func() (io.Closer, error) { return startXray(cfg) }
 	case "wireguard":
 		id, endpoint, ok := parseWarpOutbound(string(e.Outbound))
 		if !ok {
@@ -495,35 +510,91 @@ func throughOutboundProbe(e OutboundEntry) (int64, string) {
 		if err != nil {
 			return -1, "other"
 		}
-		instance, err := startSingBox(cfg)
-		if err != nil {
-			return -1, "other"
-		}
-		stop = func() { _ = instance.Close() }
+		start = func() (io.Closer, error) { return startSingBox(cfg) }
 	default: // "singbox" and anything else: sing-box dialect
 		cfg := GenSingBoxMixedJson(converted, "127.0.0.1", port)
 		if cfg == "" {
 			return -1, "other"
 		}
-		instance, err := startSingBox(cfg)
-		if err != nil {
-			return -1, "other"
-		}
-		stop = func() { _ = instance.Close() }
+		start = func() (io.Closer, error) { return startSingBox(cfg) }
 	}
-	defer stop()
+	// Core start is inside the probe's context budget (audit F7):
+	// the constructors take no context, so the start runs on a
+	// goroutine and is abandoned when ctx expires.
+	instance, err := startCoreCtx(ctx, start)
+	if err != nil {
+		if ctx.Err() != nil {
+			return -1, "timeout"
+		}
+		return -1, "other"
+	}
+	defer func() { _ = instance.Close() }()
 
 	proxyAddr := net.JoinHostPort("127.0.0.1", strconv.FormatInt(port, 10))
-	if !waitSocksReady(proxyAddr, 2*time.Second) {
+	if !waitSocksReadyCtx(ctx, proxyAddr, 2*time.Second) {
 		return -1, "timeout"
 	}
-	return measureSocksConnectDelay(proxyAddr, probeURL, probeTimeout)
+	remain := time.Until(deadlineOf(ctx))
+	if remain <= 0 {
+		return -1, "timeout"
+	}
+	return measureSocksConnectDelay(proxyAddr, probeURL, remain)
+}
+
+// startCoreCtx runs a blocking core constructor and returns its
+// result, or ctx.Err() when ctx expires first. The constructors take
+// no context, so without this a hung Start() would hang the probe
+// forever (audit F7). If an abandoned start eventually returns an
+// instance, it is closed immediately instead of leaking.
+func startCoreCtx(ctx context.Context, start func() (io.Closer, error)) (io.Closer, error) {
+	type result struct {
+		inst io.Closer
+		err  error
+	}
+	ch := make(chan result, 1)
+	go func() {
+		inst, err := start()
+		ch <- result{inst, err}
+	}()
+	select {
+	case r := <-ch:
+		return r.inst, r.err
+	case <-ctx.Done():
+		go func() {
+			if r := <-ch; r.inst != nil {
+				_ = r.inst.Close()
+			}
+		}()
+		return nil, ctx.Err()
+	}
+}
+
+// deadlineOf returns ctx's deadline, or a far-future time when the
+// context has none (tests calling the probe directly).
+func deadlineOf(ctx context.Context) time.Time {
+	if d, ok := ctx.Deadline(); ok {
+		return d
+	}
+	return time.Now().Add(probeTimeout)
 }
 
 // waitSocksReady polls until the ephemeral SOCKS inbound accepts TCP.
 func waitSocksReady(proxyAddr string, timeout time.Duration) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	return waitSocksReadyCtx(ctx, proxyAddr, timeout)
+}
+
+// waitSocksReadyCtx is waitSocksReady bounded additionally by ctx.
+func waitSocksReadyCtx(ctx context.Context, proxyAddr string, timeout time.Duration) bool {
 	deadline := time.Now().Add(timeout)
+	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
+		deadline = d
+	}
 	for time.Now().Before(deadline) {
+		if ctx.Err() != nil {
+			return false
+		}
 		conn, err := net.DialTimeout("tcp", proxyAddr, 200*time.Millisecond)
 		if err == nil {
 			_ = conn.Close()
@@ -534,10 +605,11 @@ func waitSocksReady(proxyAddr string, timeout time.Duration) bool {
 	return false
 }
 
-// Sco analyses one country's outbound list: probes every entry
-// concurrently, picks the lowest-delay reachable one, and returns it
-// converted + tagged. Kotlin uses the same call for "ping", Auto Connect
-// racing, and connect-time conversion.
+// Sco analyses one country's outbound list: probes every entry with
+// bounded concurrency (scoProbeConcurrency) under a whole-call
+// deadline (scoDeadline), picks the lowest-delay reachable one, and
+// returns it converted + tagged. Kotlin uses the same call for
+// "ping", Auto Connect racing, and connect-time conversion.
 //
 // ASSUMPTION A-SCO-PICK: that sco itself races the entries and returns the
 // winner (rather than e.g. always entry[0]) is inferred from the Java call
@@ -554,12 +626,34 @@ func Sco(outboundsJSON string) *ConnectionOutbound {
 	}
 	delays := make([]int64, len(entries))
 	reasons := make([]string, len(entries))
+	for i := range delays {
+		// Default for entries the deadline cuts off before their
+		// probe reports: unreachable, reason timeout.
+		delays[i] = -1
+		reasons[i] = "timeout"
+	}
+	// Audit F7: the whole call has a deadline (scoDeadline) and at
+	// most scoProbeConcurrency probes run at once, so a hostile or
+	// huge subscription cannot fan out into dozens of ephemeral core
+	// instances or hang the caller. Each probe additionally gets its
+	// own probeTimeout budget, core start included.
+	scoCtx, cancel := context.WithTimeout(context.Background(), scoDeadline)
+	defer cancel()
+	sem := make(chan struct{}, scoProbeConcurrency)
 	var wg sync.WaitGroup
 	for i, e := range entries {
 		wg.Add(1)
 		go func(i int, e OutboundEntry) {
 			defer wg.Done()
-			delays[i], reasons[i] = outboundProbe(e)
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+			case <-scoCtx.Done():
+				return
+			}
+			probeCtx, probeCancel := context.WithTimeout(scoCtx, probeTimeout)
+			defer probeCancel()
+			delays[i], reasons[i] = outboundProbe(probeCtx, e)
 		}(i, e)
 	}
 	wg.Wait()

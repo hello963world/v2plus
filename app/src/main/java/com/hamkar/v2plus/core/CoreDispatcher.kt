@@ -769,7 +769,20 @@ class CoreDispatcher(
     }
 
     private suspend fun startService(reload: Boolean) {
-        val parts = AppState.proxyAddr.split(":")
+        // Audit F2: (re)derive the effective bind address at every
+        // start — loopback unless the user deliberately enabled LAN
+        // sharing — so a stale AppState value can never widen the
+        // bind. AppState.proxyAddr is kept in sync so the header/log
+        // display shows the address actually bound.
+        val effectiveProxyAddr = SettingsStore.effectiveProxyAddr()
+        if (AppState.proxyAddr != effectiveProxyAddr) {
+            AppState.proxyAddr = effectiveProxyAddr
+        }
+        AppLog.i(
+            "Core",
+            "proxy bind: $effectiveProxyAddr (lanSharing=${SettingsStore.allowLanSharing})"
+        )
+        val parts = effectiveProxyAddr.split(":")
         if (parts.size != 2) {
             throw IllegalStateException("invalid proxy address: ${AppState.proxyAddr}")
         }
@@ -782,9 +795,10 @@ class CoreDispatcher(
             throw IllegalStateException("empty outbound config")
         }
         // The local SOCKS upstream listens on $host (default
-        // 0.0.0.0), but sing-box must DIAL it via loopback: dialing
-        // 0.0.0.0 with auto_route + override_android_vpn can route
-        // into the TUN instead of the local listener.
+        // 127.0.0.1; a LAN address only with LAN sharing on), but
+        // sing-box must DIAL it via loopback: dialing 0.0.0.0 with
+        // auto_route + override_android_vpn can route into the TUN
+        // instead of the local listener.
         val dialHost = if (host == "0.0.0.0" || host == "::") "127.0.0.1" else host
 
         // sco's core field can be blank/aliased on real payloads;

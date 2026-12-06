@@ -1618,6 +1618,34 @@ class MainActivity : AppCompatActivity(),
             .show()
     }
 
+    /**
+     * Audit F4: a tapped v2plus:// link must not silently swap the
+     * user's subscription for the link's token. The decision callback
+     * fires exactly once — Replace, Cancel and dialog dismissal
+     * (back button / touch outside) all resolve it.
+     */
+    override fun confirmReplaceSubscription(onDecision: (Boolean) -> Unit) {
+        if (isFinishing) {
+            onDecision(false)
+            return
+        }
+        val decided = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun decide(value: Boolean) {
+            if (decided.compareAndSet(false, true)) onDecision(value)
+        }
+        AlertDialog.Builder(this, R.style.ThemeOverlay_V2PLUS_DialogMotion)
+            .setTitle("Replace subscription?")
+            .setMessage(
+                "This link will replace your current subscription. " +
+                    "Your saved subscription and server list will be removed " +
+                    "and replaced with the ones from the link."
+            )
+            .setPositiveButton("Replace") { _, _ -> decide(true) }
+            .setNegativeButton("Cancel") { _, _ -> decide(false) }
+            .setOnCancelListener { decide(false) }
+            .show()
+    }
+
     override fun showUpdateFailedDialog() {
         if (isFinishing) return
         AlertDialog.Builder(this, R.style.ThemeOverlay_V2PLUS_DialogMotion)

@@ -1,6 +1,7 @@
 package libv2ray
 
 import (
+	"context"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -225,7 +226,7 @@ func TestScoPicksLowestDelayAndTags(t *testing.T) {
 
 	old := outboundProbe
 	defer func() { outboundProbe = old }()
-	outboundProbe = func(e OutboundEntry) (int64, string) {
+	outboundProbe = func(_ context.Context, e OutboundEntry) (int64, string) {
 		if e.ID == "11" {
 			return 300, ""
 		}
@@ -247,7 +248,7 @@ func TestScoPicksLowestDelayAndTags(t *testing.T) {
 	}
 
 	// All unreachable: first entry, Delay=-1, xray tag.
-	outboundProbe = func(e OutboundEntry) (int64, string) { return -1, "timeout" }
+	outboundProbe = func(_ context.Context, e OutboundEntry) (int64, string) { return -1, "timeout" }
 	co = Sco(outbounds)
 	if co.Id != 11 || co.Delay != -1 || !strings.Contains(co.Outbound, `"tag":"proxy-xray"`) {
 		t.Fatalf("Sco all-down wrong: %+v", co)

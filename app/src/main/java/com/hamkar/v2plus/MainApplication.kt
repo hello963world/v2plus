@@ -193,7 +193,10 @@ class MainApplication : Application() {
         AppState.subToken = SettingsStore.subToken ?: ""
         AppState.isDarkMode = SettingsStore.darkModeState
         SettingsStore.vpnMode // read for parity; the value is unused
-        AppState.proxyAddr = SettingsStore.proxyAddr
+        // Audit F2: AppState carries the EFFECTIVE bind address
+        // (loopback unless LAN sharing is deliberately on), so the
+        // startup log line below and every consumer show the real bind.
+        AppState.proxyAddr = SettingsStore.effectiveProxyAddr()
         // DNS mode for subscription fetches (Go seam existed but was
         // never called; default ISP/system = original behavior).
         if (AppState.coreAvailable) {
