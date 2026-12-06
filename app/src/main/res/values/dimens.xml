@@ -66,7 +66,7 @@
     <dimen name="drawer_icon_size">22dp</dimen> <!-- matches the 22dp Lucide icon set -->
     <dimen name="settings_row_min_height">60dp</dimen>
     <dimen name="settings_divider_inset">64dp</dimen>
-    <dimen name="app_divider_inset">84dp</dimen>
+    <dimen name="app_divider_inset">72dp</dimen>
 
     <!-- Dialogs / chips / buttons -->
     <dimen name="dialog_padding">24dp</dimen>

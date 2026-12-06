@@ -22,8 +22,8 @@
         android:gravity="center_vertical"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingTop="@dimen/space_4"
-        android:paddingBottom="0dp">
+        android:paddingTop="@dimen/space_12"
+        android:paddingBottom="@dimen/space_8">
         <ImageButton
             android:id="@+id/locations_back"
             android:layout_width="@dimen/touch_target"

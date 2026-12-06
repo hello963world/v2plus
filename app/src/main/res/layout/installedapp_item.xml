@@ -13,7 +13,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:minHeight="@dimen/app_row_min_height"
-        android:paddingStart="@dimen/drawer_item_padding_h"
+        android:paddingStart="@dimen/screen_padding_h"
         android:paddingEnd="@dimen/screen_padding_h"
         android:paddingTop="@dimen/space_8"
         android:paddingBottom="@dimen/space_8">
