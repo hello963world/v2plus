@@ -131,6 +131,55 @@ func singBoxSamples() map[string]string {
 			"password":"secret",
 			"tls":{"enabled":true,"server_name":"example.com"}
 		}`,
+		// R1: numeric fields as strings at any depth (audit shapes).
+		"hysteria2-string-mbps": `{
+			"type":"hysteria2","server":"example.com","server_port":443,
+			"password":"secret","up_mbps":"100","down_mbps":"200",
+			"tls":{"enabled":true,"server_name":"example.com","alpn":["h3"]}
+		}`,
+		"vmess-string-alter-id": fmt.Sprintf(`{
+			"type":"vmess","server":"example.com","server_port":443,
+			"uuid":%q,"alter_id":"0","security":"auto",
+			"tls":{"enabled":true,"server_name":"example.com"}
+		}`, testUUID),
+		"vless-string-multiplex-limits": fmt.Sprintf(`{
+			"type":"vless","server":"example.com","server_port":443,
+			"uuid":%q,
+			"multiplex":{"enabled":true,"protocol":"smux","max_connections":"4","min_streams":"2"},
+			"tls":{"enabled":true,"server_name":"example.com"}
+		}`, testUUID),
+		"trojan-float-string-port": `{
+			"type":"trojan","server":"example.com","server_port":"443.0",
+			"password":"secret",
+			"tls":{"enabled":true,"server_name":"example.com"}
+		}`,
+		// R3: xray mux block in a sing-box entry (panel reusing one
+		// outbound template for both cores) — translated to smux
+		// multiplex instead of failing the strict decoder.
+		"vless-xray-mux-translated": fmt.Sprintf(`{
+			"type":"vless","server":"example.com","server_port":443,
+			"uuid":%q,"mux":{"enabled":true,"concurrency":8,"xudpConcurrency":16},
+			"tls":{"enabled":true,"server_name":"example.com"}
+		}`, testUUID),
+		// R3: Vision flow + multiplex — converter disables multiplex;
+		// the remaining config is the vless-reality-vision shape.
+		"vless-vision-multiplex-disabled": fmt.Sprintf(`{
+			"type":"vless","server":"203.0.113.10","server_port":443,
+			"uuid":%q,"flow":"xtls-rprx-vision",
+			"multiplex":{"enabled":true,"protocol":"smux"},
+			"tls":{"enabled":true,"server_name":"www.microsoft.com",
+				"utls":{"enabled":true,"fingerprint":"chrome"},
+				"reality":{"enabled":true,"public_key":%q,"short_id":"abcd"}}
+		}`, testUUID, testRealityPub),
+		// R2: xray-only top-level keys in a sing-box entry are
+		// stripped (strict decoder rejects them); sni is preserved
+		// as tls.server_name.
+		"vless-xray-junk-keys": fmt.Sprintf(`{
+			"type":"vless","server":"example.com","server_port":443,
+			"uuid":%q,"protocol":"vless","sni":"example.com",
+			"streamSettings":{"network":"ws"},
+			"tls":{"enabled":true}
+		}`, testUUID),
 		"anytls": `{
 			"type":"anytls","server":"example.com","server_port":443,
 			"password":"secret","idle_session_check_interval":"30s",
@@ -282,6 +331,27 @@ func xraySamples() map[string]string {
 				"tlsSettings":{"serverName":"example.com"},
 				"wsSettings":{"path":"/vmess","headers":{"Host":"example.com"}}}
 		}`, testUUID),
+		// R1: nested vnext port / alterId / level as strings
+		// (V2Board-style panels stringify numbers at any depth).
+		"vmess-string-port": fmt.Sprintf(`{
+			"protocol":"vmess",
+			"settings":{"vnext":[{"address":"example.com","port":"443",
+				"users":[{"id":%q,"alterId":"0","level":"0","security":"auto"}]}]},
+			"streamSettings":{"network":"ws","security":"tls",
+				"tlsSettings":{"serverName":"example.com"},
+				"wsSettings":{"path":"/vmess","headers":{"Host":"example.com"}}}
+		}`, testUUID),
+		// R3: Vision flow + enabled mux — converter removes mux;
+		// the remaining config is the vless-reality-vision shape.
+		"vless-vision-mux-disabled": fmt.Sprintf(`{
+			"protocol":"vless","mux":{"enabled":true,"concurrency":8},
+			"settings":{"vnext":[{"address":"203.0.113.10","port":443,
+				"users":[{"id":%q,"encryption":"none","flow":"xtls-rprx-vision"}]}]},
+			"streamSettings":{"network":"tcp","security":"reality",
+				"realitySettings":{"serverName":"www.microsoft.com",
+					"fingerprint":"chrome","publicKey":%q,"shortId":"abcd",
+					"spiderX":"/"}}
+		}`, testUUID, testRealityPub),
 		"vless-xhttp": fmt.Sprintf(`{
 			"protocol":"vless",
 			"settings":{"vnext":[{"address":"example.com","port":443,

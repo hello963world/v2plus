@@ -3,6 +3,8 @@ package libv2ray
 import (
 	"encoding/json"
 	"fmt"
+	"log"
+	"math"
 	"net"
 	"sort"
 	"strconv"
@@ -67,12 +69,28 @@ var legacyOutboundKeys = []string{
 //     generated config (only the proxy + "direct" are embedded) is
 //     dropped instead of failing box construction
 //   - string "server_port" coerced to a number
+//   - numeric fields emitted as strings by panels coerced recursively
+//     (coerceNumericStrings): nested xray vnext port/alterId, sing-box
+//     up_mbps/down_mbps/alter_id, multiplex limits, ... Both cores'
+//     strict decoders reject the string forms (verified against
+//     sing-box 1.14.7 / xray v26 in converter_hardening_test.go)
+//   - mux normalized across dialects (normalizeMux): an xray "mux"
+//     block in a sing-box outbound is an unknown field to sing-box's
+//     strict decoder; a Vision flow combined with mux/multiplex
+//     builds but silently breaks traffic in both cores
+//   - xray-only top-level keys stripped from sing-box-dialect
+//     outbounds (stripCrossDialectKeys): sing-box rejects them as
+//     unknown fields; they carry no meaning in that dialect
 func sanitizeOutbound(obj map[string]any) {
 	stripKeyRecursive(obj, "allowInsecure")
+	stripKeyRecursive(obj, "allow_insecure")
 	for _, k := range legacyOutboundKeys {
 		stripKeyRecursive(obj, k)
 	}
 	normalizeRealityKeys(obj)
+	coerceNumericStrings(obj)
+	normalizeMux(obj)
+	stripCrossDialectKeys(obj)
 	if d, ok := obj["detour"].(string); ok && d != "direct" {
 		delete(obj, "detour")
 	}
@@ -102,6 +120,192 @@ func sanitizeOutbound(obj map[string]any) {
 	if ss, ok := obj["streamSettings"].(map[string]any); ok {
 		if s, ok := ss["network"].(string); ok && strings.Contains(s, ",") {
 			ss["network"] = strings.TrimSpace(strings.Split(s, ",")[0])
+		}
+	}
+}
+
+// numericStringFields are keys whose schema type is an integer in at
+// least one dialect and which are never legitimately strings in either:
+// xray vnext/servers "port", "alterId", user "level", WireGuard
+// "keepAlive"/"mtu", hysteria/UoT "version"; sing-box "server_port",
+// "alter_id", "up_mbps"/"down_mbps", anytls "min_idle_session",
+// multiplex "max_connections"/"min_streams"/"max_streams", mux
+// "concurrency"/"xudpConcurrency". Panels (V2Board-style especially)
+// stringify numbers at any depth; both cores reject the string form
+// ("cannot unmarshal string into Go struct field ... of type int").
+var numericStringFields = map[string]bool{
+	"port": true, "server_port": true,
+	"alterId": true, "alter_id": true,
+	"up_mbps": true, "down_mbps": true,
+	"max_connections": true, "min_streams": true, "max_streams": true,
+	"min_idle_session": true,
+	"concurrency":      true, "xudpConcurrency": true,
+	"level": true, "keepAlive": true, "mtu": true, "version": true,
+}
+
+// coerceNumericStrings rewrites string values of numericStringFields
+// anywhere in the outbound tree to JSON numbers. The previous
+// sanitize only coerced top-level sing-box "server_port" (and only
+// integer strings — "443.0" was left to fail the strict decoder).
+// Unparseable strings are left untouched: the core's error for a
+// garbage value is no worse than the one it would already produce.
+func coerceNumericStrings(v any) {
+	switch node := v.(type) {
+	case map[string]any:
+		for key, child := range node {
+			if s, ok := child.(string); ok && numericStringFields[key] {
+				if n, ok := parseNumericString(s); ok {
+					node[key] = n
+					continue
+				}
+			}
+			coerceNumericStrings(child)
+		}
+	case []any:
+		for _, child := range node {
+			coerceNumericStrings(child)
+		}
+	}
+}
+
+// parseNumericString parses "443" and float-strings like "443.0" into
+// an int. Non-integral or non-numeric strings report false.
+func parseNumericString(s string) (any, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return nil, false
+	}
+	if n, err := strconv.ParseInt(s, 10, 64); err == nil {
+		return int(n), true
+	}
+	if f, err := strconv.ParseFloat(s, 64); err == nil && f == math.Trunc(f) && !math.IsInf(f, 0) {
+		return int(f), true
+	}
+	return nil, false
+}
+
+// muxEnabled reports whether a mux/multiplex block is present and
+// explicitly enabled. A missing "enabled" means disabled in both
+// dialects (xray mux.enabled and sing-box multiplex.enabled both
+// default to false), so only an explicit true activates muxing.
+func muxEnabled(v any) bool {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return false
+	}
+	en, ok := m["enabled"].(bool)
+	return ok && en
+}
+
+// hasVisionFlow reports whether any user/flow field in the tree
+// selects the xtls-rprx-vision flow (xray:
+// settings.vnext[].users[].flow; sing-box: top-level "flow").
+func hasVisionFlow(v any) bool {
+	switch node := v.(type) {
+	case map[string]any:
+		if f, ok := node["flow"].(string); ok && f == "xtls-rprx-vision" {
+			return true
+		}
+		for _, child := range node {
+			if hasVisionFlow(child) {
+				return true
+			}
+		}
+	case []any:
+		for _, child := range node {
+			if hasVisionFlow(child) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// normalizeMux reconciles the mux key of one dialect appearing in the
+// other, and disables muxing next to a Vision flow:
+//
+//   - sing-box outbound carrying xray "mux": "mux" is an unknown
+//     field to sing-box's strict decoder and would fail the whole
+//     config. An enabled mux is translated to the sing-box
+//     equivalent, multiplex over smux (the intent — connection
+//     multiplexing — is preserved; xray's concurrency numbers have
+//     no sing-box counterpart and are dropped). A disabled mux, or
+//     one next to an existing "multiplex", is simply dropped.
+//   - xray outbound carrying sing-box "multiplex": xray silently
+//     ignores it; strip it so the generated config states what will
+//     actually happen.
+//   - Vision flow + enabled mux/multiplex (either dialect): the
+//     pairing builds and the core starts, but mux is
+//     protocol-incompatible with Vision and traffic fails silently.
+//     The mux block is removed and the removal is logged.
+func normalizeMux(obj map[string]any) {
+	vision := hasVisionFlow(obj)
+	if inferCore(obj) == "xray" {
+		if _, ok := obj["multiplex"]; ok {
+			delete(obj, "multiplex")
+			log.Printf("V2PLUS-Convert: stripped sing-box multiplex from xray outbound (xray has no such field)")
+		}
+		if vision && muxEnabled(obj["mux"]) {
+			delete(obj, "mux")
+			log.Printf("V2PLUS-Convert: disabled mux for Vision flow (mux is incompatible with xtls-rprx-vision)")
+		}
+		return
+	}
+	// sing-box dialect (also wireguard endpoints, where a stray mux
+	// key is equally unknown to the decoder).
+	if raw, ok := obj["mux"]; ok {
+		delete(obj, "mux")
+		_, hasMultiplex := obj["multiplex"]
+		switch {
+		case vision:
+			log.Printf("V2PLUS-Convert: dropped xray mux from sing-box outbound with Vision flow (mux is incompatible with xtls-rprx-vision)")
+		case muxEnabled(raw) && !hasMultiplex:
+			obj["multiplex"] = map[string]any{"enabled": true, "protocol": "smux"}
+			log.Printf("V2PLUS-Convert: translated xray mux to sing-box multiplex (smux)")
+		default:
+			log.Printf("V2PLUS-Convert: dropped xray mux field from sing-box outbound (unknown to sing-box)")
+		}
+	}
+	if vision && muxEnabled(obj["multiplex"]) {
+		delete(obj, "multiplex")
+		log.Printf("V2PLUS-Convert: disabled multiplex for Vision flow (multiplex is incompatible with xtls-rprx-vision)")
+	}
+}
+
+// stripCrossDialectKeys removes top-level xray-dialect keys from a
+// sing-box-dialect outbound (identified by its "type" field).
+// Empirically (converter_hardening_test.go, against the real cores):
+// sing-box 1.14.7 rejects "streamSettings" and "protocol" as unknown
+// fields, while xray tolerates unknown top-level keys — so the strip
+// is scoped to the dialect that rejects them, and the keys keep
+// working untouched in real xray outbounds. A top-level "sni" is
+// likewise unknown to sing-box; its value is preserved as
+// tls.server_name when the tls block does not already set one.
+// ("settings" is deliberately NOT stripped: sing-box 1.14.7 accepts
+// it — verified by the same probe — so removing it is unnecessary.)
+func stripCrossDialectKeys(obj map[string]any) {
+	if _, ok := obj["type"]; !ok {
+		return
+	}
+	for _, k := range []string{"streamSettings", "protocol"} {
+		if _, ok := obj[k]; ok {
+			delete(obj, k)
+			log.Printf("V2PLUS-Convert: stripped xray-only key %q from sing-box outbound (unknown to sing-box)", k)
+		}
+	}
+	if s, ok := obj["sni"].(string); ok {
+		delete(obj, "sni")
+		moved := false
+		if tls, ok := obj["tls"].(map[string]any); ok && s != "" {
+			if _, has := tls["server_name"]; !has {
+				tls["server_name"] = s
+				moved = true
+			}
+		}
+		if moved {
+			log.Printf("V2PLUS-Convert: moved top-level sni into tls.server_name in sing-box outbound")
+		} else {
+			log.Printf("V2PLUS-Convert: dropped stray top-level sni from sing-box outbound (unknown to sing-box)")
 		}
 	}
 }
