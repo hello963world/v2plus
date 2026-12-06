@@ -22,8 +22,14 @@ import kotlin.math.sin
  *
  * The gradient disc and rings are drawn by FABProgressCircle behind the FAB;
  * this file makes the FAB itself completely flat and animates only the
- * Lucide power glyph (rotation/scale/alpha) plus a springy press response.
- * The circular button shape never morphs.
+ * Lucide power glyph (scale/alpha) plus a springy press response.
+ * The circular button shape never morphs, and the glyph NEVER rotates:
+ * a resting -8 degree tilt in the disconnected state (and the rocking
+ * loops while connecting/blocked) made the icon look crooked on device
+ * (owner report Dec 5, 2026) — the glyph's own geometry is centred
+ * (painted bbox centre (12.04, 11.98) of its 24-unit viewport), so
+ * rotation was the only defect. QaConnectButtonRobolectricTest pins
+ * rotation == 0 in every resting state.
  */
 object ConnectButtonVisual {
 
@@ -181,15 +187,14 @@ object ConnectButtonVisual {
                 val phase = valueAnimator.animatedFraction * 2f * PI.toFloat()
                 when (state) {
                     ConnectButtonState.CONNECTING -> {
-                        // The power glyph rocks like a needle finding signal;
-                        // the expanding rings are drawn by the stage behind it.
-                        icon.rotationDegrees = sin(phase) * 16f
+                        // Scale-only pulse: the glyph must never tilt
+                        // (owner order); the expanding rings are drawn
+                        // by the stage behind it.
                         icon.iconScale = 1f + sin(phase * 2f) * 0.035f
                         icon.iconAlpha = 255
                     }
                     ConnectButtonState.BLOCKED -> {
                         val wave = (sin(phase) + 1f) / 2f
-                        icon.rotationDegrees = sin(phase) * 5f
                         icon.iconScale = 1f + wave * 0.045f
                         icon.iconAlpha = (205f + wave * 50f).toInt()
                     }
@@ -281,12 +286,13 @@ object ConnectButtonVisual {
         animator?.cancel()
     }
 
-    private fun restingRotation(state: ConnectButtonState): Float = when (state) {
-        ConnectButtonState.DISCONNECTED -> -8f
-        ConnectButtonState.CONNECTING -> 0f
-        ConnectButtonState.CONNECTED -> 0f
-        ConnectButtonState.BLOCKED -> 0f
-    }
+    /**
+     * The glyph's resting rotation is 0 in EVERY state (owner order
+     * Dec 5, 2026). DISCONNECTED previously rested at -8 degrees, which
+     * read as a crooked icon on the phone; the state animator still
+     * eases any in-flight rotation back to this value.
+     */
+    private fun restingRotation(state: ConnectButtonState): Float = 0f
 
     /**
      * Delegating drawable that rotates/scales only the Lucide power glyph.
