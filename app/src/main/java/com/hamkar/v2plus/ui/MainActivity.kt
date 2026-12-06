@@ -161,9 +161,12 @@ class MainActivity : AppCompatActivity(),
         // with the home-as-up arrow.
         toggle.syncState()
 
-        // Home hides the app bar (showPanel), so its hero carries a
-        // floating hamburger disc as the drawer affordance there; on
-        // the Locations panel the toolbar toggle above covers it.
+        // The app bar is hidden on both panels (showPanel), so the
+        // Home hero carries a floating hamburger disc as the drawer
+        // affordance there; on Locations the header row's back
+        // chevron returns to Home. The toggle above only binds the
+        // drawer to the (gone) toolbar so edge-swipe and the
+        // drawer-arrow state stay consistent.
         findViewById<View>(R.id.home_menu_button)?.setOnClickListener {
             Breadcrumbs.record("homeMenu")
             drawerLayout.openDrawer(GravityCompat.START)
@@ -313,6 +316,8 @@ class MainActivity : AppCompatActivity(),
         AppState.fabProgressCircle?.cancelConnectVisual()
         toolbarActionView("Update subscription")?.let { with(Motion) { it.cancelButtonMotion() } }
         toolbarActionView("Ping all")?.let { with(Motion) { it.cancelButtonMotion() } }
+        findViewById<View>(R.id.locations_update)?.let { with(Motion) { it.cancelButtonMotion() } }
+        findViewById<View>(R.id.locations_ping)?.let { with(Motion) { it.cancelButtonMotion() } }
         if (::connProgress.isInitialized) connProgress.animate().cancel()
         if (::progressOverlay.isInitialized) progressOverlay.animate().cancel()
         hideSkeleton()
@@ -501,23 +506,35 @@ class MainActivity : AppCompatActivity(),
 
     override fun onUpdateRunningChanged(running: Boolean, success: Boolean?) {
         // Post: action views exist after menu inflation/layout.
+        // The app bar is hidden on both panels, so animate the
+        // Locations header button alongside the toolbar action view.
         toolbarRef?.post {
-            val view = toolbarActionView("Update subscription") ?: return@post
-            with(Motion) {
-                if (running) view.startIconSpin() else view.stopIconSpin(success)
+            val views = listOfNotNull(
+                toolbarActionView("Update subscription"),
+                findViewById<View>(R.id.locations_update),
+            )
+            views.forEach { view ->
+                with(Motion) {
+                    if (running) view.startIconSpin() else view.stopIconSpin(success)
+                }
+                view.isEnabled = !running
+                view.alpha = if (running) view.alpha else 1f
             }
-            view.isEnabled = !running
-            view.alpha = if (running) view.alpha else 1f
         }
     }
 
     override fun onPingRunningChanged(running: Boolean, success: Boolean?) {
         toolbarRef?.post {
-            val view = toolbarActionView("Ping all") ?: return@post
-            with(Motion) {
-                if (running) view.startPulseLoop() else view.stopPulseLoop(success)
+            val views = listOfNotNull(
+                toolbarActionView("Ping all"),
+                findViewById<View>(R.id.locations_ping),
+            )
+            views.forEach { view ->
+                with(Motion) {
+                    if (running) view.startPulseLoop() else view.stopPulseLoop(success)
+                }
+                view.isEnabled = !running
             }
-            view.isEnabled = !running
         }
     }
 
@@ -548,27 +565,60 @@ class MainActivity : AppCompatActivity(),
         return true
     }
 
+    /**
+     * Subscription-update action, shared by the toolbar menu item
+     * and the Locations header button (the app bar is hidden on both
+     * panels, so the header row carries the visible affordance).
+     */
+    private fun onUpdateAction() {
+        when {
+            AppState.isConnected -> toastLong("Disconnect the VPN first, then update")
+            AppState.isUpdating || AppState.isPinging -> toastLong("Please wait…")
+            AppState.subToken.isEmpty() -> toastLong("Add your subscription token first")
+            !isOnline() -> toastLong("Please check your internet connection")
+            else -> SubscriptionFlows.updateSubscription(explicit = true)
+        }
+    }
+
+    /** Ping-all action, shared by the toolbar menu item and the Locations header button. */
+    private fun onPingAction() {
+        when {
+            // Ping works while connected: the app's own package
+            // is excluded from the TUN, so probe sockets bypass
+            // the tunnel and measure the direct path.
+            AppState.isUpdating || AppState.isPinging -> toastLong("Please wait…")
+            !isOnline() -> toastLong("Please check your internet connection")
+            else -> SubscriptionFlows.pingAll(explicit = true)
+        }
+    }
+
+    /**
+     * Overflow (⋮) for the Locations header row: the toolbar's
+     * never-shown menu items (clipboard / QR / edit token) keep
+     * their entry point here now that the app bar is hidden on
+     * Locations too. Update/Ping are hidden in this popup because
+     * the header row has dedicated buttons for them.
+     */
+    private fun showLocationsOverflow(anchor: View) {
+        val popup = androidx.appcompat.widget.PopupMenu(this, anchor)
+        menuInflater.inflate(
+            if (AppState.isDarkMode) R.menu.toolbar_items_dark else R.menu.toolbar_items_white,
+            popup.menu,
+        )
+        popup.menu.findItem(R.id.top_update)?.isVisible = false
+        popup.menu.findItem(R.id.top_ping)?.isVisible = false
+        popup.setOnMenuItemClickListener { item -> onOptionsItemSelected(item) }
+        popup.show()
+    }
+
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             R.id.top_update -> {
-                when {
-                    AppState.isConnected -> toastLong("Disconnect the VPN first, then update")
-                    AppState.isUpdating || AppState.isPinging -> toastLong("Please wait…")
-                    AppState.subToken.isEmpty() -> toastLong("Add your subscription token first")
-                    !isOnline() -> toastLong("Please check your internet connection")
-                    else -> SubscriptionFlows.updateSubscription(explicit = true)
-                }
+                onUpdateAction()
                 return true
             }
             R.id.top_ping -> {
-                when {
-                    // Ping works while connected: the app's own package
-                    // is excluded from the TUN, so probe sockets bypass
-                    // the tunnel and measure the direct path.
-                    AppState.isUpdating || AppState.isPinging -> toastLong("Please wait…")
-                    !isOnline() -> toastLong("Please check your internet connection")
-                    else -> SubscriptionFlows.pingAll(explicit = true)
-                }
+                onPingAction()
                 return true
             }
             R.id.top_editsub -> {
@@ -922,6 +972,13 @@ class MainActivity : AppCompatActivity(),
             }
         }
         refreshHome()
+        // Apply the initial panel state now: showPanel is the only
+        // writer of the app bar's visibility, and without this call
+        // the toolbar stays visible above the Home hero from cold
+        // start until the first bottom-nav tap (the doubled-header
+        // defect). onCreate runs on every recreate (rotation, theme
+        // flip), so this also re-lands the correct state there.
+        showPanel(locations = false)
     }
 
     /**
@@ -952,12 +1009,18 @@ class MainActivity : AppCompatActivity(),
     private fun showPanel(locations: Boolean) {
         homePanel?.visibility = if (locations) View.GONE else View.VISIBLE
         locationsPanel?.visibility = if (locations) View.VISIBLE else View.GONE
-        // ExpressVPN home has no app bar (spec D20): the hero sits
-        // directly under the status bar. The toolbar — drawer toggle
-        // and subscription/ping actions — returns on Locations, and
-        // the drawer stays reachable from Home by edge swipe.
-        findViewById<View>(R.id.main_appbar)?.visibility =
-            if (locations) View.VISIBLE else View.GONE
+        // ExpressVPN chrome has no app bar on either panel (spec
+        // D20): the Home hero and the Locations panel's own header
+        // row (layout_locations_header) sit directly under the status
+        // bar. The toolbar's actions live in that header row on
+        // Locations (update / ping / overflow, wired in
+        // setupLocationsHeader) and the drawer stays reachable from
+        // Home via the hero hamburger disc and by edge swipe. The
+        // toolbar view itself stays in the hierarchy (gone) because
+        // the support action bar and its options menu are bound to
+        // it; the menu items remain reachable from the Locations
+        // header's overflow button.
+        findViewById<View>(R.id.main_appbar)?.visibility = View.GONE
         val target = if (locations) R.id.bottom_locations else R.id.bottom_vpn
         if (bottomNav?.selectedItemId != target) {
             panelSwitching = true
@@ -1120,6 +1183,26 @@ class MainActivity : AppCompatActivity(),
      * layouts without the header keep working.
      */
     private fun setupLocationsHeader() {
+        // The Locations header row is the panel's only header (the
+        // app bar is hidden on both panels): its back chevron
+        // returns to Home, and the update / ping / overflow actions
+        // that used to live in the toolbar live here now.
+        findViewById<View>(R.id.locations_back)?.setOnClickListener {
+            Breadcrumbs.record("locationsBack")
+            showPanel(locations = false)
+        }
+        findViewById<View>(R.id.locations_update)?.setOnClickListener {
+            Breadcrumbs.record("locationsUpdate")
+            onUpdateAction()
+        }
+        findViewById<View>(R.id.locations_ping)?.setOnClickListener {
+            Breadcrumbs.record("locationsPing")
+            onPingAction()
+        }
+        findViewById<View>(R.id.locations_more)?.setOnClickListener { anchor ->
+            Breadcrumbs.record("locationsMore")
+            showLocationsOverflow(anchor)
+        }
         findViewById<MaterialButtonToggleGroup>(R.id.locations_tabs)
             ?.addOnButtonCheckedListener { _, checkedId, isChecked ->
                 if (!isChecked) return@addOnButtonCheckedListener

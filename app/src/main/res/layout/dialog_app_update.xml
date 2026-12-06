@@ -148,7 +148,7 @@
             android:visibility="gone"
             app:cardBackgroundColor="?attr/colorSurface"
             app:cardCornerRadius="@dimen/corner_large"
-            app:cardElevation="2dp"
+            app:cardElevation="@dimen/elevation_card"
             app:strokeColor="?attr/colorOutlineVariant"
             app:strokeWidth="@dimen/hairline">
 

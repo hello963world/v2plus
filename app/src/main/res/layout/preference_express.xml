@@ -16,7 +16,6 @@
         android:layout_height="wrap_content"
         android:minHeight="@dimen/settings_row_min_height"
         android:background="@drawable/bg_ev_row"
-        android:elevation="1dp"
         android:paddingStart="@dimen/screen_padding_h"
         android:paddingEnd="@dimen/screen_padding_h"
         android:paddingTop="@dimen/space_8"
