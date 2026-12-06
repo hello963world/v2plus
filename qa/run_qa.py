@@ -119,6 +119,7 @@ def stage_unit():
         os.path.join(main, "core/JankMonitor.kt"),
         os.path.join(main, "core/uilog/UiLogLogic.kt"),
         os.path.join(main, "core/uilog/UiLog.kt"),
+        os.path.join(main, "ui/WorldMapData.kt"),
         os.path.join(main, "data/SettingsStore.kt"),
         os.path.join(main, "data/BlobCodec.kt"),
         os.path.join(main, "types/Country.kt"),
@@ -133,6 +134,7 @@ def stage_unit():
         os.path.join(test, "ui/AppUpdateLogicQaTest.kt"),
         os.path.join(test, "ui/AppUpdateStateTest.kt"),
         os.path.join(test, "ui/QrPixelRotationTest.kt"),
+        os.path.join(test, "ui/WorldMapDataTest.kt"),
         os.path.join(test, "ui/AppUpdateUxLogicTest.kt"),
         os.path.join(test, "ui/AppUpdateBetaLogicTest.kt"),
         os.path.join(test, "core/KillSwitchPolicyTest.kt"),
@@ -191,6 +193,7 @@ def stage_unit():
         "com.hamkar.v2plus.ui.AppUpdateLogicQaTest",
         "com.hamkar.v2plus.ui.AppUpdateStateTest",
         "com.hamkar.v2plus.ui.QrPixelRotationTest",
+        "com.hamkar.v2plus.ui.WorldMapDataTest",
         "com.hamkar.v2plus.ui.AppUpdateUxLogicTest",
         "com.hamkar.v2plus.ui.AppUpdateBetaLogicTest",
         "com.hamkar.v2plus.core.KillSwitchPolicyTest",
@@ -216,7 +219,9 @@ def stage_unit():
         "com.hamkar.v2plus.data.DeveloperModeTest",
         "com.hamkar.v2plus.data.SettingsStorePersistenceTest",
     ]
-    return run([JAVA, f"-Djava.io.tmpdir={TMP}", "-cp", run_cp,
+    return run([JAVA, f"-Djava.io.tmpdir={TMP}",
+                f"-Dworldmap.asset={os.path.join(REPO, 'app/src/main/assets/world_map.bin')}",
+                "-cp", run_cp,
                 "org.junit.runner.JUnitCore"] + classes)
 
 
@@ -252,7 +257,8 @@ def stage_robo():
               os.path.join(REPO, "qa/QaPerAppHeaderRobolectricTest.java"),
               os.path.join(REPO, "qa/QaLayoutDumpRobolectricTest.java"),
               os.path.join(REPO, "qa/QaFlagAssetsRobolectricTest.java"),
-              os.path.join(REPO, "qa/QaSpacingBoundsRobolectricTest.java")])
+              os.path.join(REPO, "qa/QaSpacingBoundsRobolectricTest.java"),
+              os.path.join(REPO, "qa/QaWorldMapRobolectricTest.java")])
     if rc != 0:
         print("ROBO COMPILE FAILED")
         return rc
@@ -277,7 +283,7 @@ def stage_robo():
         "QaSavedStateRestoreRobolectricTest", "QaFlowFixesRobolectricTest",
         "QaPanelReentryRobolectricTest", "QaPerAppHeaderRobolectricTest",
         "QaLayoutDumpRobolectricTest", "QaFlagAssetsRobolectricTest",
-        "QaSpacingBoundsRobolectricTest",
+        "QaSpacingBoundsRobolectricTest", "QaWorldMapRobolectricTest",
     ]
     return run(cmd)
 
