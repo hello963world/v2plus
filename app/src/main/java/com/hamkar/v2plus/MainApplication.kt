@@ -32,6 +32,10 @@ import java.nio.charset.StandardCharsets
  *  5. create XrayPoint / WarpToSPoint     11. delete stale *.db files
  *  6. load WarpConfig + setWarpSettings
  *
+ * Steps 8 and 11 are deferred past the launch burst (P3, perf audit
+ * 2026-12-05): they run at main-thread idle on a background-priority
+ * thread, and step 8 only when its cached result can be stale.
+ *
  * Hardening vs. the original (and vs. v1.0.0, which crashed on launch
  * on the owner's Redmi Note 14): a crash-log handler is installed
  * first, and every native-touching step is guarded. If the Go core
@@ -212,18 +216,10 @@ class MainApplication : Application() {
         // rebuild (PackageManager query + loadLabel per app) and
         // stale-database cleanup. Neither gates first frame,
         // coreAvailable, or the config list; per-app modes are
-        // already hydrated above.
-        Thread({
-            val t0 = android.os.SystemClock.elapsedRealtime()
-            rebuildInstalledApps()
-            deleteStaleDatabases()
-            AppLog.i(
-                "App",
-                "startup background init done in " +
-                    "${android.os.SystemClock.elapsedRealtime() - t0}ms " +
-                    "(apps=${AppState.blockedApps.size})"
-            )
-        }, "v2plus-startup-bg").start()
+        // already hydrated above. P3 (perf audit 2026-12-05): the
+        // rebuild no longer starts inside the launch burst at all —
+        // see scheduleDeferredStartupWork.
+        scheduleDeferredStartupWork()
 
         AppLog.i(
             "App",
@@ -260,6 +256,66 @@ class MainApplication : Application() {
         } else {
             getDir("assets", MODE_PRIVATE).absolutePath
         }
+    }
+
+    /**
+     * P3 (perf audit 2026-12-05): the launcher-app rebuild costs
+     * 1.2–1.7 s of CPU + PackageManager IPC (82 apps measured) and
+     * used to start at default thread priority the moment onCreate
+     * finished, racing core init and the first frame on every cold
+     * start. It now runs only once the main thread goes idle after
+     * launch, on a background-priority thread, and only when the
+     * cached list can actually be stale (see [installedAppsCacheStale]).
+     * Until then the synchronously hydrated [SettingsStore.blockedApps]
+     * mirror is what connect-time per-app rules read, so deferring
+     * never leaves the app without a usable list — and the Per-App
+     * screen re-enumerates on open regardless.
+     */
+    private fun scheduleDeferredStartupWork() {
+        android.os.Looper.myQueue().addIdleHandler {
+            Thread({
+                android.os.Process.setThreadPriority(
+                    android.os.Process.THREAD_PRIORITY_BACKGROUND,
+                )
+                val t0 = android.os.SystemClock.elapsedRealtime()
+                val rebuilt = if (installedAppsCacheStale()) {
+                    rebuildInstalledApps()
+                    SettingsStore.appsRebuildStampMs = System.currentTimeMillis()
+                    SettingsStore.appsRebuildVersionCode = ownVersionCode()
+                    true
+                } else {
+                    false
+                }
+                deleteStaleDatabases()
+                AppLog.i(
+                    "App",
+                    "startup deferred init done in " +
+                        "${android.os.SystemClock.elapsedRealtime() - t0}ms " +
+                        "(rebuilt=$rebuilt apps=${AppState.blockedApps.size})"
+                )
+            }, "v2plus-startup-bg").start()
+            false // one-shot: drop the handler after it fires
+        }
+    }
+
+    private fun ownVersionCode(): Int = try {
+        @Suppress("DEPRECATION")
+        packageManager.getPackageInfo(packageName, 0).versionCode
+    } catch (e: Exception) {
+        0
+    }
+
+    /**
+     * The cached launcher-app list can only drift when apps are
+     * installed/removed or this app itself is updated; bound the
+     * drift with a max age as well. A fresh install (no stamp) and
+     * a versionCode change always rebuild.
+     */
+    private fun installedAppsCacheStale(): Boolean {
+        if (SettingsStore.appsRebuildVersionCode != ownVersionCode()) return true
+        val stamp = SettingsStore.appsRebuildStampMs
+        if (stamp <= 0L) return true
+        return System.currentTimeMillis() - stamp > APPS_REBUILD_MAX_AGE_MS
     }
 
     private fun rebuildInstalledApps() {
@@ -436,5 +492,9 @@ class MainApplication : Application() {
         private const val TAG = "V2PLUS-App"
         const val AUTO_CONNECT_NAME = "Auto Connect"
         private const val RULE_SET_ASSETS = "geoip-ir.srs,geosite-category-ir.srs"
+
+        /** P3: max age of the cached launcher-app list before the
+         *  deferred startup rebuild refreshes it. */
+        private const val APPS_REBUILD_MAX_AGE_MS = 24L * 60 * 60 * 1000
     }
 }

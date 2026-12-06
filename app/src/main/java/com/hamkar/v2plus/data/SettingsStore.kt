@@ -186,6 +186,18 @@ object SettingsStore {
         get() = getLong(KEY_LAST_HASH_CHECK, 0L)
         set(value) = putLong(KEY_LAST_HASH_CHECK, value)
 
+    /** Wall-clock ms of the last launcher-app rebuild (P3 perf gate:
+     *  the rebuild only reruns when this stamp is stale). */
+    var appsRebuildStampMs: Long
+        get() = getLong(KEY_APPS_REBUILD_STAMP, 0L)
+        set(value) = putLong(KEY_APPS_REBUILD_STAMP, value)
+
+    /** App versionCode at the last launcher-app rebuild (P3: an app
+     *  update invalidates the cached list even within the max age). */
+    var appsRebuildVersionCode: Int
+        get() = getInt(KEY_APPS_REBUILD_VERSION, 0)
+        set(value) = putInt(KEY_APPS_REBUILD_VERSION, value)
+
     var updateInterval: Int
         get() = getInt(KEY_UPDATE_INTERVAL, 24)
         set(value) = putInt(KEY_UPDATE_INTERVAL, value)
@@ -313,6 +325,8 @@ object SettingsStore {
     const val KEY_MSG_HASH = "MsgHash"
     const val KEY_KILL_SWITCH = "IsKillSwitchEnabled"
     const val KEY_LAST_HASH_CHECK = "LastHashCheckMs"
+    const val KEY_APPS_REBUILD_STAMP = "AppsRebuildStampMs"
+    const val KEY_APPS_REBUILD_VERSION = "AppsRebuildVersionCode"
     const val KEY_DNS_MODE = "DnsMode"
     const val KEY_AUTO_CONNECT = "AutoConnectEnabled"
     const val KEY_VPN_USER_INTENT = "VpnUserIntent"

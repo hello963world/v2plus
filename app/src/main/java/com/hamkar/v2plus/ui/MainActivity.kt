@@ -112,10 +112,82 @@ class MainActivity : AppCompatActivity(),
     private var lastBarsKey: String = ""
     private var sessionRxBaseline: Long = -1L
     private var sessionTxBaseline: Long = -1L
+
+    // P1 (perf audit 2026-12-05): refreshHome() used to redo the whole
+    // home screen on every 1 Hz tick — ~17 findViewById tree walks,
+    // three FlagResolver.resolve calls, an MMKV decode of the
+    // protected-week buckets and an O(all-configs) recent-server hash,
+    // every second, for outputs that only change on events. The home
+    // views are now bound once into [homeViews]; the per-second path
+    // ([refreshHomeTick]) updates only the timer text and the live
+    // protected total/bars, and the full recompute ([refreshHome])
+    // runs on events: connect/disconnect, selection change, config
+    // rebuild, resume.
+    private var homeViews: HomeViews? = null
+
+    /** Protected-week buckets as of the last full refresh; the tick
+     *  adds the live session on top instead of re-decoding per second. */
+    private var cachedWeekBuckets: List<Long> = emptyList()
+    private var cachedWeekTotalSec: Long = 0L
+    private var cachedWeekStampMs: Long = 0L
+
+    /** Last hero state applied, so the background is re-set on change only. */
+    private var lastHeroOn: Boolean? = null
+
+    /** Cached home-screen view references, bound once per activity. */
+    private class HomeViews(
+        val status: TextView,
+        val hero: View?,
+        val timer: TextView?,
+        val sessionValue: TextView?,
+        val sessionSub: TextView?,
+        val timeBars: android.widget.LinearLayout?,
+        val selectedName: TextView?,
+        val selectedFlag: ImageView?,
+        val protocolValue: TextView?,
+        val mapName: TextView?,
+        val mapFlag: ImageView?,
+        val mapSub: TextView?,
+        val smartName: TextView?,
+        val smartSub: TextView?,
+        val recentName: TextView?,
+        val recentSub: TextView?,
+        val securitySub: TextView?,
+    )
+
+    private fun bindHomeViews(): HomeViews? {
+        homeViews?.let { return it }
+        val status = findViewById<TextView>(R.id.connection_status) ?: return null
+        return HomeViews(
+            status = status,
+            hero = findViewById(R.id.home_hero),
+            timer = findViewById(R.id.connection_timer),
+            sessionValue = findViewById(R.id.home_session_value),
+            sessionSub = findViewById(R.id.home_session_sub),
+            timeBars = findViewById(R.id.home_time_bars),
+            selectedName = findViewById(R.id.home_selected_name),
+            selectedFlag = findViewById(R.id.home_selected_flag),
+            protocolValue = findViewById(R.id.home_protocol_value),
+            mapName = findViewById(R.id.home_map_name),
+            mapFlag = findViewById(R.id.home_map_flag),
+            mapSub = findViewById(R.id.home_map_sub),
+            smartName = findViewById(R.id.home_smart_name),
+            smartSub = findViewById(R.id.home_smart_sub),
+            recentName = findViewById(R.id.home_recent_name),
+            recentSub = findViewById(R.id.home_recent_sub),
+            securitySub = findViewById(R.id.home_security_sub),
+        ).also { homeViews = it }
+    }
+
+    private fun elapsedSessionSec(): Long =
+        if (sessionStartedAtMs > 0L) {
+            (android.os.SystemClock.elapsedRealtime() - sessionStartedAtMs) / 1000
+        } else 0L
+
     private val homeTickHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val homeTick = object : Runnable {
         override fun run() {
-            refreshHome()
+            refreshHomeTick()
             if (AppState.isConnected) homeTickHandler.postDelayed(this, 1000L)
         }
     }
@@ -519,6 +591,10 @@ class MainActivity : AppCompatActivity(),
             }
             view.isEnabled = !running
         }
+        // P1: fresh ping values change the Smart card; that recompute
+        // is event-driven now (the 1 Hz tick no longer does it), and a
+        // finished ping run is exactly that event.
+        if (!running) refreshHome()
     }
 
     /** Kill-switch blocked FAB: amber gradient + pulse ring, tap disconnects. */
@@ -992,89 +1068,69 @@ class MainActivity : AppCompatActivity(),
         refreshHome()
     }
 
-    /** Status, timer, selected location, session traffic, protocol. */
+    /**
+     * Full home recompute — event-driven only (P1): connection-state
+     * changes, selection changes, config rebuilds and resume call this.
+     * Everything here depends on state/selection/ping/data, not on the
+     * second hand; the 1 Hz tick uses [refreshHomeTick] instead.
+     * Status, timer, selected location, session traffic, protocol.
+     */
     private fun refreshHome() {
-        val status = findViewById<TextView>(R.id.connection_status) ?: return
+        val views = bindHomeViews() ?: return
         // D18: the whole hero desaturates to grey arcs while idle;
-        // connecting/connected/blocked keep the green bands.
-        findViewById<View>(R.id.home_hero)?.setBackgroundResource(
-            if (AppState.isConnected || AppState.isConnecting ||
-                AppState.isAutoConnecting || AppState.isKillSwitchBlocking
-            ) {
-                R.drawable.bg_home_hero
-            } else {
-                R.drawable.bg_home_hero_off
-            }
-        )
-        val timer = findViewById<TextView>(R.id.connection_timer)
-        val elapsedSec = if (sessionStartedAtMs > 0L) {
-            (android.os.SystemClock.elapsedRealtime() - sessionStartedAtMs) / 1000
-        } else 0L
-        status.text = when {
+        // connecting/connected/blocked keep the green bands. The
+        // background is only re-set when that state actually flips:
+        // setBackgroundResource re-inflates the gradient drawable.
+        val heroOn = AppState.isConnected || AppState.isConnecting ||
+            AppState.isAutoConnecting || AppState.isKillSwitchBlocking
+        if (lastHeroOn != heroOn) {
+            lastHeroOn = heroOn
+            views.hero?.setBackgroundResource(
+                if (heroOn) R.drawable.bg_home_hero else R.drawable.bg_home_hero_off
+            )
+        }
+        val elapsedSec = elapsedSessionSec()
+        views.status.text = when {
             AppState.isKillSwitchBlocking -> getString(R.string.home_blocked)
             AppState.isConnected -> getString(R.string.home_protected)
             AppState.isConnecting || AppState.isAutoConnecting ->
                 getString(R.string.home_connecting)
             else -> getString(R.string.home_not_protected)
         }
-        timer?.text = HomeLogic.formatElapsed(elapsedSec)
+        views.timer?.text = HomeLogic.formatElapsed(elapsedSec)
         // Time Protected card (D8): real accumulated protected seconds
         // for this week (persisted on disconnect) plus the live
-        // session, with Mon-Sun bars. Nothing is estimated.
-        val weekBuckets = SettingsStore.protectedWeekBuckets()
+        // session, with Mon-Sun bars. Nothing is estimated. The decode
+        // happens here, on events; the tick reuses the cached buckets.
+        val nowMs = System.currentTimeMillis()
+        cachedWeekBuckets = SettingsStore.protectedWeekBuckets(nowMs)
+        cachedWeekTotalSec = ProtectedTime.totalSeconds(cachedWeekBuckets)
+        cachedWeekStampMs = ProtectedTime.weekStartMs(nowMs)
         val liveSec = if (AppState.isConnected) elapsedSec else 0L
-        val weekWithLive = if (liveSec > 0) {
-            ProtectedTime.add(weekBuckets, System.currentTimeMillis(), liveSec)
-        } else weekBuckets
-        findViewById<TextView>(R.id.home_session_value)?.text =
-            HomeLogic.formatProtected(ProtectedTime.totalSeconds(weekWithLive))
-        findViewById<TextView>(R.id.home_session_sub)?.text =
-            getString(R.string.home_this_week)
-        val bars = findViewById<android.widget.LinearLayout>(R.id.home_time_bars)
-        if (bars != null) {
-            val fractions = ProtectedTime.barFractions(weekWithLive)
-            val barsKey = fractions.joinToString(",") { "%.2f".format(it) }
-            if (barsKey != lastBarsKey) {
-                lastBarsKey = barsKey
-                bars.removeAllViews()
-                val minH = resources.getDimensionPixelSize(R.dimen.home_bar_min_height)
-                val maxHPx = resources.getDimensionPixelSize(R.dimen.home_bar_max_height)
-                fractions.forEachIndexed { i, f ->
-                    val h = minH + ((maxHPx - minH) * f).toInt()
-                    val bar = View(this)
-                    bar.background = androidx.core.content.ContextCompat
-                        .getDrawable(this, R.drawable.bg_week_bar)
-                    bar.layoutParams = android.widget.LinearLayout.LayoutParams(
-                        0, h, 1f,
-                    ).apply {
-                        if (i < fractions.lastIndex) {
-                            marginEnd = (3 * resources.displayMetrics.density).toInt()
-                        }
-                    }
-                    bars.addView(bar)
-                }
-            }
-        }
+        views.sessionValue?.text =
+            HomeLogic.formatProtected(cachedWeekTotalSec + liveSec)
+        views.sessionSub?.text = getString(R.string.home_this_week)
+        updateWeekBars(views, liveSec)
         val selected = AppState.selectedConfig
             ?: AppState.configs.getOrNull(AppState.selectedPos)
         val resolved = selected?.let { FlagResolver.resolve(it.name, AppState.countries) }
-        findViewById<TextView>(R.id.home_selected_name)?.text =
+        views.selectedName?.text =
             resolved?.displayName?.ifEmpty { selected?.name }
                 ?: getString(R.string.home_no_server)
-        findViewById<ImageView>(R.id.home_selected_flag)?.setImageResource(
+        views.selectedFlag?.setImageResource(
             resolved?.country?.resource ?: R.drawable.unknown_country
         )
         val proto = selected?.proto?.trim().orEmpty()
-        findViewById<TextView>(R.id.home_protocol_value)?.text =
+        views.protocolValue?.text =
             proto.ifEmpty { getString(R.string.home_protocol_auto) }
         // Map card (D6): same selected server, visual only.
-        findViewById<TextView>(R.id.home_map_name)?.text =
+        views.mapName?.text =
             resolved?.displayName?.ifEmpty { selected?.name }
                 ?: getString(R.string.home_no_server)
-        findViewById<ImageView>(R.id.home_map_flag)?.setImageResource(
+        views.mapFlag?.setImageResource(
             resolved?.country?.resource ?: R.drawable.unknown_country
         )
-        findViewById<TextView>(R.id.home_map_sub)?.text =
+        views.mapSub?.text =
             if (proto.isNotEmpty()) {
                 "$proto · ${getString(R.string.home_map_server)}"
             } else getString(R.string.home_map_server)
@@ -1085,10 +1141,10 @@ class MainActivity : AppCompatActivity(),
             ?: AppState.configs.indices.firstOrNull { it > 0 }
         val smart = smartIndex?.let { AppState.configs.getOrNull(it) }
         val smartResolved = smart?.let { FlagResolver.resolve(it.name, AppState.countries) }
-        findViewById<TextView>(R.id.home_smart_name)?.text =
+        views.smartName?.text =
             smartResolved?.displayName?.ifEmpty { smart?.name }
                 ?: getString(R.string.home_no_server)
-        findViewById<TextView>(R.id.home_smart_sub)?.text =
+        views.smartSub?.text =
             if (smart != null && smart.pingVal > 0) {
                 "${getString(R.string.home_fastest_server)} · ${smart.pingVal}ms"
             } else getString(R.string.home_fastest_server)
@@ -1098,20 +1154,76 @@ class MainActivity : AppCompatActivity(),
             AppState.configs.firstOrNull { RecentLocations.keyFor(it) == recentKey }
         } else null
         val recentResolved = recent?.let { FlagResolver.resolve(it.name, AppState.countries) }
-        findViewById<TextView>(R.id.home_recent_name)?.text =
+        views.recentName?.text =
             recentResolved?.displayName?.ifEmpty { recent?.name }
                 ?: getString(R.string.home_none_yet)
-        findViewById<TextView>(R.id.home_recent_sub)?.text =
+        views.recentSub?.text =
             recent?.proto?.trim()?.takeIf { it.isNotEmpty() }
                 ?: getString(R.string.home_recent_location)
         // Security assistant row (D9).
-        findViewById<TextView>(R.id.home_security_sub)?.text = getString(
+        views.securitySub?.text = getString(
             if (SettingsStore.killSwitchEnabled) {
                 R.string.home_security_kill_on
             } else {
                 R.string.home_security_kill_off
             },
         )
+    }
+
+    /**
+     * Per-second path (homeTick, P1): only the outputs that change
+     * with the second hand — the elapsed timer text and the live Time
+     * Protected total/bars. No findViewById walks (views are cached),
+     * no flag resolution, no config hashing, no MMKV decode: the week
+     * buckets come from the cache filled by [refreshHome], and the
+     * live total is cache + live seconds (ProtectedTime.add only
+     * increments today's bucket, so the totals are identical).
+     */
+    private fun refreshHomeTick() {
+        val views = bindHomeViews() ?: return
+        val elapsedSec = elapsedSessionSec()
+        views.timer?.text = HomeLogic.formatElapsed(elapsedSec)
+        // Week rollover mid-session: mirror protectedWeekBuckets()
+        // semantics — a new week starts from zero buckets.
+        val nowMs = System.currentTimeMillis()
+        if (ProtectedTime.weekStartMs(nowMs) != cachedWeekStampMs) {
+            cachedWeekStampMs = ProtectedTime.weekStartMs(nowMs)
+            cachedWeekBuckets = List(ProtectedTime.DAYS) { 0L }
+            cachedWeekTotalSec = 0L
+        }
+        val liveSec = if (AppState.isConnected) elapsedSec else 0L
+        views.sessionValue?.text =
+            HomeLogic.formatProtected(cachedWeekTotalSec + liveSec)
+        updateWeekBars(views, liveSec)
+    }
+
+    /** Rebuild the Mon–Sun bars only when their fractions changed. */
+    private fun updateWeekBars(views: HomeViews, liveSec: Long) {
+        val bars = views.timeBars ?: return
+        val weekWithLive = if (liveSec > 0) {
+            ProtectedTime.add(cachedWeekBuckets, System.currentTimeMillis(), liveSec)
+        } else cachedWeekBuckets
+        val fractions = ProtectedTime.barFractions(weekWithLive)
+        val barsKey = fractions.joinToString(",") { "%.2f".format(it) }
+        if (barsKey == lastBarsKey) return
+        lastBarsKey = barsKey
+        bars.removeAllViews()
+        val minH = resources.getDimensionPixelSize(R.dimen.home_bar_min_height)
+        val maxHPx = resources.getDimensionPixelSize(R.dimen.home_bar_max_height)
+        fractions.forEachIndexed { i, f ->
+            val h = minH + ((maxHPx - minH) * f).toInt()
+            val bar = View(this)
+            bar.background = androidx.core.content.ContextCompat
+                .getDrawable(this, R.drawable.bg_week_bar)
+            bar.layoutParams = android.widget.LinearLayout.LayoutParams(
+                0, h, 1f,
+            ).apply {
+                if (i < fractions.lastIndex) {
+                    marginEnd = (3 * resources.displayMetrics.density).toInt()
+                }
+            }
+            bars.addView(bar)
+        }
     }
 
     /**
