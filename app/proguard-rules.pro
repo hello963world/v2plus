@@ -42,6 +42,43 @@
     java.lang.Object readResolve();
 }
 
+# --- Parcelable CREATOR (framework-reflective lookup) ---
+# v1.2.10-beta.2 device crash (Redmi Note 14, on activity restore):
+#   android.os.BadParcelableException: Parcelable protocol requires a
+#   Parcelable.Creator object called CREATOR on class u61
+# u61 = com.google.android.material.navigation.NavigationBarView$SavedState.
+# The framework restores view state by looking up the public static
+# CREATOR field REFLECTIVELY (Class.getField walks superclasses); no
+# code references it statically, so R8 tree-shook it: in the beta.2
+# mapping, androidx.customview.view.AbsSavedState (the class that
+# declares CREATOR for every Material/AppCompat widget SavedState)
+# has NO CREATOR field at all. AGP normally prevents this with its
+# bundled default rules (proguard-android.txt); the manual pipeline
+# merges only this file + AAR consumer rules, and neither contained
+# the rule — Material's own consumer rules do not keep CREATOR.
+# The fix is the standard AGP rule set, not a per-class hack: pin the
+# CREATOR field NAME on every Parcelable implementor. The classes
+# themselves may still be renamed (the obfuscated name is what gets
+# written into the parcel at save time and read back on restore).
+-keepclassmembers class * implements android.os.Parcelable {
+    public static final ** CREATOR;
+}
+# Defense in depth for the exact crash class: every Material/AppCompat
+# widget SavedState (NavigationBarView$SavedState,
+# NavigationView$SavedState, Toolbar$SavedState, ...) extends
+# AbsSavedState, and each of those classes declares its OWN static
+# CREATOR in source — all of them were stripped in beta.2. The general
+# rule above covers them (they all implement Parcelable through
+# AbsSavedState); this pins the base class explicitly so a future edit
+# to the general rule cannot silently reopen this crash.
+-keepclassmembers class androidx.customview.view.AbsSavedState {
+    public static final ** CREATOR;
+}
+# Regression gate: script/dex-check.py (mandatory post-build check)
+# verifies, via the build mapping, that every *$SavedState class and
+# AbsSavedState still resolve a static CREATOR field in the dex, and
+# fails the build if this regresses.
+
 # --- Gson (reflective field access) ---
 -keep class com.google.gson.** { *; }
 -keepattributes Signature,InnerClasses,EnclosingMethod
