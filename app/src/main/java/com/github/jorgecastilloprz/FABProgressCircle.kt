@@ -102,6 +102,12 @@ class FABProgressCircle @JvmOverloads constructor(
     private var cachedShader: LinearGradient? = null
     private var shaderKey = Long.MIN_VALUE
 
+    // Window visibility gates the frame loop (P2, perf audit
+    // 2026-12-05): isAttachedToWindow stays true while the activity
+    // is merely paused/stopped, so without this the breathing loop
+    // kept invalidating for a window nobody could see.
+    private var windowVisible = true
+
     private val frameRunnable = object : Runnable {
         override fun run() {
             if (!shouldAnimate()) return
@@ -110,12 +116,15 @@ class FABProgressCircle @JvmOverloads constructor(
                 invalidate()
                 postOnAnimation(this)
             } else {
-                // Connected/blocked breathing is a slow alpha wave;
-                // redrawing at full vsync forever keeps the GPU and
+                // Connected/blocked breathing is a slow alpha wave
+                // (2.6 s / 1.8 s period, computed from elapsed time,
+                // not accumulated per frame); redrawing it at full
+                // vsync — or even 30 fps — forever keeps the GPU and
                 // UI thread awake for the whole session and fights
-                // list scrolling. ~30 fps is visually identical.
+                // list scrolling. ~4 fps samples the same wave and is
+                // visually indistinguishable for motion this slow.
                 invalidate()
-                postDelayed(this, 33L)
+                postDelayed(this, BREATH_FRAME_MS)
             }
         }
     }
@@ -242,7 +251,8 @@ class FABProgressCircle @JvmOverloads constructor(
     }
 
     private fun shouldAnimate(): Boolean =
-        isAttachedToWindow && animatorScale() > 0f && state != ConnectButtonState.DISCONNECTED
+        isAttachedToWindow && windowVisible && animatorScale() > 0f &&
+            state != ConnectButtonState.DISCONNECTED
 
     private fun restartFrameLoop() {
         refreshAnimatorScale()
@@ -254,6 +264,22 @@ class FABProgressCircle @JvmOverloads constructor(
         super.onAttachedToWindow()
         removeShadow()
         restartFrameLoop()
+    }
+
+    /**
+     * Pause the frame loop whenever the window leaves the screen
+     * (activity paused/stopped, screen off) and resume it on return.
+     * The colour animator is a bounded 420 ms transition started by
+     * user-visible state changes, so it is left alone.
+     */
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        windowVisible = visibility == View.VISIBLE
+        if (windowVisible) {
+            restartFrameLoop()
+        } else {
+            removeCallbacks(frameRunnable)
+        }
     }
 
     override fun onDetachedFromWindow() {
@@ -389,6 +415,11 @@ class FABProgressCircle @JvmOverloads constructor(
         arcPaint.alpha = 235
         ringBounds.set(centerX - radius, centerY - radius, centerX + radius, centerY + radius)
         canvas.drawArc(ringBounds, arcAngle - 90f, 250f, false, arcPaint)
+    }
+
+    private companion object {
+        /** Connected/blocked breathing redraw interval: ~4 fps (P2). */
+        const val BREATH_FRAME_MS = 250L
     }
 
     private fun shiftFor(state: ConnectButtonState): Float = when (state) {
