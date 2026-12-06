@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Rectangular flag frame for the ~4:3 flag boxes (6dp radius,
+<!-- Square flag frame for the square flag boxes (6dp radius,
      server_flag_corner). Hairline outlineVariant only: defines white
      flags on a white card without a dark ring. The ImageView clips to
-     this outline and centre-crops the circular flag asset to fill the
-     rectangle (ConfigAdapter rows, home cards). -->
+     this outline; the square flag asset fills the box edge-to-edge
+     (ConfigAdapter rows, home cards). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <corners android:radius="@dimen/server_flag_corner" />
