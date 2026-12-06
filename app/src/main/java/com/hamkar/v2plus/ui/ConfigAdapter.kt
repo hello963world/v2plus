@@ -253,6 +253,7 @@ class ConfigAdapter(
         val pingView: TextView = view.findViewById(R.id.config_ping)
         val qualityView: TextView = view.findViewById(R.id.config_quality)
         val signalView: ImageView = view.findViewById(R.id.config_signal)
+        val qualityRow: View = view.findViewById(R.id.config_quality_row)
         val groupView: TextView = view.findViewById(R.id.config_group)
         val brandRow: View = view.findViewById(R.id.config_brand_row)
         val brandIcon: ImageView = view.findViewById(R.id.config_brand_icon)
@@ -559,6 +560,12 @@ class ConfigAdapter(
         // every other section shows a plain grey ms value on the ping
         // line and no quality row.
         val showQuality = section == LocationsLogic.SECTION_FASTEST
+        // Toggle the row container with its children (the brand row
+        // precedent in bindBrand): toggling only the children left a
+        // VISIBLE wrap_content row measuring 0x0 in every non-Fastest
+        // section — flagged on device as visible_zero_size
+        // (beta.4 report, locations rows at .../0/0/2/1).
+        holder.qualityRow.visibility = if (showQuality) View.VISIBLE else View.GONE
         holder.qualityView.visibility = if (showQuality) View.VISIBLE else View.GONE
         holder.signalView.visibility = if (showQuality) View.VISIBLE else View.GONE
         if (!showQuality) {
