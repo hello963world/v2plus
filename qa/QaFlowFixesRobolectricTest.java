@@ -300,18 +300,25 @@ public class QaFlowFixesRobolectricTest {
         // REQUEST_GALLERY = 33 in QrCodeActivity's companion.
         m.invoke(a, 33, Activity.RESULT_OK, data);
 
-        // Decode runs on a worker thread; wait for its toast.
-        String toastText = null;
+        // Decode runs on a worker thread; wait for its message.
+        // Since the notification redesign (Dec 6, 2026) the message
+        // surfaces as the Notifier banner on the activity, not a
+        // platform Toast.
+        String bannerText = null;
         long deadline = System.currentTimeMillis() + 15_000;
         while (System.currentTimeMillis() < deadline) {
             ShadowLooper.idleMainLooper();
-            if (ShadowToast.getLatestToast() != null) {
-                toastText = ShadowToast.getTextOfLatestToast();
+            View banner = a.getWindow().getDecorView()
+                    .findViewById(com.hamkar.v2plus.R.id.notifier_banner);
+            if (banner != null) {
+                android.widget.TextView tv =
+                        banner.findViewById(com.hamkar.v2plus.R.id.notifier_text);
+                bannerText = tv.getText().toString();
                 break;
             }
             Thread.sleep(50);
         }
-        assertEquals("No QR code found in that image", toastText);
+        assertEquals("No QR code found in that image", bannerText);
         c.pause().stop().destroy();
     }
 }

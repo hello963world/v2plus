@@ -271,11 +271,17 @@ public class QaLoginHeaderRobolectricTest {
     public void main_headerUpdate_triggersUpdatePath() {
         MainActivity a = launchMain();
         // No token saved: the shared onUpdateAction path answers
-        // with its "add a token first" guard toast.
+        // with its "add a token first" guard message — since the
+        // notification redesign (Dec 6, 2026) that surfaces as the
+        // Notifier banner at the top of the screen, not a Toast.
         a.findViewById(R.id.home_update_button).performClick();
         idle();
+        View banner = a.getWindow().getDecorView()
+                .findViewById(R.id.notifier_banner);
+        assertNotNull("guard message shows as a banner", banner);
+        TextView bannerText = banner.findViewById(R.id.notifier_text);
         assertEquals("Add your subscription token first",
-                ShadowToast.getTextOfLatestToast());
+                bannerText.getText().toString());
     }
 
     @Test

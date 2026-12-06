@@ -183,6 +183,9 @@ def stage_unit():
         # FABProgressCircle's pulse loops run on Motion tokens
         # (Dec 5, 2026), so the token hub joins the unit subset.
         os.path.join(main, "ui/Motion.kt"),
+        # ReportCopy (core/log, in the subset below) routes its
+        # user-facing messages through the central Notifier.
+        os.path.join(main, "ui/Notifier.kt"),
     ]
     sources += sorted(glob.glob(os.path.join(main, "core/log/*.kt")))
     sources = [s for s in sources if os.path.exists(s)]
@@ -293,6 +296,7 @@ def stage_robo():
               os.path.join(REPO, "qa/QaPulseSmoothnessRobolectricTest.java"),
               os.path.join(REPO, "qa/QaConnectSoundsRobolectricTest.java"),
               os.path.join(REPO, "qa/QaConnectHapticsRobolectricTest.java"),
+              os.path.join(REPO, "qa/QaNotifierRobolectricTest.java"),
               os.path.join(REPO, "qa/QaDiagnosticsGateRobolectricTest.java"),
               os.path.join(REPO, "qa/QaNetSecRobolectricTest.java"),
               os.path.join(REPO, "qa/QaQualityRowRobolectricTest.java"),
@@ -330,6 +334,7 @@ def stage_robo():
         "QaMotionRobolectricTest", "QaConnectButtonRobolectricTest",
         "QaPulseSmoothnessRobolectricTest", "QaConnectSoundsRobolectricTest",
         "QaConnectHapticsRobolectricTest",
+        "QaNotifierRobolectricTest",
         "QaDiagnosticsGateRobolectricTest", "QaNetSecRobolectricTest",
         "QaQualityRowRobolectricTest",
         "QaPopupStyleRobolectricTest",
