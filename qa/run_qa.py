@@ -262,7 +262,8 @@ def stage_robo():
               os.path.join(REPO, "qa/QaDrawerRedesignRobolectricTest.java"),
               os.path.join(REPO, "qa/QaShapeAlignmentRobolectricTest.java"),
               os.path.join(REPO, "qa/QaSettingsIconTintRobolectricTest.java"),
-              os.path.join(REPO, "qa/QaEdgeToEdgeRobolectricTest.java")])
+              os.path.join(REPO, "qa/QaEdgeToEdgeRobolectricTest.java"),
+              os.path.join(REPO, "qa/QaMotionRobolectricTest.java")])
     if rc != 0:
         print("ROBO COMPILE FAILED")
         return rc
@@ -290,6 +291,7 @@ def stage_robo():
         "QaSpacingBoundsRobolectricTest", "QaWorldMapRobolectricTest",
         "QaDrawerRedesignRobolectricTest", "QaShapeAlignmentRobolectricTest",
         "QaSettingsIconTintRobolectricTest", "QaEdgeToEdgeRobolectricTest",
+        "QaMotionRobolectricTest",
     ]
     return run(cmd)
 

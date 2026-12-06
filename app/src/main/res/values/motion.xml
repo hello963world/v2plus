@@ -24,13 +24,19 @@
     <style name="ThemeOverlay.V2PLUS.DialogMotion" parent="ThemeOverlay.V2PLUS.Dialog">
         <item name="android:windowAnimationStyle">@style/Animation.V2PLUS.Dialog</item>
     </style>
-    <!-- Express motion tokens: short, calm transitions only.
-         150ms micro (pressed/icon), 200ms standard (fade/slide),
-         250ms ceiling (dialog/sheet); easing is fast-out-slow-in
-         (decelerate) via @android:interpolator/fast_out_slow_in in
-         anim resources, stagger 50ms capped by callers. -->
-    <integer name="motion_duration_short">150</integer>
-    <integer name="motion_duration_medium">200</integer>
-    <integer name="motion_duration_long">250</integer>
-    <integer name="motion_stagger">50</integer>
+    <!-- Motion tokens — these integers MIRROR the code tokens in
+         ui/Motion.kt (DUR_MICRO/SHORT/MEDIUM/PANEL/ENTER, STAGGER_MS)
+         for the XML anim resources; Motion.kt is the source of truth
+         and QaMotionRobolectricTest asserts the two never drift.
+         The old scale (150/200/250 ceiling) read as stiff and dry on
+         120 Hz panels: panels now travel 300ms, entrances 340ms,
+         only press feedback stays micro. Easing: emphasized
+         decelerate for entrances, emphasized accelerate for exits,
+         via res/interpolator/*. -->
+    <integer name="motion_duration_micro">120</integer>
+    <integer name="motion_duration_short">180</integer>
+    <integer name="motion_duration_medium">260</integer>
+    <integer name="motion_duration_panel">300</integer>
+    <integer name="motion_duration_long">340</integer>
+    <integer name="motion_stagger">40</integer>
 </resources>
