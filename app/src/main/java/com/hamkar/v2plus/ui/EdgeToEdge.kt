@@ -119,7 +119,7 @@ private fun applyDrawerEdgeToEdge(root: DrawerLayout) {
     }
 }
 
-private val SYSTEM_BAR_TYPES =
+internal val SYSTEM_BAR_TYPES =
     WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
 
 private fun WindowInsetsCompat.systemBarInsets(): Insets = getInsets(SYSTEM_BAR_TYPES)

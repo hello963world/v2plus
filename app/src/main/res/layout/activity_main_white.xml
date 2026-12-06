@@ -30,6 +30,7 @@
         </com.google.android.material.appbar.AppBarLayout>
         <com.google.android.material.progressindicator.LinearProgressIndicator
             android:id="@+id/conn_progress_indicator"
+            android:background="?android:attr/colorBackground"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:indeterminate="true"
@@ -653,7 +654,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:visibility="gone">
-                <include layout="@layout/layout_locations_header" />
+                <include android:id="@+id/locations_header" layout="@layout/layout_locations_header" />
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/server_configs"
                     android:layout_width="match_parent"
