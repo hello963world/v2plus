@@ -48,6 +48,9 @@ Cloudflare WARP (WireGuard) support.
   of a cold connection handshake. Ping works while connected, and
   Auto Connect picks the fastest server (with a retry pass after
   network transitions).
+- **Cloudflare speed test** — one tap on the home screen's test bar
+  measures real download and upload throughput through the tunnel
+  against Cloudflare's speed-test endpoints, alongside latency.
 - **Kill switch** — if the tunnel drops unexpectedly, traffic is
   blocked on a blackhole interface while the app reconnects with
   bounded backoff; an explicit disconnect always wins.
@@ -61,13 +64,22 @@ Cloudflare WARP (WireGuard) support.
 - **Quick Settings tile** for one-tap connect/disconnect.
 - **In-app updates** — checks GitHub Releases, downloads the correct
   APK variant with pause/resume, and verifies package, version, and
-  signing certificate before handing off to the system installer.
+  signing certificate before handing off to the system installer. An
+  explicit **Download beta** action in the update sheet installs the
+  latest beta prerelease instead; the normal check follows stable
+  releases only.
+- **Developer Mode** — off by default, so the interface stays clean:
+  the Logs viewer is hidden from the bottom navigation, the drawer,
+  and Settings until Developer Mode is enabled under
+  Settings → Advanced.
 - **Advanced logs** — built-in log viewer (level filter, search, live
   tail) and a one-tap diagnostic report with secrets redacted, ready
   to paste into a bug report.
-- **Modern UI** — Material 3 with an ExpressVPN-inspired palette, Lucide
-  icons, country flags and datacenter brand marks per server, smooth
-  staggered list animations, and full RTL support.
+- **Modern UI** — Material 3 with an ExpressVPN-inspired design
+  system (cream and mint palette, smooth gradient home hero, Lucide
+  icons), light and dark themes, country flags and datacenter brand
+  marks per server, smooth staggered list animations, and full RTL
+  support.
 
 ## Supported protocols and transports
 
@@ -127,19 +139,28 @@ of these ways:
 
 After import, tap the update icon in the toolbar to fetch the server
 list, then the ping icon to measure latency. Tap a server to select
-it, or use **Auto Connect** to let the app probe every server and
-connect to the fastest.
+it, or select **Auto Connect** to let the app probe every server and
+connect to the fastest (the Auto Connect entry is controlled by the
+switch under Settings → Connection). While connected, tap the test
+bar on the home screen to run a Cloudflare speed test through the
+tunnel.
 
-Useful settings (drawer → **Settings**):
+Settings (drawer → **Settings**) are grouped into sections:
 
-- **Kill switch** — block traffic if the tunnel drops
-- **Per-app tunneling** — include/exclude individual apps
-- **Iran direct traffic** — bypass the tunnel for Iranian destinations
-- **Subscription DNS** — resolver used for subscription fetches
+- **Connection** — Auto Connect switch, per-app tunneling,
+  battery-optimization exemption status and shortcut
+- **Routing** — Iran direct traffic: bypass the tunnel for Iranian
+  destinations
+- **DNS** — resolver used for subscription fetches
   (ISP / Google / Cloudflare); tunnel DNS is always handled inside the
   tunnel
-- **Battery optimization** — exemption status and shortcut, so the
-  system does not kill the background VPN
+- **Privacy & Security** — Kill switch: block traffic if the tunnel
+  drops
+- **Appearance** — Dark mode
+- **Subscription** — traffic and expiry summary for the current token
+- **Advanced** — local proxy address (SOCKS5), Developer Mode,
+  and Copy diagnostic report
+- **About** — Software update and the installed version
 
 ## Architecture
 
@@ -181,9 +202,12 @@ v2plus/
 
 ## Logging, diagnostics, and privacy
 
-- Drawer → **Logs** opens the built-in viewer: level filter, search,
-  live tail, clear, copy, and share.
-- **Copy report** produces a diagnostic report (app/Android/device/core
+- The built-in log viewer (level filter, search, live tail, clear,
+  copy, and share) is a developer tool: it appears in the bottom
+  navigation, the drawer, and Settings only while **Developer Mode**
+  (Settings → Advanced) is enabled.
+- **Copy diagnostic report** (Settings → Advanced, and inside the log
+  viewer) produces a report (app/Android/device/core
   versions, selected server, VPN and kill-switch state, last crash,
   recent log). Subscription tokens, UUIDs, passwords, and
   authorization values are **redacted automatically**, so the report is
@@ -192,8 +216,8 @@ v2plus/
   app and still copy the report.
 - V2PLUS has no analytics or tracking. The only network destinations
   are your subscription server, the VPN servers in your subscription,
-  Cloudflare (WARP registration / connectivity checks), and GitHub
-  (update checks).
+  Cloudflare (WARP registration, connectivity checks, and the
+  optional speed test), and GitHub (update checks).
 
 ## Build from source
 
@@ -234,9 +258,10 @@ The Release workflow expects two repository secrets (owner-only):
 
 Issues and pull requests are welcome.
 
-1. For bugs, attach a diagnostic report from **Logs → Copy report**
-   (secrets are redacted automatically) and mention your Android
-   version, device, and the server protocol involved.
+1. For bugs, attach a diagnostic report from
+   **Settings → Advanced → Copy diagnostic report** (secrets are
+   redacted automatically) and mention your Android version, device,
+   and the server protocol involved.
 2. Keep changes focused; run `./gradlew testDebugUnitTest` and, for
    core changes, `go test ./...` in `core/` with the build tags from
    [docs/building.md](docs/building.md).

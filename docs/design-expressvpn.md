@@ -23,6 +23,29 @@ Sources consulted:
 
 ---
 
+## Implementation status (v1.2.9)
+
+The spec below is the research record. The shipped app follows it with
+these deliberate, owner-approved deviations, which supersede the
+corresponding spec rows:
+
+- **Hero background:** one smooth radial gradient centred on the power
+  disc (lime → mint → page background), instead of separate concentric
+  bands. The disconnected state uses a desaturated grey gradient from
+  the same family. Implemented in `bg_home_hero.xml` /
+  `bg_home_hero_off.xml` via the `heroGradient*` theme attributes.
+- **Flags:** rectangular at the natural 4:3 aspect (44×33dp in server
+  rows and country headers, 40×30dp on the selected-location card,
+  24×18dp on the map chip), slight rounding, hairline outline only.
+- **Logs placement:** the log viewer is a developer tool. It is hidden
+  from the bottom navigation, the drawer, and Settings unless
+  Developer Mode is enabled (Settings → Advanced → Developer mode).
+- **Settings:** grouped into eight sections (Connection, Routing,
+  DNS, Privacy & Security, Appearance, Subscription, Advanced,
+  About), each row with a Lucide icon, title, and summary.
+
+---
+
 # Spec v2 (2026-12-05) — measured from official references
 
 v2 supersedes v1 wherever they conflict. It is based on references
