@@ -312,14 +312,26 @@ public class QaPopupStyleRobolectricTest {
 
     @Test
     public void popupMenu_showsForcedIcons_onUnifiedSurface() {
-        // End-to-end: build the Locations overflow popup the way
-        // MainActivity does and show it; the item rows must carry
-        // their (theme-tinted) icons and ride the styled surface.
+        // End-to-end on the surviving unified surface. CONSOLIDATION
+        // ADAPTATION (beta.5): this test originally inflated the
+        // Locations overflow menu (R.menu.toolbar_items_white) that
+        // the login-page-header branch deleted together with the
+        // overflow itself; the import entries moved to Settings and
+        // the Login screen. The behaviour under test — a PopupMenu
+        // on the app theme latching force-show-icon so its rows
+        // carry their icons on the unified Widget.V2PLUS.PopupMenu
+        // surface — is exercised here with programmatically added
+        // items carrying the same Lucide icons those entries used.
         Context ctx = themed(R.style.Theme_V2PLUS);
         View anchor = new View(ctx);
         androidx.appcompat.widget.PopupMenu popup =
                 new androidx.appcompat.widget.PopupMenu(ctx, anchor);
-        new android.view.MenuInflater(ctx).inflate(R.menu.toolbar_items_white, popup.getMenu());
+        popup.getMenu().add(0, 1, 0, "Import from clipboard")
+                .setIcon(R.drawable.ic_clipboard);
+        popup.getMenu().add(0, 2, 0, "Scan QR code")
+                .setIcon(R.drawable.ic_qr_code);
+        popup.getMenu().add(0, 3, 0, "Edit token")
+                .setIcon(R.drawable.ic_pencil);
         popup.setForceShowIcon(true);
         try {
             // PopupMenu delegates the flag to its MenuPopupHelper
@@ -335,10 +347,10 @@ public class QaPopupStyleRobolectricTest {
             fail("PopupMenu icon flag not readable: " + e);
         }
         assertNotNull("clipboard entry has its icon",
-                popup.getMenu().findItem(R.id.top_clipboard).getIcon());
+                popup.getMenu().findItem(1).getIcon());
         assertNotNull("QR entry has its icon",
-                popup.getMenu().findItem(R.id.top_qrcode).getIcon());
+                popup.getMenu().findItem(2).getIcon());
         assertNotNull("edit-token entry has its icon",
-                popup.getMenu().findItem(R.id.top_editsub).getIcon());
+                popup.getMenu().findItem(3).getIcon());
     }
 }
