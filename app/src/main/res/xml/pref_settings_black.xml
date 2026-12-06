@@ -7,7 +7,7 @@
   xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <PreferenceCategory android:key="cat_connection" android:title="Connection" android:layout="@layout/preference_category_express">
-        <SwitchPreferenceCompat android:layout="@layout/preference_express" app:widgetLayout="@layout/preference_widget_switch_express" android:icon="@drawable/ic_auto_white" android:title="Auto Connect" android:summary="Connect automatically to the fastest server" android:key="autoConnect" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:layout="@layout/preference_express" app:widgetLayout="@layout/preference_widget_switch_express" android:icon="@drawable/ic_auto" android:title="Auto Connect" android:summary="Connect automatically to the fastest server" android:key="autoConnect" android:defaultValue="false" />
         <Preference android:layout="@layout/preference_express" android:icon="@drawable/ic_split" android:title="Per-app tunneling" android:summary="Choose which apps use the tunnel" android:key="perAppTunneling" />
     </PreferenceCategory>
 
@@ -18,7 +18,7 @@
     <PreferenceCategory android:key="cat_dns" android:title="DNS" android:layout="@layout/preference_category_express" />
 
     <PreferenceCategory android:key="cat_privacy" android:title="Privacy &amp; Security" android:layout="@layout/preference_category_express">
-        <SwitchPreferenceCompat android:layout="@layout/preference_express" app:widgetLayout="@layout/preference_widget_switch_express" android:icon="@drawable/ic_killswitch_white" android:title="Kill Switch" android:summary="Block traffic if the tunnel drops" android:key="isKillSwitchEnabled" android:defaultValue="true" />
+        <SwitchPreferenceCompat android:layout="@layout/preference_express" app:widgetLayout="@layout/preference_widget_switch_express" android:icon="@drawable/ic_killswitch" android:title="Kill Switch" android:summary="Block traffic if the tunnel drops" android:key="isKillSwitchEnabled" android:defaultValue="true" />
     </PreferenceCategory>
 
     <PreferenceCategory android:key="cat_appearance" android:title="Appearance" android:layout="@layout/preference_category_express">
@@ -38,7 +38,7 @@
 
     <PreferenceCategory android:key="cat_about" android:title="About" android:layout="@layout/preference_category_express">
         <Preference android:layout="@layout/preference_express" android:icon="@drawable/ic_app_update_check" android:title="Software update" android:summary="Check for a newer version" android:key="softwareUpdate" />
-        <Preference android:layout="@layout/preference_express" android:icon="@drawable/ic_core_white" android:title="Version" android:key="appVersion" android:selectable="false" />
+        <Preference android:layout="@layout/preference_express" android:icon="@drawable/ic_core" android:title="Version" android:key="appVersion" android:selectable="false" />
     </PreferenceCategory>
 
 </PreferenceScreen>

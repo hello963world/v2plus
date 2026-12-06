@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide "shield-check" v1.88.0 (ISC, lucide.dev) — 24dp, 2dp round stroke.
+     Single theme-tinted variant for the settings row, replacing the
+     ic_killswitch_black/ic_killswitch_white pair there: the pair depended
+     on SettingsActivity picking the pref XML that matches the current
+     theme, but the restored settings fragment keeps its original
+     arguments across an in-settings theme toggle (recreate), so the
+     white-stroke variant could survive onto the light card (invisible
+     icon). The root tint resolves from the active theme. The pair itself
+     stays: ic_killswitch_white is the notification small icon and
+     ic_killswitch_black is used on the main screen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp"
+    android:height="22dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorOnSurfaceVariant">
+    <path
+        android:pathData="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+    <path
+        android:pathData="m9 12 2 2 4-4"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+</vector>
