@@ -10,6 +10,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.hamkar.v2plus.R;
 import com.hamkar.v2plus.core.AppState;
 import com.hamkar.v2plus.data.RecentLocations;
+import com.hamkar.v2plus.data.SettingsStore;
 import com.hamkar.v2plus.types.ServerConfig;
 import com.hamkar.v2plus.ui.ConfigAdapter;
 import com.hamkar.v2plus.ui.LocationsLogic;
@@ -165,6 +166,53 @@ public class QaLocationsClickTest {
         assertTrue("no click may select an out-of-range index: "
                 + selectedAfterClicks,
                 selectedAfterClicks.stream().allMatch(i -> i >= 0 && i < configs.size()));
+    }
+
+    /**
+     * Regression (beta.3 device report): the user browsed
+     * Locations WHILE CONNECTED, tapped the "SE - Private" row
+     * (the action log shows the tap landing on config_body), and
+     * the selection never changed. Cause: onVpnConnected applies
+     * setListClickable(false), and the adapter's row listener
+     * returned early on !clickable — every Locations tap in the
+     * connected state (the normal server-switching state) was
+     * silently swallowed. Selection must apply in every state,
+     * be persisted, and be movable by a second tap.
+     */
+    @Test
+    public void locations_rowTapWhileListLocked_stillSelects() {
+        MainActivity a = launchMain();
+        AppState.INSTANCE.setDarkMode(false);
+        List<ServerConfig> configs = configs();
+        installConfigs(configs);
+        // clickable=false is exactly the state onVpnConnected /
+        // ping-all put the list into.
+        ConfigAdapter adapter = new ConfigAdapter(configs, false, a);
+        adapter.setLocationsPresentation(
+                LocationsLogic.Tab.ALL, "", Collections.emptyList());
+        RecyclerView rv = attach(a, adapter);
+        Set<Integer> selectedByTaps = new HashSet<>();
+        boolean persistedThree = false;
+        for (int pos = 0; pos < adapter.getItemCount() && pos < 40; pos++) {
+            if (adapter.getItemViewType(pos) != ConfigAdapter.VIEW_SERVER) continue;
+            AppState.INSTANCE.setSelectedPos(-1);
+            if (clickPosition(rv, adapter, pos)) {
+                int selected = AppState.INSTANCE.getSelectedPos();
+                assertTrue("tap on a server row while the list is locked "
+                        + "must select a config, got " + selected, selected >= 0);
+                selectedByTaps.add(selected);
+                if (selected == 3) {
+                    // Selection is the persisted connect target,
+                    // not just adapter paint.
+                    assertEquals(configs.get(3), AppState.INSTANCE.getSelectedConfig());
+                    assertEquals(3, SettingsStore.INSTANCE.getSelectedPos());
+                    persistedThree = true;
+                }
+            }
+        }
+        assertTrue("index 3 must be selectable while locked", persistedThree);
+        assertTrue("selection must move between rows while locked, saw "
+                + selectedByTaps, selectedByTaps.size() >= 4);
     }
 
     @Test

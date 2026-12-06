@@ -840,6 +840,9 @@ class MainActivity : AppCompatActivity(),
         val existing = adapter
         if (existing == null) {
             adapter = ConfigAdapter(AppState.configs, listClickable, this).also {
+                // A Locations tap must land on the Home Selected /
+                // map cards immediately; they bind only here.
+                it.onSelectionChanged = { refreshHome() }
                 it.setLocationsPresentation(
                     locationsTab, locationsQuery, SettingsStore.recentLocationKeys,
                 )
@@ -1187,9 +1190,11 @@ class MainActivity : AppCompatActivity(),
 
     /**
      * Mini-card selection (Smart / Recent): mirrors ConfigAdapter's
-     * selection writes. Guarded — while a tunnel is up or connecting,
-     * taps only open the Locations panel instead of switching the
-     * selected server mid-session.
+     * selection writes. While a tunnel is up or connecting, taps
+     * open the Locations panel instead of switching mid-session —
+     * and selection there always applies now (ConfigAdapter no
+     * longer gates row taps on its clickable flag), so the
+     * redirect is a working path, not a dead end.
      */
     private fun selectHomeConfig(index: Int) {
         if (index !in AppState.configs.indices) return

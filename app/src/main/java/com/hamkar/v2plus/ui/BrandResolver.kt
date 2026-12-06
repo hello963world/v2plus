@@ -5,10 +5,23 @@ package com.hamkar.v2plus.ui
  * label under the config name (the set Hiddify ships in
  * assets/images/orgs, sourced here from Simple Icons, CC0).
  *
+ * There is NO provider/logo data source in the subscription
+ * payload: SubscriptionParsing keeps only each entry's `name` and
+ * its raw `outbounds` JSON, and ServerConfig has no provider, icon
+ * or logo field (name / outbounds / pingVal / proto only). The
+ * only provider signals that exist in-app are therefore the ones
+ * derived here:
+ *
  * Detection is keyword-based over the server name first (explicit
  * provider tags panels put there), then over the raw outbound text
- * (hostnames such as `*.hetzner.com` or `*.cloudflare.com`).
- * Unknown providers resolve to null and the row shows no subtitle.
+ * (hostnames such as `*.hetzner.com` or `*.cloudflare.com`), then
+ * provider-owned hostname suffixes matched against the extracted
+ * endpoint host ([endpointHost]). Unknown providers resolve to
+ * null; the row then falls back to showing the endpoint host
+ * itself as its datacenter line (see ConfigAdapter.bindBrand) —
+ * panel-style names like "FI - Private" over opaque panel
+ * hostnames match nothing, which is why no logos appeared on
+ * device at all before that fallback existed.
  */
 object BrandResolver {
 
@@ -88,8 +101,63 @@ object BrandResolver {
         Brand.M247 to Regex("""(?<![a-z0-9])m247(?![a-z0-9])"""),
     )
 
+    // Provider-owned hostname suffixes that contain none of the
+    // keywords above: Hetzner's robot hosts (your-server.de),
+    // Azure's cloudapp domains, Google's user-content domain and
+    // Scaleway's legacy online.net. Matched against the extracted
+    // endpoint host only, on a dot boundary, so lookalike domains
+    // ("notyour-server.de", "your-server.de.evil.com") never hit.
+    private val hostSuffixRules: List<Pair<Brand, List<String>>> = listOf(
+        Brand.HETZNER to listOf("your-server.de"),
+        Brand.AZURE to listOf("cloudapp.net", "cloudapp.azure.com"),
+        Brand.GOOGLE_CLOUD to listOf("googleusercontent.com"),
+        Brand.SCALEWAY to listOf("online.net"),
+    )
+
+    private val addressRegex = Regex("\"address\"\\s*:\\s*\"([^\"]+)\"")
+    private val serverRegex = Regex("\"server\"\\s*:\\s*\"([^\"]+)\"")
+
     fun resolve(name: String, outbounds: String = ""): Brand? =
         resolveIn(name.lowercase()) ?: resolveIn(outbounds.lowercase())
+            ?: resolveHost(endpointHost(outbounds))
+
+    private fun resolveHost(host: String?): Brand? {
+        if (host == null) return null
+        for ((brand, suffixes) in hostSuffixRules) {
+            if (suffixes.any { host == it || host.endsWith(".$it") }) return brand
+        }
+        return null
+    }
+
+    /**
+     * The endpoint host of the first outbound in the raw JSON
+     * (xray `address`, sing-box `server`), lowercased, without
+     * scheme, port or path — or null when no usable endpoint
+     * exists. For entries whose provider cannot be identified
+     * this host is the only datacenter identity the payload
+     * offers, and the row shows it as its datacenter line.
+     */
+    fun endpointHost(outbounds: String): String? {
+        if (outbounds.isBlank()) return null
+        val raw = addressRegex.find(outbounds)?.groupValues?.get(1)
+            ?: serverRegex.find(outbounds)?.groupValues?.get(1)
+            ?: return null
+        var host = raw.trim().lowercase()
+        if ("://" in host) host = host.substringAfter("://")
+        host = host.substringBefore('/').substringBefore('?').substringBefore('#')
+        host = if (host.startsWith("[")) {
+            // Bracketed IPv6: keep through the closing bracket,
+            // drop any :port after it.
+            val end = host.indexOf(']')
+            if (end >= 0) host.substring(0, end + 1) else return null
+        } else {
+            host.substringBefore(':')
+        }
+        if (host.isBlank()) return null
+        // Must look like a host/IP, not a fragment of something else.
+        if (!host.all { it.isLetterOrDigit() || it in ".-[]:" }) return null
+        return host
+    }
 
     private fun resolveIn(text: String): Brand? {
         if (text.isBlank()) return null
