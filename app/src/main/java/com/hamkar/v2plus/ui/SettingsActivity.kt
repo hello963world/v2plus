@@ -127,19 +127,43 @@ class SettingsActivity : AppCompatActivity() {
                     AppLog.w("Settings", "rejected invalid proxy address")
                     Toast.makeText(
                         requireContext(),
-                        "Invalid address. Use host:port, e.g. 0.0.0.0:20800",
+                        "Invalid address. Use host:port, e.g. 127.0.0.1:20800",
                         Toast.LENGTH_LONG,
                     ).show()
                     false
                 } else {
                     SettingsStore.proxyAddr = normalized
-                    AppState.proxyAddr = normalized
+                    // AppState carries the EFFECTIVE bind (audit F2):
+                    // the configured host takes effect only when LAN
+                    // sharing is on; otherwise loopback is bound.
+                    AppState.proxyAddr = SettingsStore.effectiveProxyAddr()
                     (pref as EditTextPreference).summary =
                         "Local SOCKS5 address for other apps: $normalized"
-                    AppLog.i("Settings", "proxyAddr=$normalized")
+                    AppLog.i(
+                        "Settings",
+                        "proxyAddr=$normalized effective=${AppState.proxyAddr}"
+                    )
                     reloadIfConnected("proxy address")
                     true
                 }
+            }
+
+            // Audit F2: the proxy inbounds have no authentication, so
+            // a LAN bind makes this phone an open proxy for the whole
+            // network. Default off = loopback bind; turning it on is
+            // the deliberate opt-in to the configured LAN address.
+            val allowLanSharing = findPreference<SwitchPreferenceCompat>("allowLanSharing")
+            allowLanSharing?.isChecked = SettingsStore.allowLanSharing
+            allowLanSharing?.setOnPreferenceChangeListener { _, newValue ->
+                val value = newValue as Boolean
+                SettingsStore.allowLanSharing = value
+                AppState.proxyAddr = SettingsStore.effectiveProxyAddr()
+                AppLog.i(
+                    "Settings",
+                    "allowLanSharing=$value effectiveProxyAddr=${AppState.proxyAddr}"
+                )
+                reloadIfConnected("LAN sharing")
+                true
             }
 
             wireSectionRows()

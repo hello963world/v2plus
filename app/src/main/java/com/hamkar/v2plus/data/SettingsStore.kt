@@ -168,6 +168,36 @@ object SettingsStore {
         }
 
     /**
+     * LAN sharing (backend audit F2, default OFF). The local proxy
+     * listeners (sing-box mixed inbound, xray/Warp SOCKS) carry no
+     * authentication, so binding them to a LAN address makes the
+     * phone an open proxy for the whole network. Unless the user
+     * deliberately turns this on, [effectiveProxyAddr] forces the
+     * bind to loopback regardless of the configured address — which
+     * also protects existing installs that still carry the old
+     * 0.0.0.0 default persisted.
+     */
+    var allowLanSharing: Boolean
+        get() = getBool(KEY_ALLOW_LAN_SHARING, false)
+        set(value) = putBool(KEY_ALLOW_LAN_SHARING, value)
+
+    /**
+     * The address the cores must actually BIND (and the value the
+     * header/log proxyAddr display shows): the configured
+     * [proxyAddr] when LAN sharing is on; the same port on
+     * 127.0.0.1 when it is off.
+     */
+    fun effectiveProxyAddr(): String {
+        val parsed = SettingsValidation.parseProxyAddr(proxyAddr)
+            ?: return DEFAULT_PROXY_ADDR
+        return if (allowLanSharing) {
+            parsed.toString()
+        } else {
+            SettingsValidation.ProxyAddr(LOOPBACK_HOST, parsed.port).toString()
+        }
+    }
+
+    /**
      * DNS resolver for subscription fetches: 0=ISP/system,
      * 1=Google 8.8.8.8, 2=Cloudflare 1.1.1.1 (core/subscription.go).
      * Not part of the original schema; the Go seam existed but was
@@ -317,6 +347,7 @@ object SettingsStore {
      */
     const val PREF_DEVELOPER_MODE = "developer_mode"
     const val KEY_PROXY_ADDR = "ProxyAddr"
+    const val KEY_ALLOW_LAN_SHARING = "AllowLanSharing"
     const val KEY_UPDATE_HASH = "UpdateSubHash"
     const val KEY_UPDATE_INTERVAL = "UpdateInterval"
     const val KEY_VPN_MODE = "VPNMode"
@@ -336,5 +367,8 @@ object SettingsStore {
     const val KEY_RECENT_LOCATIONS = "RecentLocations"
     const val KEY_PROTECTED_WEEK = "ProtectedWeek"
 
-    const val DEFAULT_PROXY_ADDR = "0.0.0.0:20800"
+    /** Loopback host the proxy binds to unless LAN sharing is on (F2). */
+    const val LOOPBACK_HOST = "127.0.0.1"
+
+    const val DEFAULT_PROXY_ADDR = "127.0.0.1:20800"
 }

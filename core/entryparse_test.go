@@ -1,6 +1,7 @@
 package libv2ray
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"strings"
@@ -13,7 +14,7 @@ const xrayVless = `{"protocol":"vless","settings":{"vnext":[{"address":"203.0.11
 func withStubProbe(t *testing.T, delay int64) {
 	t.Helper()
 	old := outboundProbe
-	outboundProbe = func(e OutboundEntry) (int64, string) { return delay, "" }
+	outboundProbe = func(_ context.Context, e OutboundEntry) (int64, string) { return delay, "" }
 	t.Cleanup(func() { outboundProbe = old })
 }
 

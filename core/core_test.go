@@ -1,6 +1,7 @@
 package libv2ray
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"net/http"
@@ -133,21 +134,21 @@ func TestThroughOutboundProbe(t *testing.T) {
 		Core:     "xray",
 		Outbound: []byte(`{"protocol":"freedom"}`),
 	}
-	if d, _ := throughOutboundProbe(xrayEntry); d < 0 {
+	if d, _ := throughOutboundProbe(context.Background(), xrayEntry); d < 0 {
 		t.Errorf("xray freedom probe delay = %d, want >= 0", d)
 	}
 	singEntry := OutboundEntry{
 		Core:     "singbox",
 		Outbound: []byte(`{"type":"direct"}`),
 	}
-	if d, _ := throughOutboundProbe(singEntry); d < 0 {
+	if d, _ := throughOutboundProbe(context.Background(), singEntry); d < 0 {
 		t.Errorf("singbox direct probe delay = %d, want >= 0", d)
 	}
 	deadEntry := OutboundEntry{
 		Core:     "xray",
 		Outbound: []byte(`{"protocol":"socks","settings":{"servers":[{"address":"127.0.0.1","port":1}]}}`),
 	}
-	if d, reason := throughOutboundProbe(deadEntry); d != -1 || reason == "" {
+	if d, reason := throughOutboundProbe(context.Background(), deadEntry); d != -1 || reason == "" {
 		t.Errorf("dead outbound probe delay = %d reason=%q, want -1 with reason", d, reason)
 	}
 }

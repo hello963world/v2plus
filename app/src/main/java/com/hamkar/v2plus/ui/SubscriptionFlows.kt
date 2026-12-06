@@ -36,6 +36,14 @@ object SubscriptionFlows {
         fun refreshDrawerInfo()
         fun showExpiredDialog()
         fun showUpdateFailedDialog()
+        /**
+         * Audit F4: ask the user to confirm replacing the current
+         * subscription with a deep-link token. Implementations must
+         * invoke [onDecision] exactly once (true = replace,
+         * false = keep the current subscription), on any dismissal
+         * path as well — the import gate stays held until it fires.
+         */
+        fun confirmReplaceSubscription(onDecision: (Boolean) -> Unit)
         /** The original w(): disconnect and clear the config list, keeping the token. */
         fun wipeSubscription()
         fun isOnline(): Boolean
@@ -110,6 +118,11 @@ object SubscriptionFlows {
      * automatically — no manual "please update" step. Re-importing the
      * already-saved token never wipes or disconnects; it only updates
      * when no servers are loaded yet.
+     *
+     * Audit F4: a deep-link import that would replace a DIFFERENT
+     * saved token asks for explicit confirmation first (see
+     * [ImportPolicy]); in-app imports (clipboard/QR) are already
+     * user-initiated and commit directly.
      */
     fun importToken(rawText: String, fromClipboard: Boolean) {
         val source = if (fromClipboard) "clipboard" else "deep link"
@@ -134,6 +147,11 @@ object SubscriptionFlows {
             return
         }
         Thread {
+            // The deep-link replace confirmation is asynchronous
+            // (a dialog): on that path the in-flight gate stays held
+            // until the user decides, so a second link cannot race
+            // the dialog. Every other path releases it in finally.
+            var gateHeldForConfirmation = false
             try {
                 toast("Checking subscription…")
                 when (CoreBridge.validateToken(token)) {
@@ -154,20 +172,73 @@ object SubscriptionFlows {
                             if (AppState.configs.size <= 1) updateSubscription(explicit = true)
                             return@Thread
                         }
-                        AppState.subToken = token
-                        SettingsStore.subToken = token
-                        AppLog.i("Subscription", "import from $source: saved, updating")
-                        toast("Subscription saved")
-                        runOnUi {
-                            host?.wipeSubscription()
-                            updateSubscription(explicit = true)
+                        if (ImportPolicy.requiresReplaceConfirmation(
+                                fromClipboard, AppState.subToken.isNotEmpty()
+                            )
+                        ) {
+                            // Audit F4: a BROWSABLE deep link must
+                            // never silently replace the saved
+                            // subscription. Ask first; commit only on
+                            // an explicit Replace.
+                            gateHeldForConfirmation = true
+                            AppLog.i(
+                                "Subscription",
+                                "import from $source: awaiting replace confirmation"
+                            )
+                            runOnUi {
+                                val uiHost = host
+                                if (uiHost == null) {
+                                    AppLog.w(
+                                        "Subscription",
+                                        "import from $source dropped: no UI host to confirm replace"
+                                    )
+                                    importInFlight.set(false)
+                                    return@runOnUi
+                                }
+                                uiHost.confirmReplaceSubscription { confirmed ->
+                                    if (confirmed) {
+                                        commitImport(token, source)
+                                    } else {
+                                        AppLog.i(
+                                            "Subscription",
+                                            "import from $source: replace declined by user"
+                                        )
+                                        toast("Subscription unchanged")
+                                        importInFlight.set(false)
+                                    }
+                                }
+                            }
+                            return@Thread
                         }
+                        commitImport(token, source)
                     }
                 }
             } finally {
-                importInFlight.set(false)
+                if (!gateHeldForConfirmation) importInFlight.set(false)
             }
         }.start()
+    }
+
+    /**
+     * Commits a validated import: saves the token, wipes the old
+     * server list (disconnecting first, via the host) and starts an
+     * update. Releases the import gate when done. Runs on the import
+     * worker thread, or on the main thread when invoked from the
+     * replace-confirmation callback.
+     */
+    private fun commitImport(token: String, source: String) {
+        try {
+            AppState.subToken = token
+            SettingsStore.subToken = token
+            AppLog.i("Subscription", "import from $source: saved, updating")
+            toast("Subscription saved")
+            runOnUi {
+                host?.wipeSubscription()
+                updateSubscription(explicit = true)
+            }
+        } finally {
+            importInFlight.set(false)
+        }
     }
 
     // -- subscription update (ui.d modes 2 and 3, entered via z()) ------------

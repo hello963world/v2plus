@@ -3,9 +3,12 @@ package libv2ray
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -14,6 +17,21 @@ import (
 	"sync/atomic"
 	"time"
 )
+
+// isTLSError reports whether err is a TLS certificate/handshake
+// failure (as opposed to a plain network error), so fetch failures
+// can be logged with the right severity wording.
+func isTLSError(err error) bool {
+	var unknownAuthority x509.UnknownAuthorityError
+	var hostnameErr x509.HostnameError
+	var certInvalid x509.CertificateInvalidError
+	var recordErr tls.RecordHeaderError
+	return errors.As(err, &unknownAuthority) ||
+		errors.As(err, &hostnameErr) ||
+		errors.As(err, &certInvalid) ||
+		errors.As(err, &recordErr) ||
+		strings.Contains(err.Error(), "tls:")
+}
 
 // ============================================================================
 // Subscription contract -- RECOVERED from the original libv2ray.so
@@ -59,15 +77,25 @@ func SetDnsMode(mode int64) { dnsMode.Store(mode) }
 // prepareRestyClient profile: 25s client timeout, 30s dial timeout, 30s
 // TLS handshake timeout, User-Agent "v2plus".
 //
-// SECURITY NOTE (owner decision needed): the original sets
-// insecureSkipVerify=true -- the subscription fetch does not verify the
-// server certificate, so a MITM could feed arbitrary server configs.
-// Kept for behavioral parity; flagged in README.md. Flip
-// insecureSkipVerify to false to harden (test against the real server
-// first -- its certificate chain is unverified from here).
-var insecureSkipVerify = true
-
+// SECURITY (backend audit F1, owner decision made 2026-12-05): the
+// original binary set InsecureSkipVerify=true, so the subscription
+// fetch did not verify the server certificate and a network MITM
+// could read the token and serve arbitrary server configs. The real
+// endpoint's chain (sr3.tirtash.com) was verified against public CAs
+// from a real network (openssl s_client verify code 0, curl
+// ssl_verify_result 0), so verification is now ON:
+// newSubscriptionTransport never disables it, and a TLS failure makes
+// the fetch fail loudly (logged in fetchSubscription; the Bja/Bla/Gsh
+// sentinels surface it to the UI as an update/import error). There is
+// deliberately NO fallback to an insecure transport.
 func prepareClient() *http.Client {
+	return &http.Client{Timeout: 25 * time.Second, Transport: newSubscriptionTransport()}
+}
+
+// newSubscriptionTransport builds the fetch transport. It is a separate
+// function so tests can assert the TLS configuration directly:
+// InsecureSkipVerify is always false.
+func newSubscriptionTransport() *http.Transport {
 	dialer := &net.Dialer{Timeout: 30 * time.Second}
 	switch dnsMode.Load() {
 	case UseGoogleDns:
@@ -75,12 +103,13 @@ func prepareClient() *http.Client {
 	case UseCfDns:
 		dialer.Resolver = fixedResolver("1.1.1.1:53")
 	}
-	transport := &http.Transport{
+	return &http.Transport{
 		DialContext:         dialer.DialContext,
 		TLSHandshakeTimeout: 30 * time.Second,
-		TLSClientConfig:     &tls.Config{InsecureSkipVerify: insecureSkipVerify}, //nolint:gosec // parity with original; see README
+		// Verify the chain + hostname against the system roots
+		// (audit F1). Never set InsecureSkipVerify here.
+		TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
 	}
-	return &http.Client{Timeout: 25 * time.Second, Transport: transport}
 }
 
 // fixedResolver returns a Go resolver that always dials the given DNS
@@ -114,6 +143,17 @@ func fetchSubscription(token string) (body string, status int, err error) {
 	req.Header.Set("User-Agent", userAgent)
 	resp, err := prepareClient().Do(req)
 	if err != nil {
+		// A TLS verification failure must be unmistakable in the log
+		// (audit F1): it means the network path is intercepting the
+		// subscription endpoint or the server chain broke -- either
+		// way the fetch is refused, never retried insecurely. The
+		// error carries the host name and the x509 reason only;
+		// the token is never logged.
+		if isTLSError(err) {
+			log.Printf("V2PLUS-Subscription fetch refused: TLS certificate verification failed: %v", err)
+		} else {
+			log.Printf("V2PLUS-Subscription fetch failed: %v", err)
+		}
 		return "", 0, err
 	}
 	defer resp.Body.Close()

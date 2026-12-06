@@ -56,7 +56,14 @@ object AppState {
      * trying to connect over it.
      */
     @Volatile var isKillSwitchBlocking: Boolean = false
-    var proxyAddr: String = "0.0.0.0:20800"
+
+    /**
+     * The EFFECTIVE local proxy address (audit F2): the address the
+     * cores bind and the header/log display shows. Always the output
+     * of SettingsStore.effectiveProxyAddr() — loopback unless the
+     * user enabled LAN sharing — never the raw configured value.
+     */
+    var proxyAddr: String = "127.0.0.1:20800"
 
     var subToken: String = ""
     var updateSubHash: String = ""

@@ -70,12 +70,13 @@ UseCfDns=2`, and the three point types with
 
 ### Security note
 
-The subscription fetch currently runs with `InsecureSkipVerify=true`
-(the `InsecureSkipVerify` variable in `subscription.go`), so the
-server certificate is not verified and a network MITM could inject
-arbitrary server configs into the app. Set it to `false` once the
-server's certificate chain has been verified from a real device;
-nothing else needs to change.
+The subscription fetch verifies the server certificate
+(`InsecureSkipVerify` is never set; backend audit F1, fixed
+2026-12-05). The original binary skipped verification, but the real
+endpoint's chain (sr3.tirtash.com) verifies cleanly against public
+CAs, so a TLS failure now fails the fetch loudly (logged as a
+certificate-verification refusal) instead of silently accepting an
+intercepted connection. There is no insecure fallback.
 
 ## Config generation
 
