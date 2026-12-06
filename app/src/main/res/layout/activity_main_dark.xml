@@ -5,7 +5,7 @@
     android:id="@+id/drawer_layout"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
-    <include android:id="@+id/llProgressBar" android:visibility="gone" layout="@layout/layout_progress_bar_with_text_dark" />
+    <include android:id="@+id/llProgressBar" android:visibility="gone" layout="@layout/layout_progress_bar_with_text" />
     <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent">
         <com.google.android.material.appbar.AppBarLayout
             android:id="@+id/main_appbar"

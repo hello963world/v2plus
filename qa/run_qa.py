@@ -66,6 +66,12 @@ def libv2ray_classes():
     return None
 
 
+def stage_pairs():
+    print("=== Stage 0: layout pair-diff gate (FE-1) ===")
+    gate = os.path.join(REPO, "script/layout_pair_diff.py")
+    return run([sys.executable, gate, "--root", REPO])
+
+
 def stage_unit():
     print("=== Stage 1: pure JVM unit tests ===")
     os.makedirs(TMP, exist_ok=True)
@@ -248,6 +254,7 @@ def stage_robo():
               os.path.join(REPO, "qa/QaSettingsPersistenceRobolectricTest.java"),
               os.path.join(REPO, "qa/QaSavedStateRestoreRobolectricTest.java"),
               os.path.join(REPO, "qa/QaFlowFixesRobolectricTest.java"),
+              os.path.join(REPO, "qa/QaDiagnosticsGateRobolectricTest.java"),
               os.path.join(REPO, "qa/QaPanelReentryRobolectricTest.java")])
     if rc != 0:
         print("ROBO COMPILE FAILED")
@@ -271,6 +278,7 @@ def stage_robo():
         "QaClickSecondaryRobolectricTest", "QaDeveloperModeRobolectricTest",
         "QaSettingsPersistenceRobolectricTest",
         "QaSavedStateRestoreRobolectricTest", "QaFlowFixesRobolectricTest",
+        "QaDiagnosticsGateRobolectricTest",
         "QaPanelReentryRobolectricTest",
     ]
     return run(cmd)
@@ -279,6 +287,10 @@ def stage_robo():
 if __name__ == "__main__":
     args = sys.argv[1:]
     results = {}
+    # The pair-diff gate is pure-Python and instant: it runs in
+    # every mode so a one-theme-only layout edit fails before any
+    # compile stage starts.
+    results["pairs"] = stage_pairs()
     if not args or "--unit" in args:
         results["unit"] = stage_unit()
     if not args or "--robo" in args:
