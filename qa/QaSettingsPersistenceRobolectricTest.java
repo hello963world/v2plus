@@ -114,6 +114,30 @@ public class QaSettingsPersistenceRobolectricTest {
         return boundRowByTitle(list, needle);
     }
 
+    /**
+     * Run the equivalent of the next display frame: a measure/layout
+     * pass over the list. On a real phone the frame after a tap
+     * rebinds the changed row, and SwitchPreferenceCompat syncs the
+     * switch widget during that rebind. Robolectric's paused
+     * environment never runs that traversal on its own — after a
+     * click the preference model, the store and the consumer all
+     * flip immediately, but the bound row keeps the pre-click widget
+     * state until a layout pass rebinds it (verified by probe:
+     * widget flips to the new value on the first layout after the
+     * click, in a freshly bound row view). No assertion depends on
+     * this — it only makes the post-click widget state observable,
+     * exactly like the next frame does on device.
+     */
+    private void nextFrame(RecyclerView list) {
+        idle();
+        int w = list.getWidth() > 0 ? list.getWidth() : 1080;
+        list.measure(
+            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(10000, View.MeasureSpec.AT_MOST));
+        list.layout(0, 0, w, 10000);
+        idle();
+    }
+
     private View boundRowByTitle(RecyclerView list, String needle) {
         for (int i = 0; i < list.getChildCount(); i++) {
             View row = list.getChildAt(i);
@@ -206,6 +230,9 @@ public class QaSettingsPersistenceRobolectricTest {
             AppState.INSTANCE.getIrDirectState());
         assertFalse("preference checked OFF",
             preference(a, "isIrDirect").isChecked());
+        nextFrame(list);
+        irRow = rowByTitle(list, "Iran direct");
+        assertNotNull("Iran Direct row after frame", irRow);
         assertFalse("switch widget shows OFF after toggle",
             switchIn(a, irRow, "Iran Direct").isChecked());
 
@@ -215,6 +242,9 @@ public class QaSettingsPersistenceRobolectricTest {
             SettingsStore.INSTANCE.getIrDirectState());
         assertTrue("consumer (AppState) sees Iran Direct ON",
             AppState.INSTANCE.getIrDirectState());
+        nextFrame(list);
+        irRow = rowByTitle(list, "Iran direct");
+        assertNotNull("Iran Direct row after second frame", irRow);
         assertTrue("switch widget shows ON after second toggle",
             switchIn(a, irRow, "Iran Direct").isChecked());
 
@@ -229,6 +259,9 @@ public class QaSettingsPersistenceRobolectricTest {
             AppState.INSTANCE.getKillSwitchEnabled());
         assertFalse("preference checked OFF",
             preference(a, "isKillSwitchEnabled").isChecked());
+        nextFrame(list);
+        ksRow = rowByTitle(list, "Kill switch");
+        assertNotNull("Kill switch row after frame", ksRow);
         assertFalse("switch widget shows OFF after toggle",
             switchIn(a, ksRow, "Kill switch").isChecked());
     }
