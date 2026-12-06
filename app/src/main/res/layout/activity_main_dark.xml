@@ -682,6 +682,7 @@
         android:layout_height="match_parent"
         android:paddingStart="@dimen/drawer_padding_h"
         android:paddingEnd="@dimen/drawer_padding_h"
+        android:paddingBottom="@dimen/space_12"
         app:headerLayout="@layout/nav_drawer_header"
         app:menu="@menu/nav_drawer" />
 </androidx.drawerlayout.widget.DrawerLayout>
