@@ -153,6 +153,82 @@ class UiLogLogicTest {
     }
 
     @Test
+    fun auditorIgnoresToolbarPlusSearchOnlyHeaderBlock() {
+        // The Per-App Tunneling screen exactly as shipped (and as
+        // flagged on the owner's phone): a real toolbar carrying
+        // the only title, plus the header_view block whose entire
+        // content is the "Search apps" input. The block is a
+        // sub-header, not a second title bar — no duplicate_header.
+        // The search field even holds typed text here, to prove
+        // input content never counts as a title.
+        val nodes = listOf(
+            node(
+                path = "root/0/0", cls = "MaterialToolbar",
+                id = "bypass_toolbar_light", header = true, text = "",
+            ),
+            node(
+                path = "root/1", cls = "LinearLayout",
+                id = "header_view", header = true, text = "", top = 60, h = 80,
+            ),
+            node(
+                path = "root/1/0", cls = "TextInputLayout",
+                id = "", text = "", top = 72, h = 56,
+            ),
+            node(
+                path = "root/1/0/0", cls = "TextInputEditText",
+                id = "bypass_search", text = "telegram", top = 72, h = 56,
+            ),
+        )
+        val found = kinds(nodes)
+        assertFalse(found.contains("duplicate_header"))
+        assertFalse(found.contains("duplicate_title_text"))
+    }
+
+    @Test
+    fun auditorFlagsToolbarPlusTitledHeaderBlock() {
+        // The true double: a toolbar AND a header block that
+        // renders its own title. The block and its title TextView
+        // are one unit, so the count is exactly two headers.
+        val nodes = listOf(
+            node(
+                path = "root/0", cls = "MaterialToolbar",
+                id = "main_toolbar", header = true, text = "",
+            ),
+            node(
+                path = "root/1", cls = "LinearLayout",
+                id = "home_header", header = true, text = "", top = 60, h = 80,
+            ),
+            node(
+                path = "root/1/0", cls = "TextView",
+                id = "home_title", header = true, text = "V2PLUS", top = 72,
+            ),
+        )
+        val anomalies = LayoutAuditor.audit("Home", nodes, 24f)
+        val dup = anomalies.filter { it.kind == "duplicate_header" }
+        assertEquals(1, dup.size)
+        assertTrue(dup[0].detail.contains("count=2"))
+        assertTrue(dup[0].detail.contains("main_toolbar"))
+        assertTrue(dup[0].detail.contains("home_header"))
+    }
+
+    @Test
+    fun auditorPassesSingleTitledHeaderBlock() {
+        // One header block with a title and no toolbar: a block
+        // and its own title are one header, never a duplicate.
+        val nodes = listOf(
+            node(
+                path = "root/0", cls = "LinearLayout",
+                id = "home_header", header = true, text = "", h = 80,
+            ),
+            node(
+                path = "root/0/0", cls = "TextView",
+                id = "home_title", header = true, text = "V2PLUS", top = 12,
+            ),
+        )
+        assertFalse(kinds(nodes).contains("duplicate_header"))
+    }
+
+    @Test
     fun auditorFlagsExcessElevationAndNestedCardShadows() {
         val nodes = listOf(
             node(path = "root/0", id = "weird", elev = 40f),
