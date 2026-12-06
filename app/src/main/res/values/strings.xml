@@ -149,6 +149,9 @@
     <string name="locations_title">VPN Locations</string>
     <string name="locations_back">Back to VPN home</string>
     <string name="locations_help">Help and logs</string>
+    <string name="locations_update_subscription">Update subscription</string>
+    <string name="locations_ping_all">Ping all</string>
+    <string name="locations_more_actions">More actions</string>
     <string name="locations_search_hint">Search for a city or country</string>
     <string name="locations_recommended">Recommended</string>
     <string name="locations_all">All Locations</string>

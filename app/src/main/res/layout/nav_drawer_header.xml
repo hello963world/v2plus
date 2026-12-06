@@ -7,7 +7,7 @@
     android:id="@+id/linearLayout"
     android:orientation="vertical"
     android:background="@drawable/bg_nav_header"
-    android:elevation="2dp"
+    android:elevation="@dimen/elevation_drawer"
     android:layout_marginStart="@dimen/space_12"
     android:layout_marginEnd="@dimen/space_12"
     android:layout_marginTop="@dimen/space_16"

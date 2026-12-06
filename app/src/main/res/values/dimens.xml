@@ -190,8 +190,10 @@
     <dimen name="home_card_radius">14dp</dimen>
     <dimen name="home_status_icon_size">16dp</dimen>
     <dimen name="home_pin_size">16dp</dimen>
-    <!-- Home cards v2 (D6-D10): soft shadow, map + mini cards, week bars -->
-    <dimen name="home_card_elevation">2dp</dimen>
+    <!-- Home cards v2 (D6-D10): Express-flat (0dp + hairline, see the
+         geometry contract at the top of this file), map + mini
+         cards, week bars -->
+    <dimen name="home_card_elevation">0dp</dimen>
     <dimen name="home_map_height">118dp</dimen>
     <dimen name="home_map_pin_size">28dp</dimen>
     <dimen name="home_map_flag_size">24dp</dimen>

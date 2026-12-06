@@ -71,7 +71,7 @@
                             android:layout_marginTop="@dimen/space_12"
                             android:background="@drawable/bg_home_menu_button"
                             android:src="@drawable/ic_menu"
-                            android:elevation="@dimen/home_card_elevation"
+                            android:elevation="@dimen/elevation_flat"
                             android:contentDescription="@string/navigation_drawer_open" />
                     </FrameLayout>
                     <!-- Big white power button overlapping the hero. -->
@@ -154,7 +154,9 @@
                         android:layout_marginTop="@dimen/space_20"
                         app:cardBackgroundColor="?attr/colorSurface"
                         app:cardCornerRadius="@dimen/home_card_radius"
-                        app:cardElevation="@dimen/home_card_elevation">
+                        app:cardElevation="@dimen/home_card_elevation"
+                        app:strokeWidth="@dimen/hairline"
+                        app:strokeColor="?attr/colorOutlineVariant">
                         <LinearLayout
                             android:orientation="horizontal"
                             android:gravity="center_vertical"
@@ -230,7 +232,9 @@
                             android:layout_marginEnd="@dimen/space_6"
                             app:cardBackgroundColor="?attr/colorSurface"
                             app:cardCornerRadius="@dimen/home_card_radius"
-                            app:cardElevation="@dimen/home_card_elevation">
+                            app:cardElevation="@dimen/home_card_elevation"
+                            app:strokeWidth="@dimen/hairline"
+                            app:strokeColor="?attr/colorOutlineVariant">
                             <LinearLayout
                                 android:orientation="vertical"
                                 android:layout_width="match_parent"
@@ -289,7 +293,9 @@
                             android:layout_marginStart="@dimen/space_6"
                             app:cardBackgroundColor="?attr/colorSurface"
                             app:cardCornerRadius="@dimen/home_card_radius"
-                            app:cardElevation="@dimen/home_card_elevation">
+                            app:cardElevation="@dimen/home_card_elevation"
+                            app:strokeWidth="@dimen/hairline"
+                            app:strokeColor="?attr/colorOutlineVariant">
                             <LinearLayout
                                 android:orientation="vertical"
                                 android:layout_width="match_parent"
@@ -349,7 +355,9 @@
                         android:layout_marginTop="@dimen/card_gap"
                         app:cardBackgroundColor="@color/ev_map_tint_dark"
                         app:cardCornerRadius="@dimen/home_card_radius"
-                        app:cardElevation="@dimen/home_card_elevation">
+                        app:cardElevation="@dimen/home_card_elevation"
+                        app:strokeWidth="@dimen/hairline"
+                        app:strokeColor="?attr/colorOutlineVariant">
                         <FrameLayout
                             android:layout_width="match_parent"
                             android:layout_height="@dimen/home_map_height">
@@ -430,7 +438,9 @@
                             android:layout_marginEnd="@dimen/space_6"
                             app:cardBackgroundColor="?attr/colorSurface"
                             app:cardCornerRadius="@dimen/home_card_radius"
-                            app:cardElevation="@dimen/home_card_elevation">
+                            app:cardElevation="@dimen/home_card_elevation"
+                            app:strokeWidth="@dimen/hairline"
+                            app:strokeColor="?attr/colorOutlineVariant">
                             <LinearLayout
                                 android:orientation="vertical"
                                 android:layout_width="match_parent"
@@ -497,7 +507,9 @@
                             android:layout_marginStart="@dimen/space_6"
                             app:cardBackgroundColor="?attr/colorSurface"
                             app:cardCornerRadius="@dimen/home_card_radius"
-                            app:cardElevation="@dimen/home_card_elevation">
+                            app:cardElevation="@dimen/home_card_elevation"
+                            app:strokeWidth="@dimen/hairline"
+                            app:strokeColor="?attr/colorOutlineVariant">
                             <LinearLayout
                                 android:orientation="vertical"
                                 android:layout_width="match_parent"
@@ -547,7 +559,9 @@
                         android:layout_marginTop="@dimen/card_gap"
                         app:cardBackgroundColor="?attr/colorSurface"
                         app:cardCornerRadius="@dimen/home_card_radius"
-                        app:cardElevation="@dimen/home_card_elevation">
+                        app:cardElevation="@dimen/home_card_elevation"
+                        app:strokeWidth="@dimen/hairline"
+                        app:strokeColor="?attr/colorOutlineVariant">
                         <LinearLayout
                             android:orientation="horizontal"
                             android:gravity="center_vertical"

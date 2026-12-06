@@ -139,7 +139,7 @@
         android:layout_marginStart="@dimen/screen_padding_h"
         android:layout_marginEnd="@dimen/screen_padding_h"
         android:layout_marginTop="@dimen/space_12"
-        android:elevation="2dp"
+        android:elevation="@dimen/elevation_flat"
         android:background="@drawable/bg_ev_section">
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/log_list"
@@ -191,7 +191,7 @@
         android:layout_marginEnd="@dimen/screen_padding_h"
         android:layout_marginTop="@dimen/space_12"
         android:layout_marginBottom="@dimen/space_16"
-        android:elevation="3dp"
+        android:elevation="@dimen/elevation_flat"
         android:background="@drawable/bg_express_card"
         android:orientation="horizontal"
         android:paddingStart="@dimen/screen_padding_h"
