@@ -178,11 +178,16 @@ class CoreDispatcher(
 
     /** English user-facing connect error, shown once per failure. */
     private fun toastConnectError(message: String) {
+        toastUserMessage("Connection failed: $message")
+    }
+
+    /** English user-facing message, shown as-is. */
+    private fun toastUserMessage(message: String) {
         try {
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 try {
                     android.widget.Toast.makeText(
-                        service, "Connection failed: $message",
+                        service, message,
                         android.widget.Toast.LENGTH_LONG,
                     ).show()
                 } catch (ignored: Exception) {
@@ -253,6 +258,21 @@ class CoreDispatcher(
             return
         }
         userIntentConnected = true
+        val switching = status == Status.Started || status == Status.Starting
+        val previousStatus = status
+        // Captured before the persist below overwrites them: if a
+        // switch has to abort (kill-switch fail-closed, audit F5),
+        // the previous session is restored so the still-running
+        // tunnel stays the recorded one.
+        val previousSession = if (switching) {
+            Triple(
+                SettingsStore.vpnSessionName,
+                SettingsStore.vpnSessionOutbound,
+                SettingsStore.vpnSessionCoreType,
+            )
+        } else {
+            null
+        }
         // Persist for process-death/always-on restart restore;
         // cleared on explicit disconnect/revoke (see close()).
         SettingsStore.vpnSessionName = profileName
@@ -263,7 +283,6 @@ class CoreDispatcher(
         val gen = ++generation
         reconnectJob?.cancel()
         reconnectJob = null
-        val switching = status == Status.Started || status == Status.Starting
         status = Status.Starting
         registerReceiverOnce()
         scope.launch {
@@ -272,14 +291,18 @@ class CoreDispatcher(
                     // Server switch: hold traffic with the blocking
                     // TUN while the old core comes down, so the
                     // switch itself cannot leak (kill switch on).
-                    if (AppState.killSwitchEnabled &&
-                        !service.establishBlockingTun(excludedPackages())
-                    ) {
-                        AppLog.w(
-                            "KillSwitch",
-                            "server switch: blocking TUN refused; " +
-                                "switch proceeds unprotected",
+                    // FAIL CLOSED (audit F5): with the kill switch
+                    // on, a refused blocking TUN aborts the switch —
+                    // nothing is torn down yet, so the previous
+                    // tunnel stays up and protected.
+                    val blockingHeld = !AppState.killSwitchEnabled ||
+                        service.establishBlockingTun(excludedPackages())
+                    if (!KillSwitchPolicy.mayProceedWithSwitch(
+                            AppState.killSwitchEnabled, blockingHeld,
                         )
+                    ) {
+                        abortSwitchKeepPrevious(previousStatus, previousSession)
+                        return@launch
                     }
                     stopUpstreamPoints()
                     closeServiceGuarded()
@@ -302,6 +325,50 @@ class CoreDispatcher(
                 if (gen == generation) onStartError(e)
             }
         }
+    }
+
+    /**
+     * Kill-switch fail-closed abort of a server switch (audit F5):
+     * the blocking TUN was refused, so the switch does NOT proceed.
+     * Nothing has been torn down at this point — the previous tunnel
+     * is still the active VPN interface — so keeping it is the
+     * protected outcome. Restores the previous profile/session
+     * bookkeeping (including the process-death restore record) and
+     * tells the user plainly what happened.
+     */
+    private fun abortSwitchKeepPrevious(
+        previousStatus: Status,
+        previousSession: Triple<String, String, String>?,
+    ) {
+        AppLog.e(
+            "KillSwitch",
+            "server switch aborted: blocking TUN refused with the " +
+                "kill switch on; keeping the previous connection",
+        )
+        CrashLog.record(
+            "Server switch aborted: kill-switch blocking TUN refused",
+            IllegalStateException("establishBlockingTun returned false during switch"),
+        )
+        writeLog("server switch cancelled: kill switch could not block traffic")
+        if (previousSession != null) {
+            profileName = previousSession.first
+            outboundJson = previousSession.second
+            coreType = previousSession.third
+            SettingsStore.vpnSessionName = previousSession.first
+            SettingsStore.vpnSessionOutbound = previousSession.second
+            SettingsStore.vpnSessionCoreType = previousSession.third
+        }
+        status = previousStatus
+        if (previousStatus == Status.Started) {
+            // The foreground notification was flipped to Connecting
+            // at start() entry; put the Connected state back.
+            notificationState = VpnNotification.State.Connected
+            ensureForeground()
+        }
+        toastUserMessage(
+            "Server switch cancelled: the kill switch could not " +
+                "block traffic, so your current connection was kept.",
+        )
     }
 
     /**
@@ -595,11 +662,15 @@ class CoreDispatcher(
     }
 
     override fun triggerNativeCrash() {
-        // Debug hook, mirroring sing-box-for-android.
-        Thread {
-            Thread.sleep(200)
-            throw RuntimeException("debug native crash")
-        }.start()
+        // Debug hook REMOVED (audit F9): a release build must not
+        // carry a crash-on-demand path. The override itself cannot
+        // be deleted — triggerNativeCrash is declared by the libbox
+        // CommandServerHandler interface shipped in the AAR, and
+        // Kotlin requires every interface method to be implemented —
+        // so the hook is an inert no-op instead. The only caller is
+        // the core's own command-server dispatch (app-private
+        // socket); it is logged and ignored.
+        AppLog.w("Core", "triggerNativeCrash ignored: debug hook removed")
     }
 
     override fun writeDebugMessage(message: String?) {

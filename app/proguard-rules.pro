@@ -108,7 +108,6 @@
 -keep class com.hamkar.v2plus.ui.LogActivity { *; }
 -keep class com.hamkar.v2plus.bg.VPNService { *; }
 -keep class com.hamkar.v2plus.bg.QSTileService { *; }
--keep class com.hamkar.v2plus.bg.UpgradeReceiver { *; }
 -keep class androidx.core.content.FileProvider { *; }
 -keep class androidx.startup.InitializationProvider { *; }
 -keep class androidx.profileinstaller.ProfileInstallReceiver { *; }
