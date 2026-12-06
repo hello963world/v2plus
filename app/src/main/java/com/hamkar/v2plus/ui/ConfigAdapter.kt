@@ -28,8 +28,14 @@ import com.hamkar.v2plus.types.ServerConfig
  *   A server may appear in several sections; every row carries its
  *   config index so selection/ping stay mapped to AppState.configs.
  *
- * [clickable] mirrors the original flag: when false rows render
- * dimmed and ignore clicks (while a connection is up/being made).
+ * [clickable] mirrors the original flag (the host sets it false
+ * while a connection is up/being made or a ping run is active).
+ * It no longer gates selection and no longer dims rows: Locations
+ * is where users switch servers, and the normal switching state
+ * is "connected" — swallowing those taps (and rendering the rows
+ * dimmed, i.e. disabled-looking) made the list look dead on
+ * device (beta.3 report). Selection is plain persisted state;
+ * the in-flight connect, if any, already snapshotted its target.
  */
 class ConfigAdapter(
     initialConfigs: List<ServerConfig>,
@@ -38,6 +44,9 @@ class ConfigAdapter(
 ) : RecyclerView.Adapter<ConfigAdapter.Holder>() {
 
     private var configs: List<ServerConfig> = initialConfigs
+
+    /** Fired after a row tap actually changes the selection. */
+    var onSelectionChanged: (() -> Unit)? = null
 
     // Locations presentation state (flat until enabled).
     private var locationsMode = false
@@ -307,7 +316,9 @@ class ConfigAdapter(
                 }
                 ServerHolder(inflater.inflate(layout, parent, false)).also { holder ->
                     holder.bodyLayout.setOnClickListener {
-                        if (!clickable) return@setOnClickListener
+                        // Never gated on [clickable]: see the class
+                        // doc. A tap here is a selection, in every
+                        // connection state.
                         val row = rows.getOrNull(holder.bindingAdapterPosition)
                             as? LocationsLogic.Row.Server
                         val index = row?.index ?: holder.boundConfigIndex
@@ -325,7 +336,14 @@ class ConfigAdapter(
         AppState.selectedConfig = configs[index]
         AppState.selectedPos = index
         SettingsStore.selectedPos = index
-        if (previous != index) notifyConfigIndex(previous, PAYLOAD_SELECTION)
+        if (previous != index) {
+            notifyConfigIndex(previous, PAYLOAD_SELECTION)
+            // The Home Selected/map cards bind only in
+            // MainActivity.refreshHome(); without this the card
+            // kept showing the old server after a Locations tap
+            // until some unrelated event refreshed it.
+            onSelectionChanged?.invoke()
+        }
         notifyConfigIndex(index, PAYLOAD_SELECTION)
     }
 
@@ -434,7 +452,9 @@ class ConfigAdapter(
         holder.bodyLayout.contentDescription =
             "${row.country}, ${holder.countView.text}, " +
                 if (row.expanded) "expanded" else "collapsed"
-        holder.itemView.alpha = if (clickable) 1.0f else 0.8f
+        // Country rows were never click-gated; don't dim them
+        // either (see bindClickable).
+        holder.itemView.alpha = 1.0f
     }
 
     private fun resolvedFlag(config: ServerConfig): FlagResolver.Result =
@@ -448,7 +468,8 @@ class ConfigAdapter(
     // assets needed a sqrt(2) zoom hack here — removed with them).
 
     // Brand/datacenter subtitle under the name (icon + label), cached
-    // per config identity; hidden when the provider is unknown.
+    // per config identity; bindBrand falls back to the endpoint host
+    // when the provider is unknown, hidden only when neither exists.
     private fun brandFor(config: ServerConfig): BrandResolver.Brand? {
         // Int key: string concat + hashing the outbound text on
         // every bind is scroll-path waste.
@@ -460,14 +481,35 @@ class ConfigAdapter(
 
     private fun bindBrand(holder: ServerHolder, config: ServerConfig) {
         val brand = brandFor(config)
-        if (brand == null) {
+        if (brand != null) {
+            holder.brandRow.visibility = View.VISIBLE
+            holder.groupView.text = brand.label
+            val iconRes = brandIconRes(brand)
+            if (holder.brandIcon.tag != iconRes) {
+                holder.brandIcon.tag = iconRes
+                holder.brandIcon.setImageResource(iconRes)
+            }
+            return
+        }
+        // No provider is identifiable for this entry — the
+        // subscription payload carries no provider/logo field at
+        // all (see BrandResolver's doc), and neither the name nor
+        // the endpoint host exposes one. Fall back to the
+        // datacenter endpoint itself with the generic server
+        // icon, so the row still identifies its datacenter
+        // instead of silently showing nothing (the beta.3
+        // "datacenter logos are not displayed" report: with
+        // panel-style names every row resolved to null and the
+        // whole subtitle stayed gone).
+        val host = BrandResolver.endpointHost(config.outbounds)
+        if (host == null) {
             holder.brandRow.visibility = View.GONE
             holder.groupView.text = ""
             return
         }
         holder.brandRow.visibility = View.VISIBLE
-        holder.groupView.text = brand.label
-        val iconRes = brandIconRes(brand)
+        holder.groupView.text = host
+        val iconRes = R.drawable.ic_servers
         if (holder.brandIcon.tag != iconRes) {
             holder.brandIcon.tag = iconRes
             holder.brandIcon.setImageResource(iconRes)
@@ -675,9 +717,12 @@ class ConfigAdapter(
     }
 
     private fun bindClickable(holder: ServerHolder) {
-        // Listener is installed once in onCreateViewHolder and
-        // checks [clickable] at click time; bind only sets alpha.
-        holder.itemView.alpha = if (clickable) 1.0f else 0.8f
+        // Rows are always interactive now (selection is never
+        // gated), so they are never dimmed either — a dimmed row
+        // reads as disabled, which is half of why Locations taps
+        // looked dead on device. [clickable] survives only as the
+        // host's state flag for PAYLOAD_STATE notifications.
+        holder.itemView.alpha = 1.0f
     }
 
     override fun onViewRecycled(holder: Holder) {
