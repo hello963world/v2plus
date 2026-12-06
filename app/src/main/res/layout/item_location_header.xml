@@ -27,7 +27,7 @@
         android:layout_width="0dp"
         android:layout_weight="1"
         android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/space_8"
+        android:layout_marginStart="@dimen/icon_text_gap"
         android:maxLines="1"
         android:ellipsize="end"
         android:textAppearance="@style/TextAppearance.V2PLUS.ServerName"
@@ -44,8 +44,8 @@
         android:textColor="?attr/colorPrimary" />
     <ImageView
         android:id="@+id/location_header_chevron"
-        android:layout_width="@dimen/space_16"
-        android:layout_height="@dimen/space_16"
+        android:layout_width="@dimen/icon_size"
+        android:layout_height="@dimen/icon_size"
         android:layout_marginStart="@dimen/space_4"
         android:src="@drawable/ic_chevron_right"
         android:tint="?attr/colorPrimary"
