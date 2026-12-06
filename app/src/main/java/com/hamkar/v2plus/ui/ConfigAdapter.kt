@@ -3,7 +3,6 @@ package com.hamkar.v2plus.ui
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.Matrix
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -405,9 +404,6 @@ class ConfigAdapter(
         if (holder.flagView.tag != flagRes) {
             holder.flagView.tag = flagRes
             holder.flagView.setImageResource(flagRes)
-            // Matrix depends only on flag + fixed view size; setting
-            // it on every bind invalidates the ImageView each time.
-            applyFlagMatrix(holder.flagView)
         }
         holder.nameView.text = resolvedFlag.displayName
 
@@ -427,7 +423,6 @@ class ConfigAdapter(
         if (holder.flagView.tag != flagRes) {
             holder.flagView.tag = flagRes
             holder.flagView.setImageResource(flagRes)
-            applyFlagMatrix(holder.flagView)
         }
         holder.nameView.text = row.country
         holder.countView.text =
@@ -447,20 +442,10 @@ class ConfigAdapter(
             ?: FlagResolver.resolve(config.name, AppState.countries)
                 .also { flagCache.put(config.name, it) }
 
-    // Flag assets are circular-cropped; zoom by sqrt(2) so the circle
-    // circumscribes the square frame, then the rounded-corner outline
-    // (bg_flag_frame, ~27% radius) clips it into a rounded square.
-    private fun applyFlagMatrix(flagView: ImageView) {
-        val drawable = flagView.drawable ?: return
-        val viewPx = flagView.layoutParams.width
-        val intrinsic = drawable.intrinsicWidth
-        if (viewPx <= 0 || intrinsic <= 0) return
-        val scale = viewPx * 1.4143f / intrinsic
-        val offset = (viewPx - intrinsic * scale) / 2f
-        flagMatrix.setScale(scale, scale)
-        flagMatrix.postTranslate(offset, offset)
-        flagView.imageMatrix = flagMatrix
-    }
+    // Flag assets are square and the flag boxes are square, so the
+    // layouts' centerCrop fills the box edge-to-edge with no crop and
+    // no distortion; no matrix adjustment is needed (the old circular
+    // assets needed a sqrt(2) zoom hack here — removed with them).
 
     // Brand/datacenter subtitle under the name (icon + label), cached
     // per config identity; hidden when the provider is unknown.
@@ -715,7 +700,7 @@ class ConfigAdapter(
     }
 
     // Cached selection colors (getColor per bind is a resource
-    // lookup in the scroll hot path) and a reusable flag matrix.
+    // lookup in the scroll hot path).
     private val colorCache = HashMap<Int, Int>()
     private fun cachedColor(res: Int): Int =
         colorCache.getOrPut(res) { ContextCompat.getColor(context, res) }
@@ -725,7 +710,6 @@ class ConfigAdapter(
     private val tintCache = HashMap<Int, ColorStateList>()
     private fun tintList(color: Int): ColorStateList =
         tintCache.getOrPut(color) { ColorStateList.valueOf(color) }
-    private val flagMatrix = Matrix()
 
     companion object {
         private val flagCache =

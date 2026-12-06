@@ -100,11 +100,13 @@
          12dp gap puts the text column (and divider) at 72dp. -->
     <dimen name="list_divider_inset">72dp</dimen>
     <dimen name="corner_none">0dp</dimen>
-    <!-- Flags render at their natural ~4:3 rectangle (width x height),
-         centre-cropped inside the matching box; 6dp corner is a slight
-         rounding on the 44x33 box. -->
+    <!-- Flags are SQUARE (Haruto, Dec 2026: supersedes the earlier
+         4:3 boxes): the square box equals server_flag_size on both
+         axes and the square flag asset fills it edge-to-edge
+         (centerCrop on a square source in a square box = no crop,
+         no distortion). 6dp corner is a slight rounding. -->
     <dimen name="server_flag_size">44dp</dimen>
-    <dimen name="server_flag_height">33dp</dimen>
+    <dimen name="server_flag_height">44dp</dimen>
     <dimen name="server_flag_corner">6dp</dimen>
     <dimen name="brand_icon_size">16dp</dimen>
     <dimen name="ping_pill_min_height">28dp</dimen>
@@ -184,7 +186,7 @@
     <dimen name="home_power_icon_size">36dp</dimen>
     <dimen name="home_power_overlap">-60dp</dimen>
     <dimen name="home_flag_size">40dp</dimen>
-    <dimen name="home_flag_height">30dp</dimen>
+    <dimen name="home_flag_height">40dp</dimen>
     <dimen name="home_card_min_height">56dp</dimen>
     <dimen name="home_info_min_height">84dp</dimen>
     <dimen name="home_card_radius">14dp</dimen>
@@ -197,7 +199,7 @@
     <dimen name="home_map_height">118dp</dimen>
     <dimen name="home_map_pin_size">28dp</dimen>
     <dimen name="home_map_flag_size">24dp</dimen>
-    <dimen name="home_map_flag_height">18dp</dimen>
+    <dimen name="home_map_flag_height">24dp</dimen>
     <dimen name="home_mini_min_height">68dp</dimen>
     <dimen name="home_mini_icon_size">18dp</dimen>
     <dimen name="home_bar_area_height">30dp</dimen>
