@@ -98,16 +98,28 @@ class MainActivity : AppCompatActivity(),
     private var bottomNav: BottomNavigationView? = null
 
     /**
-     * True while [showPanel] programmatically syncs the bottom-nav
-     * selection. Setting `selectedItemId` re-enters the item-selected
-     * listener through MenuBuilder dispatch; without this guard a
-     * tap on Locations/VPN re-enters showPanel -> setSelectedItemId
-     * -> listener -> … until the item is finally checked, which on
-     * some Material versions recurses into a StackOverflowError —
-     * a crash on the most common tap in the app. The nested call is
-     * a no-op that returns true so the item still gets checked.
+     * Depth of the programmatic bottom-nav selection sync currently
+     * in flight (0 = none). Setting `selectedItemId` re-enters the
+     * item-selected listener through MenuBuilder dispatch
+     * (performItemAction dispatches even for the already-checked
+     * item), so the sync needs exactly one owner at a time.
+     *
+     * This is a counter, not the boolean the v1.2.8 guard used: a
+     * nested [showPanel] invoked while a sync is dispatching must
+     * not clear the guard on its way out — with a boolean, the
+     * nested call's `finally` reset it while the outer
+     * performItemAction was still on the stack, and any further
+     * dispatch in that chain ran unguarded. The v1.2.8-beta.1 build
+     * shipped a showPanel whose selection sync had no working guard
+     * at all and died with exactly this StackOverflowError cycle
+     * (showPanel -> MenuBuilder -> listener -> showPanel -> …,
+     * entered from the Selected Location card tap; deobfuscated
+     * against mapping-1.2.8-beta.1.txt). While the depth is > 0 the
+     * listener is a no-op that returns true so the item still gets
+     * checked, and a re-entrant showPanel only updates panel
+     * visibility — the in-flight outer call owns the selection.
      */
-    private var panelSwitching = false
+    private var panelSyncDepth = 0
     private var sessionStartedAtMs: Long = 0L
     private var lastBarsKey: String = ""
     private var sessionRxBaseline: Long = -1L
@@ -967,7 +979,7 @@ class MainActivity : AppCompatActivity(),
         bottomNav?.setOnItemSelectedListener { item ->
             // Nested dispatch from showPanel's selectedItemId sync:
             // panels are already switched; just let the check proceed.
-            if (panelSwitching) return@setOnItemSelectedListener true
+            if (panelSyncDepth > 0) return@setOnItemSelectedListener true
             Breadcrumbs.record("bottomNav:${item.itemId}")
             when (item.itemId) {
                 R.id.bottom_vpn -> { showPanel(locations = false); true }
@@ -1019,8 +1031,9 @@ class MainActivity : AppCompatActivity(),
         if (!dev && bottomNav?.selectedItemId == R.id.bottom_logs) {
             // Logs was the checked bottom-nav item when Developer
             // Mode went away: fall back to Home instead of leaving a
-            // hidden item checked. showPanel syncs the selection
-            // under the panelSwitching guard, so this cannot recurse.
+            // hidden item checked. showPanel owns the selection sync
+            // under the panelSyncDepth guard, so this cannot recurse
+            // — not even if it lands inside an in-flight dispatch.
             showPanel(locations = false)
         }
     }
@@ -1035,13 +1048,21 @@ class MainActivity : AppCompatActivity(),
         findViewById<View>(R.id.main_appbar)?.visibility =
             if (locations) View.VISIBLE else View.GONE
         val target = if (locations) R.id.bottom_locations else R.id.bottom_vpn
-        if (bottomNav?.selectedItemId != target) {
-            panelSwitching = true
-            try {
-                bottomNav?.selectedItemId = target
-            } finally {
-                panelSwitching = false
-            }
+        // Single source of truth for the selection sync: a call that
+        // arrives while a sync is already dispatching (the listener,
+        // applyDeveloperMode's fallback, a card tap re-entered from
+        // menu dispatch) must not start a second one — the outer
+        // call owns it, and the visibility writes above have already
+        // applied this call's panel state. Decrementing a counter —
+        // never clearing a shared boolean — is what keeps the guard
+        // held for the whole outer dispatch.
+        if (panelSyncDepth > 0) return
+        if (bottomNav?.selectedItemId == target) return
+        panelSyncDepth++
+        try {
+            bottomNav?.selectedItemId = target
+        } finally {
+            panelSyncDepth--
         }
     }
 
