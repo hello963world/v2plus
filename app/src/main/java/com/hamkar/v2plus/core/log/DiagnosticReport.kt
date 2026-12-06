@@ -31,7 +31,6 @@ object DiagnosticReport {
         for ((key, value) in fields) {
             sb.append(key).append(": ").append(value).append('\n')
         }
-        sb.append("==== logs ====\n")
         return LogRedactor.redact(sb.toString())
     }
 
@@ -67,16 +66,54 @@ object DiagnosticReport {
             "subscription" to if (AppState.subToken.isEmpty()) "none" else "present (redacted)",
             "traffic" to AppState.traffic,
             "expire" to AppState.endDate,
+            // Display/session state (audit G6/G8): the variables
+            // that change rendering — needed to diagnose UI bugs
+            // (doubled headers, shadows) from the report alone.
+            "session" to com.hamkar.v2plus.core.uilog.UiLog.sessionId,
+            "screen" to com.hamkar.v2plus.core.uilog.UiLog.currentScreen,
+            "darkMode" to AppState.isDarkMode.toString(),
+            "fontScale" to context.resources.configuration.fontScale.toString(),
+            "density" to context.resources.displayMetrics.density.toString(),
+            "rtl" to (context.resources.configuration.layoutDirection ==
+                android.view.View.LAYOUT_DIRECTION_RTL).toString(),
+            "developerMode" to com.hamkar.v2plus.data.SettingsStore.developerMode.toString(),
+            "dnsMode" to com.hamkar.v2plus.data.SettingsStore.dnsMode.toString(),
         )
-        val crash = AppLog.lastCrashText()
-        val header = buildHeader(fields)
-        val crashBlock = if (crash != null) {
-            "==== last crash ====\n" + LogRedactor.redact(crash) + "\n"
+        // Crash section is sourced from crash.log directly (audit
+        // G5) — the old AppLog-tail "UNCAUGHT" search is only a
+        // fallback for records written before this change.
+        val crash = com.hamkar.v2plus.core.CrashLog.readLastCrashBlock()
+            ?: AppLog.lastCrashText()
+        val sb = StringBuilder()
+        sb.append(buildHeader(fields))
+        sb.append("==== actions (recent) ====\n")
+        sb.append(com.hamkar.v2plus.core.uilog.UiLog.actionsSection())
+        sb.append("==== frames ====\n")
+        sb.append(com.hamkar.v2plus.core.uilog.UiLog.framesSection())
+        sb.append("session aggregate: ")
+        sb.append(com.hamkar.v2plus.core.JankMonitor.sessionSummaryLine()).append('\n')
+        sb.append("==== ui anomalies ====\n")
+        sb.append(com.hamkar.v2plus.core.uilog.UiLog.anomaliesSection())
+        sb.append("==== last crash ====\n")
+        sb.append(if (crash != null) LogRedactor.redact(crash) + "\n" else "none recorded\n")
+        // Overall size bound (audit G2): the report used to embed
+        // the entire on-disk log (up to ~4 MiB), which is also
+        // what made copying it crash. The log section is now a
+        // tail sized to the remaining budget.
+        sb.append("==== logs (tail) ====\n")
+        val logText = AppLog.exportText()
+        val budget = MAX_REPORT_CHARS - sb.length
+        if (logText.length <= budget) {
+            sb.append(logText)
         } else {
-            "==== last crash ====\nnone recorded\n"
+            sb.append("[log tail truncated to fit the report size bound]\n")
+            sb.append(logText.takeLast(budget.coerceAtLeast(0)))
         }
-        return header + crashBlock + AppLog.exportText()
+        return sb.toString()
     }
+
+    /** Hard cap for the whole report, chars (~1 MiB UTF-16). */
+    const val MAX_REPORT_CHARS = 512 * 1024
 
     private fun networkType(context: Context): String {
         return try {

@@ -91,13 +91,93 @@ object CrashLog {
                 append(", abi ").append(Build.SUPPORTED_ABIS.joinToString(",")).append('\n')
                 append(trace.toString()).append('\n')
             }
+            // Structured record alongside the human-readable one:
+            // thread, screen, the last ~50 user actions and the
+            // stack, in a form the next launch can parse back and
+            // the diagnostic report can quote verbatim.
+            val record = com.hamkar.v2plus.core.uilog.CrashRecord(
+                timeMs = System.currentTimeMillis(),
+                thread = Thread.currentThread().name,
+                screen = Breadcrumbs.currentScreen,
+                exception = "$what: ${throwable.javaClass.simpleName}: ${throwable.message}",
+                stack = trace.toString(),
+                actions = com.hamkar.v2plus.core.uilog.UiLog.recentActions(50),
+            )
+            val full = entry + record.serialize() + "\n"
             if (file.exists() && file.length() > MAX_BYTES) {
-                file.writeText(entry)
+                file.writeText(full)
             } else {
-                file.appendText(entry)
+                file.appendText(full)
             }
+            com.hamkar.v2plus.core.uilog.UiLog.setLastCrash(record)
         } catch (e: Exception) {
             Log.w(TAG, "could not write crash log", e)
+        }
+    }
+
+    /**
+     * The last crash block from crash.log itself (audit G5: this
+     * file used to be write-only; the report instead searched the
+     * AppLog tail for "UNCAUGHT" and could miss it). Bounded: only
+     * the file tail is read and the block is capped.
+     */
+    fun readLastCrashBlock(maxChars: Int = 6000): String? {
+        return try {
+            val file = logFile ?: return null
+            if (!file.exists() || file.length() == 0L) return null
+            val tailBytes = 64 * 1024
+            val text = file.inputStream().use { input ->
+                val skip = (file.length() - tailBytes).coerceAtLeast(0)
+                input.skip(skip)
+                input.readBytes().toString(Charsets.UTF_8)
+            }
+            val structured = com.hamkar.v2plus.core.uilog.CrashRecord.lastIn(text)
+            if (structured != null) {
+                val sb = StringBuilder()
+                sb.append(structured.headline()).append('\n')
+                sb.append("actions before crash:\n")
+                for (a in structured.actions) sb.append("  ").append(a).append('\n')
+                sb.append("stack:\n").append(structured.stack)
+                return sb.toString().take(maxChars)
+            }
+            // Legacy human-readable block: from the last "==== ".
+            val idx = text.lastIndexOf("\n==== ")
+            val block = if (idx >= 0) text.substring(idx + 1) else text
+            block.take(maxChars).ifBlank { null }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Next-launch surfacing: if crash.log grew since the last
+     * launch that reported it, load the last crash into [UiLog]
+     * and log a headline line, so the crash is visible in this
+     * session's log and report even if nobody opens crash.log.
+     * A length marker file keeps this to once per crash.
+     */
+    fun surfacePreviousCrashIfNew() {
+        try {
+            val file = logFile ?: return
+            if (!file.exists() || file.length() == 0L) return
+            val marker = File(file.parentFile, "crash.reported")
+            val reported = if (marker.exists()) {
+                marker.readText().trim().toLongOrNull() ?: 0L
+            } else 0L
+            if (file.length() == reported) return
+            val block = readLastCrashBlock() ?: return
+            val parsed = com.hamkar.v2plus.core.uilog.CrashRecord.lastIn(
+                file.inputStream().use { it.readBytes().toString(Charsets.UTF_8) }
+            )
+            if (parsed != null) {
+                com.hamkar.v2plus.core.uilog.UiLog.setLastCrash(parsed)
+                AppLog.w("Crash", "previous session crash: ${parsed.headline()}")
+            } else {
+                AppLog.w("Crash", "previous session crash recorded:\n$block")
+            }
+            marker.writeText(file.length().toString())
+        } catch (e: Exception) {
+            // Never break startup over crash bookkeeping.
         }
     }
 }

@@ -1,7 +1,5 @@
 package com.hamkar.v2plus.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -132,15 +130,11 @@ class LogActivity : AppCompatActivity() {
         }
 
         findViewById<MaterialButton>(R.id.log_copy_report).setOnClickListener {
-            // Report build reads/redacts the log tail; keep it off
-            // the main thread so the tap never freezes the UI.
-            Thread {
-                val report = DiagnosticReport.build(this)
-                runOnUiThread {
-                    copyToClipboard("V2PLUS diagnostic report", report)
-                    Toast.makeText(this, "Diagnostic report copied", Toast.LENGTH_SHORT).show()
-                }
-            }.start()
+            // Shared guarded copy path: async build, capped
+            // clipboard payload, size logged, failure = Toast.
+            // (The old inline path could throw
+            // TransactionTooLargeException on large reports.)
+            com.hamkar.v2plus.core.log.ReportCopy.copyAsync(this)
         }
 
         findViewById<MaterialButton>(R.id.log_share).setOnClickListener { shareReport() }
@@ -185,11 +179,6 @@ class LogActivity : AppCompatActivity() {
     private fun updateEmptyState() {
         val view = emptyView ?: findViewById<View>(R.id.log_empty).also { emptyView = it }
         view.visibility = if (adapter.itemCount == 0) View.VISIBLE else View.GONE
-    }
-
-    private fun copyToClipboard(label: String, text: String) {
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText(label, text))
     }
 
     private fun shareReport() {

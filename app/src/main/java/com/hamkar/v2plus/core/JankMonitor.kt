@@ -1,56 +1,55 @@
 package com.hamkar.v2plus.core
 
 import android.view.Choreographer
-import com.hamkar.v2plus.core.log.AppLog
+import com.hamkar.v2plus.core.uilog.FrameStats
+import com.hamkar.v2plus.core.uilog.UiLog
 
 /**
- * Frame-time monitor for graphical-freeze reports: logs (throttled)
- * when a frame takes over [JANK_THRESHOLD_MS], so a shared
- * diagnostic report shows when/where the UI froze instead of only
- * "it hangs". Summary counts are logged on stop.
+ * Per-screen frame-time monitor (60 fps budget).
+ *
+ * Successor of the v1.2.4 jank logger. Frames are attributed to
+ * the current screen/panel (set via [setScreen] on activity resume
+ * and panel switches), aggregated by [FrameStats] against the
+ * 16.7 ms vsync budget, and summarised — fps, p50/p90/p99, worst,
+ * dropped/long/severe counts — into [UiLog] whenever a screen is
+ * left or sampling stops, so the diagnostic report gains a real
+ * FRAMES section. A single freeze over 250 ms is logged
+ * immediately.
+ *
+ * Battery contract (kept from v1.2.4, audit G4): the Choreographer
+ * callback is NOT perpetual. Sampling runs only while an activity
+ * is in the foreground, and only for the first [MAX_RUN_MS] after
+ * each resume / screen change — the windows where startup, panel
+ * switches and scroll-start jank actually happen. Backgrounding
+ * the app stops the callback immediately via [stop].
  */
 object JankMonitor {
 
-    private const val JANK_THRESHOLD_MS = 48L
-    private const val LOG_THROTTLE_MS = 5_000L
-
-    // A perpetual frame callback keeps vsync (and the UI thread)
-    // waking every frame for the whole session, preventing idle
-    // refresh-rate drop and costing battery. Sample the first
-    // minute after each resume — where startup/scroll jank shows —
-    // then stop until the next resume.
     private const val MAX_RUN_MS = 60_000L
 
     private var running = false
-    private var startedAtMs = 0L
+    private var windowStartedAtMs = 0L
     private var lastFrameNs = 0L
-    private var lastLogMs = 0L
-    private var frames = 0
-    private var jankFrames = 0
-    private var worstMs = 0L
+
+    private var currentScreen: String = "unknown"
+    private var current: FrameStats = FrameStats(currentScreen)
+    private val session: FrameStats = FrameStats("SESSION")
 
     private val callback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
             if (!running) return
             if (lastFrameNs != 0L) {
                 val frameMs = (frameTimeNanos - lastFrameNs) / 1_000_000L
-                frames++
-                if (frameMs > worstMs) worstMs = frameMs
-                if (frameMs >= JANK_THRESHOLD_MS) {
-                    jankFrames++
-                    val nowMs = System.currentTimeMillis()
-                    if (nowMs - lastLogMs >= LOG_THROTTLE_MS) {
-                        lastLogMs = nowMs
-                        AppLog.w(
-                            "Jank",
-                            "slow frame ${frameMs}ms " +
-                                "(jank=$jankFrames/$frames worst=${worstMs}ms)"
-                        )
-                    }
+                val nowMs = System.currentTimeMillis()
+                if (current.add(frameMs, nowMs)) {
+                    UiLog.severeFrame(currentScreen, frameMs)
                 }
+                session.add(frameMs, nowMs)
             }
             lastFrameNs = frameTimeNanos
-            if (System.currentTimeMillis() - startedAtMs >= MAX_RUN_MS) {
+            if (System.currentTimeMillis() - windowStartedAtMs >= MAX_RUN_MS) {
+                // Window over: flush and stop until the next
+                // resume / screen change re-arms sampling.
                 stop()
                 return
             }
@@ -58,18 +57,29 @@ object JankMonitor {
         }
     }
 
+    /** Attribute subsequent frames to [screen]; flushes the old screen. */
+    fun setScreen(screen: String) {
+        if (screen == currentScreen && running) return
+        flushCurrent()
+        currentScreen = screen
+        current = FrameStats(screen)
+        if (running) {
+            // A screen change is exactly when jank matters:
+            // re-arm a fresh sampling window.
+            windowStartedAtMs = System.currentTimeMillis()
+            lastFrameNs = 0L
+        }
+    }
+
     fun start() {
         if (running) return
         // Under Robolectric's paused looper a perpetual frame callback
-        // never lets the main looper go idle (ActivityController.visible
-        // spins forever); frame timing is meaningless there anyway.
+        // never lets the main looper go idle; frame timing is
+        // meaningless there anyway.
         if (android.os.Build.FINGERPRINT?.contains("robolectric") == true) return
         running = true
-        startedAtMs = System.currentTimeMillis()
+        windowStartedAtMs = System.currentTimeMillis()
         lastFrameNs = 0L
-        frames = 0
-        jankFrames = 0
-        worstMs = 0L
         Choreographer.getInstance().postFrameCallback(callback)
     }
 
@@ -77,12 +87,16 @@ object JankMonitor {
         if (!running) return
         running = false
         Choreographer.getInstance().removeFrameCallback(callback)
-        if (frames > 0) {
-            AppLog.i(
-                "Jank",
-                "frame summary: frames=$frames jank(>=${JANK_THRESHOLD_MS}ms)=$jankFrames " +
-                    "worst=${worstMs}ms"
-            )
+        flushCurrent()
+    }
+
+    private fun flushCurrent() {
+        if (current.frames > 0) {
+            UiLog.frameSummary(current)
+            current = FrameStats(currentScreen)
         }
     }
+
+    /** Session-wide aggregate, for the report's FRAMES section. */
+    fun sessionSummaryLine(): String = session.summaryLine()
 }

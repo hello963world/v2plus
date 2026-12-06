@@ -60,22 +60,51 @@ class MainApplication : Application() {
         timed("logInit") {
             AppLog.init(appCtx)
             CrashLog.install(appCtx)
+            com.hamkar.v2plus.core.uilog.UiLog.init()
         }
-        // Breadcrumb trail: remember the foreground screen so a
-        // crash report can say where the user was (CrashLog appends
-        // the trail + connection state to every report). Registered
-        // right after the crash handler so even a first-screen crash
-        // carries the screen name.
+        // If the previous session crashed, surface it in this
+        // session's log/report (once per crash) — off the startup
+        // path, crash.log reads are bounded but not free.
+        Thread({
+            CrashLog.surfacePreviousCrashIfNew()
+        }, "v2plus-crash-surface").apply { isDaemon = true }.start()
+        // Breadcrumb trail + advanced UI logging: remember the
+        // foreground screen so a crash report can say where the
+        // user was, record lifecycle as ACTION entries, attribute
+        // frame stats to the foreground screen, sample frames only
+        // while foregrounded (battery contract), install central
+        // tap capture, and schedule a post-layout visual audit per
+        // screen-show.
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityResumed(activity: Activity) {
-                Breadcrumbs.enterScreen(activity.javaClass.simpleName)
+                val screen = activity.javaClass.simpleName
+                Breadcrumbs.enterScreen(screen)
+                com.hamkar.v2plus.core.uilog.UiLog.enterScreen(screen)
+                com.hamkar.v2plus.core.uilog.UiLog.action("lifecycle", "resumed $screen")
+                com.hamkar.v2plus.core.JankMonitor.setScreen(screen)
+                com.hamkar.v2plus.core.JankMonitor.start()
+                com.hamkar.v2plus.core.uilog.LayoutAudit.schedule(activity, screen)
             }
-            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+                com.hamkar.v2plus.core.uilog.UiTouchLogger.install(activity)
+                com.hamkar.v2plus.core.uilog.UiLog.action(
+                    "lifecycle", "created ${activity.javaClass.simpleName}"
+                )
+            }
             override fun onActivityStarted(activity: Activity) {}
-            override fun onActivityPaused(activity: Activity) {}
+            override fun onActivityPaused(activity: Activity) {
+                com.hamkar.v2plus.core.uilog.UiLog.action(
+                    "lifecycle", "paused ${activity.javaClass.simpleName}"
+                )
+                com.hamkar.v2plus.core.JankMonitor.stop()
+            }
             override fun onActivityStopped(activity: Activity) {}
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
-            override fun onActivityDestroyed(activity: Activity) {}
+            override fun onActivityDestroyed(activity: Activity) {
+                com.hamkar.v2plus.core.uilog.UiLog.action(
+                    "lifecycle", "destroyed ${activity.javaClass.simpleName}"
+                )
+            }
         })
         AppLog.i("App", "MainApplication.onCreate start")
 
