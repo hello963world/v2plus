@@ -155,6 +155,9 @@ class MainActivity : AppCompatActivity(),
     /** Last hero state applied, so the background is re-set on change only. */
     private var lastHeroDrawable: Int? = null
 
+    /** Visible panel, tracked for the status-bar appearance. */
+    private var locationsShown: Boolean = false
+
     /** Cached home-screen view references, bound once per activity. */
     private class HomeViews(
         val status: TextView,
@@ -287,7 +290,11 @@ class MainActivity : AppCompatActivity(),
         )
         super.onCreate(savedInstanceState)
         setContentView(if (dark) R.layout.activity_main_dark else R.layout.activity_main_white)
-        applyEdgeToEdge()
+        // MainActivity-specific insets: the hero gradient and the
+        // Locations header draw behind the status bar / notch; only
+        // their inner content takes the top inset (see
+        // MainEdgeToEdge.kt). Other activities keep applyEdgeToEdge.
+        applyMainEdgeToEdge()
         SubscriptionFlows.host = this
 
         val toolbar = findViewById<androidx.appcompat.widget.Toolbar>(
@@ -1207,6 +1214,31 @@ class MainActivity : AppCompatActivity(),
         }
     }
 
+    /**
+     * Status-bar icon colour for the edge-to-edge top: the hero
+     * gradient (Home) and the Locations page background draw behind
+     * the status bar, so the correct icon colour follows whichever
+     * surface is visible and, on Home, the connection state. Called
+     * from [showPanel] and from [refreshHome] when the hero state
+     * flips; the decision itself is [StatusBarAppearanceLogic].
+     */
+    private fun updateStatusBarAppearance() {
+        val surface = when {
+            locationsShown -> StatusBarAppearanceLogic.TopSurface.PANEL
+            lastHeroDrawable == R.drawable.bg_home_hero_blocked ->
+                StatusBarAppearanceLogic.TopSurface.HERO_BLOCKED
+            lastHeroDrawable == R.drawable.bg_home_hero ->
+                StatusBarAppearanceLogic.TopSurface.HERO_CONNECTED
+            else -> StatusBarAppearanceLogic.TopSurface.HERO_OFF
+        }
+        val topColor = resolveThemeColor(
+            StatusBarAppearanceLogic.topColorAttr(surface)
+        )
+        androidx.core.view.WindowInsetsControllerCompat(window, window.decorView)
+            .isAppearanceLightStatusBars =
+            StatusBarAppearanceLogic.darkIconsFor(topColor)
+    }
+
     private fun showPanel(locations: Boolean) {
         com.hamkar.v2plus.core.uilog.UiLog.action(
             "panel", if (locations) "show locations" else "show home",
@@ -1216,6 +1248,11 @@ class MainActivity : AppCompatActivity(),
         )
         homePanel?.visibility = if (locations) View.GONE else View.VISIBLE
         locationsPanel?.visibility = if (locations) View.VISIBLE else View.GONE
+        locationsShown = locations
+        // The surface behind the status bar changed (hero gradient
+        // vs Locations page background): recompute the icon colour
+        // so the top edge never changes treatment between panels.
+        updateStatusBarAppearance()
         // ExpressVPN chrome has no app bar on either panel (spec
         // D20): the Home hero and the Locations panel's own header
         // row (layout_locations_header) sit directly under the status
@@ -1293,6 +1330,9 @@ class MainActivity : AppCompatActivity(),
         if (lastHeroDrawable != heroDrawable) {
             lastHeroDrawable = heroDrawable
             views.hero?.setBackgroundResource(heroDrawable)
+            // The gradient behind the status bar changed with the
+            // hero: recompute which icon colour reads on it.
+            updateStatusBarAppearance()
         }
         val elapsedSec = elapsedSessionSec()
         views.status.text = when {
