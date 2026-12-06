@@ -60,8 +60,20 @@
     <dimen name="drawer_padding_h">0dp</dimen>
     <dimen name="drawer_item_padding_h">20dp</dimen>
     <dimen name="drawer_item_padding_v">16dp</dimen> <!-- 22dp icon + 2x16 = 54dp Express drawer row -->
-    <dimen name="drawer_header_padding_top">28dp</dimen>
-    <dimen name="drawer_header_padding_bottom">20dp</dimen>
+    <!-- Drawer precision grid (redesign): one column system for the
+         whole drawer. Row pills and the header card share the same
+         outer inset (12); item content sits 16 inside the pill, so
+         the icon column lands at 28 and the text column at
+         28 + 22 (icon) + 12 (gap) = 62. The header card uses the
+         same 12 outer inset and 16 inner padding, so its avatar
+         aligns with the rows' icon column; group dividers inset to
+         the text column, like the Locations/Settings dividers. -->
+    <dimen name="drawer_pill_inset">12dp</dimen> <!-- = space_12 -->
+    <dimen name="drawer_pill_gap_v">2dp</dimen> <!-- breathing room between stacked row pills -->
+    <dimen name="drawer_content_inset">28dp</dimen> <!-- pill inset + card_padding: icon column -->
+    <dimen name="drawer_text_column">62dp</dimen> <!-- content inset + icon + icon_text_gap -->
+    <dimen name="drawer_header_padding_top">24dp</dimen>
+    <dimen name="drawer_header_padding_bottom">24dp</dimen>
     <dimen name="drawer_avatar_size">56dp</dimen>
     <dimen name="drawer_icon_size">22dp</dimen> <!-- matches the 22dp Lucide icon set -->
     <dimen name="settings_row_min_height">60dp</dimen>

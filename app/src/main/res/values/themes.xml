@@ -572,16 +572,39 @@
         <item name="cornerSize">50%</item>
     </style>
 
+    <!-- Drawer section header ("Subscription"): the app's section
+         grammar — 15sp semibold dark, like the Locations section
+         headers (ServerName role at 15sp, weight 600). -->
+    <style name="TextAppearance.V2PLUS.DrawerSection" parent="TextAppearance.Material3.TitleSmall">
+        <item name="android:textSize">@dimen/text_server_name</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textFontWeight">600</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+
     <style name="Widget.V2PLUS.NavView" parent="Widget.Material3.NavigationView">
         <item name="android:background">?attr/drawerBackground</item>
         <item name="itemIconTint">?attr/colorOnSurfaceVariant</item>
         <item name="itemTextColor">?attr/colorOnSurface</item>
         <item name="itemBackground">@drawable/selector_nav_item</item>
-        <item name="itemHorizontalPadding">@dimen/drawer_item_padding_h</item>
+        <!-- Total horizontal padding = pill inset (12) + inner
+             content padding (16): the icon column lands at 28dp,
+             aligned with the header card's avatar column. -->
+        <item name="itemHorizontalPadding">@dimen/drawer_content_inset</item>
         <item name="itemVerticalPadding">@dimen/drawer_item_padding_v</item>
         <item name="itemIconPadding">@dimen/icon_text_gap</item>
         <item name="itemTextAppearance">@style/TextAppearance.V2PLUS.DrawerItem</item>
         <item name="itemIconSize">@dimen/drawer_icon_size</item>
+        <!-- Group dividers inset to the text column (62), ending at
+             the pill inset (12) — the same inset-divider grammar as
+             Locations (72) and Settings (64). -->
+        <item name="dividerInsetStart">@dimen/drawer_text_column</item>
+        <item name="dividerInsetEnd">@dimen/drawer_pill_inset</item>
+        <!-- Section label aligned with the icon column. -->
+        <item name="subheaderInsetStart">@dimen/drawer_content_inset</item>
+        <item name="subheaderInsetEnd">@dimen/drawer_content_inset</item>
+        <item name="subheaderColor">?attr/colorOnSurface</item>
+        <item name="subheaderTextAppearance">@style/TextAppearance.V2PLUS.DrawerSection</item>
         <item name="elevation">@dimen/elevation_drawer</item>
     </style>
     <!-- Express type roles: subtitle, secondary text, section

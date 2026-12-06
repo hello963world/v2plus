@@ -8,10 +8,10 @@
     android:orientation="vertical"
     android:background="@drawable/bg_nav_header"
     android:elevation="@dimen/elevation_drawer"
-    android:layout_marginStart="@dimen/space_12"
-    android:layout_marginEnd="@dimen/space_12"
+    android:layout_marginStart="@dimen/drawer_pill_inset"
+    android:layout_marginEnd="@dimen/drawer_pill_inset"
     android:layout_marginTop="@dimen/space_16"
-    android:layout_marginBottom="@dimen/space_8"
+    android:layout_marginBottom="@dimen/space_12"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
     <LinearLayout
@@ -19,8 +19,8 @@
         android:gravity="center_vertical"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingStart="@dimen/drawer_item_padding_h"
-        android:paddingEnd="@dimen/drawer_item_padding_h"
+        android:paddingStart="@dimen/card_padding"
+        android:paddingEnd="@dimen/card_padding"
         android:paddingTop="@dimen/drawer_header_padding_top"
         android:paddingBottom="@dimen/drawer_header_padding_bottom">
         <FrameLayout

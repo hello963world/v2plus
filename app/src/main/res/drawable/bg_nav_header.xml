@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- ExpressVPN drawer header card: white rounded surface. -->
+<!-- ExpressVPN drawer header card: white rounded surface, same
+     corner_card radius as the home cards and the drawer row pills. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <corners android:radius="@dimen/corner_large" />
+    <corners android:radius="@dimen/corner_card" />
     <solid android:color="?attr/colorSurface" />
     <stroke android:width="@dimen/hairline" android:color="?attr/colorOutlineVariant" />
 </shape>
