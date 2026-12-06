@@ -182,8 +182,41 @@ public class QaPopupStyleRobolectricTest {
                 flag.getBackground() instanceof GradientDrawable);
     }
 
+    /**
+     * The map chip's flag is the ONE round flag (owner order):
+     * CONSOLIDATION ADAPTATION (beta.5) — the hairline-inset
+     * assertion for the chip was written when the chip still used
+     * the square frame; the map-zoom merge superseded it with
+     * bg_flag_frame_round + the fg_flag_ring_round foreground ring
+     * (plan section 4.5: "the round ring IS the border"). The chip
+     * therefore carries NO padding inset; its border is the ring,
+     * whose stroke was mirrored to colorOutline at consolidation
+     * so both flag treatments share the same outline colour and
+     * hairline width.
+     */
+    private void assertRoundChipFlag(View root, Context ctx, String label) throws Exception {
+        ImageView flag = root.findViewById(R.id.home_map_flag);
+        assertNotNull(label + " exists", flag);
+        assertEquals(label + " has no padding inset (ring is a foreground)",
+                0, flag.getPaddingStart());
+        assertTrue(label + " background is the round frame",
+                flag.getBackground() instanceof GradientDrawable);
+        assertEquals(label + " round frame is oval",
+                GradientDrawable.OVAL,
+                ((GradientDrawable) flag.getBackground()).getShape());
+        assertTrue(label + " foreground is the ring drawable",
+                flag.getForeground() instanceof GradientDrawable);
+        Drawable ring = flag.getForeground();
+        int hairline = ctx.getResources().getDimensionPixelSize(R.dimen.hairline);
+        assertEquals(label + " ring stroke width is the hairline token",
+                hairline, strokeWidthPx(ring));
+        assertEquals(label + " ring stroke colour matches the square frame (colorOutline)",
+                resolveColor(ctx, com.google.android.material.R.attr.colorOutline),
+                strokeColor(ring));
+    }
+
     @Test
-    public void flagViews_insetFlagByHairline_allSurfaces() {
+    public void flagViews_insetFlagByHairline_allSurfaces() throws Exception {
         Context light = themed(R.style.Theme_V2PLUS);
         View rowLight = LayoutInflater.from(light).inflate(R.layout.server_item_light, null);
         assertFlagView(rowLight, R.id.config_contry, light, "server row (light)");
@@ -202,8 +235,8 @@ public class QaPopupStyleRobolectricTest {
         com.hamkar.v2plus.ui.MainActivity mainLight = launchMain(false);
         assertFlagView(mainLight.getWindow().getDecorView(),
                 R.id.home_selected_flag, light, "selected card (light)");
-        assertFlagView(mainLight.getWindow().getDecorView(),
-                R.id.home_map_flag, light, "map chip (light)");
+        assertRoundChipFlag(mainLight.getWindow().getDecorView(),
+                light, "map chip (light)");
 
         com.hamkar.v2plus.ui.MainActivity mainDark = launchMain(true);
         // Prove the dark launch really inflated the dark pair: the
@@ -213,8 +246,8 @@ public class QaPopupStyleRobolectricTest {
                 resolveColor(mainDark, com.google.android.material.R.attr.colorSurface));
         assertFlagView(mainDark.getWindow().getDecorView(),
                 R.id.home_selected_flag, dark, "selected card (dark)");
-        assertFlagView(mainDark.getWindow().getDecorView(),
-                R.id.home_map_flag, dark, "map chip (dark)");
+        assertRoundChipFlag(mainDark.getWindow().getDecorView(),
+                dark, "map chip (dark)");
         com.hamkar.v2plus.core.AppState.INSTANCE.setDarkMode(false);
     }
 
