@@ -43,8 +43,8 @@ android {
         // against each AAR's manifest; the highest is 24).
         minSdk = 26
         targetSdk = 36
-        versionCode = 18
-        versionName = "1.2.10-beta.3"
+        versionCode = 19
+        versionName = "1.2.10-beta.4"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
