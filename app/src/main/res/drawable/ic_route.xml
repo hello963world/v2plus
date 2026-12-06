@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide "route" v1.88.0 (ISC, lucide.dev) — 24dp, 2dp round stroke.
+     Single theme-tinted variant replacing the ic_route_black/ic_route_white
+     pair: the pair depended on SettingsActivity picking the pref XML that
+     matches the current theme, but the restored settings fragment keeps its
+     original arguments across an in-settings theme toggle (recreate), so the
+     white-stroke variant could survive onto the light card (invisible icon).
+     The root tint resolves from the active theme in both cases. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp"
+    android:height="22dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorOnSurfaceVariant">
+    <path
+        android:pathData="M9 5h8.5a1 1 0 0 1 0 7h-11a1 1 0 0 0 0 7H15"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+    <path
+        android:pathData="M15,19 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+    <path
+        android:pathData="M3,5 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+</vector>

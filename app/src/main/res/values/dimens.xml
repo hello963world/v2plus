@@ -6,7 +6,7 @@
 
   Grid:      4 / 8 / 12 / 16 / 20 / 24 / 32 / 48 ...
   Radii:     only 12 / 16 / 20 / 28 (pills and ovals excepted)
-  Elevation: Express-flat everywhere (0dp + 1dp hairline outline):
+  Elevation: Express-flat everywhere (0dp + hairline outline):
              cards, toolbar, drawer, bottom bar and FAB cast no
              shadow; separation comes from hairlines, surface tints
              and the drawer scrim.
@@ -38,7 +38,14 @@
     <dimen name="icon_size">22dp</dimen>
     <dimen name="icon_size_small">20dp</dimen>
     <dimen name="icon_size_large">24dp</dimen>
-    <dimen name="hairline">1dp</dimen>
+    <!-- One physical pixel, deliberately NOT 1dp: at the target phone's
+         2.8125 density, 1dp = 2.8125px, so every card/drawable stroke and
+         divider drawn with it anti-aliases into an uneven ~3px fringe (the
+         "thin stray lines" on boxes). 1px lands on whole pixels at any
+         density and renders as one clean line. Every box outline uses this
+         single token with ?attr/colorOutlineVariant, so there is exactly
+         one stroke source per box. -->
+    <dimen name="hairline">1px</dimen>
     <dimen name="touch_target">48dp</dimen>
 
     <!-- Corner radii scale (only these four) -->

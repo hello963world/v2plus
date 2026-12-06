@@ -76,6 +76,7 @@
     <com.google.android.material.textfield.TextInputLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:minHeight="@dimen/locations_search_height"
         app:boxBackgroundMode="filled"
         app:boxBackgroundColor="?attr/colorSurface"
         app:boxStrokeWidth="0dp"
@@ -90,9 +91,10 @@
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/locations_search"
             android:layout_width="match_parent"
-            android:layout_height="@dimen/locations_search_height"
+            android:layout_height="wrap_content"
             android:background="@null"
             android:hint="@string/locations_search_hint"
+            android:gravity="center_vertical"
             android:textColorHint="?attr/colorOnSurfaceVariant"
             android:inputType="text"
             android:maxLines="1"
@@ -108,6 +110,7 @@
         android:layout_marginBottom="@dimen/space_12"
         android:background="@drawable/bg_segment_track"
         android:padding="@dimen/locations_segment_padding"
+        app:innerCornerSize="@dimen/corner_pill"
         app:singleSelection="true"
         app:checkedButton="@id/tab_recommended">
         <com.google.android.material.button.MaterialButton
